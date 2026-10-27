@@ -1,5 +1,4 @@
 -- Roblox Services
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -73,8 +72,8 @@ end
 function ProfileStoreService:KnitInit()
 	local profileTemplate = self.Config.DataTemplate
 
-	local profileStoreName = RunService:IsStudio() and HttpService:GenerateGUID(false)
-		or HttpService:GenerateGUID(false)
+	-- Fixed names so data carries over between servers; Studio playtests keep their own, apart from live players.
+	local profileStoreName = if RunService:IsStudio() then self.Config.StudioStoreName else self.Config.StoreName
 	self.ProfileStore = profileStore.New(profileStoreName, profileTemplate)
 end
 

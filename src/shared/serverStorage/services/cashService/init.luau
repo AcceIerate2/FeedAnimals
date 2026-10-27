@@ -31,7 +31,14 @@ function CashService:getCashValueObject(player: Player)
 end
 
 -- Public Methods
-function CashService:ManipulatePlayerCash(player: Player, change: number, arithmeticType: string, clientDelay: number?)
+-- passive: income that just ticks in (bees), so the HUD counts it up quietly instead of flying cash in.
+function CashService:ManipulatePlayerCash(
+	player: Player,
+	change: number,
+	arithmeticType: string,
+	clientDelay: number?,
+	passive: boolean?
+)
 	assert(TypeCheck.Instance(player), "player arg must be a player")
 	assert(TypeCheck.number(change), "change arg must be a number")
 	assert(TypeCheck.string(arithmeticType), "arithmeticType must be a string")
@@ -51,7 +58,7 @@ function CashService:ManipulatePlayerCash(player: Player, change: number, arithm
 		error(`Invalid arithmeticType: {arithmeticType}`)
 	end
 
-	self.Client.CashChanged:Fire(player, cashValueObject:Get(), clientDelay or 0)
+	self.Client.CashChanged:Fire(player, cashValueObject:Get(), clientDelay or 0, passive == true)
 end
 
 function CashService:CanAfford(player: Player, numberToBeComparedTo: number)

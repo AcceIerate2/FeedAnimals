@@ -72,7 +72,7 @@ function StatUpgradeService:Upgrade(player: Player, statName: string)
 		NotificationData = {
 			Message = `{statName} upgraded to <font color="rgb(120, 235, 80)">{self.Config.FormatMultiplier(self.Config.GetMultiplier(statName, level + 1))}</font>!`,
 			Color = Color3.fromRGB(255, 255, 255),
-			Sound = SoundService.src.Sfx.NotificationSounds.Accept,
+			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
 		},
 	}
 end

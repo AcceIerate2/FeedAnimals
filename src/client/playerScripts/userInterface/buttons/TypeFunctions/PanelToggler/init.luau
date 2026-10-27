@@ -23,8 +23,9 @@ local blur = InstanceCreator("BlurEffect", "Blur", Lighting, {
 local createTween = TweenService.Create
 
 -->
+local feel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).Panels
 local CurrentVisiblePanel = nil
-local _TweenInfo = TweenInfo.new(0.15)
+local _TweenInfo = TweenInfo.new(feel.Time)
 
 local activeTweens: { [GuiObject]: Tween } = {}
 
@@ -40,7 +41,7 @@ local sfx = {
 
 local function playSfx(isCurrentlyVisible: boolean)
 	local sfxToPlay: Sound? = sfx[isCurrentlyVisible]
-	if not sfxToPlay then
+	if not sfxToPlay or not feel.Sound then
 		return
 	end
 	soundHandler:play(sfxToPlay, {
@@ -50,6 +51,9 @@ local function playSfx(isCurrentlyVisible: boolean)
 end
 
 local function toggleFov(isCurrentlyVisible)
+	if not feel.ZoomCamera then
+		return
+	end
 	local CameraController = knit.GetController("CameraController")
 	if isCurrentlyVisible then
 		CameraController:UpdateFov(70, _TweenInfo)
@@ -59,7 +63,11 @@ local function toggleFov(isCurrentlyVisible)
 end
 
 local function toggleBlur(isCurrentlyVisible)
-	local blurSize = isCurrentlyVisible and 0 or 20
+	local blurSize = isCurrentlyVisible and 0 or feel.Blur
+	if feel.Time <= 0 then
+		blur.Size = blurSize
+		return
+	end
 	createTween(TweenService, blur, _TweenInfo, {
 		Size = blurSize,
 	}):Play()
@@ -68,7 +76,7 @@ end
 local function animate(panel: GuiObject, isClosing: boolean)
 	panel.Visible = true
 
-	if not isClosing and panel.Name == "Parts" then
+	if not isClosing and panel.Name == "Parts" and feel.Sound then
 		soundHandler:play(
 			SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI"):WaitForChild("ShopEntrance"),
 			{
@@ -84,6 +92,13 @@ local function animate(panel: GuiObject, isClosing: boolean)
 	if activeTweens[panel] then
 		activeTweens[panel]:Cancel()
 		activeTweens[panel] = nil
+	end
+
+	if feel.Time <= 0 then
+		panel.Position = config[false]
+		panel.Visible = not isClosing
+		playSfx(isClosing)
+		return
 	end
 
 	local tween = createTween(TweenService, panel, _TweenInfo, {

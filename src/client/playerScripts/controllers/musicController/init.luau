@@ -40,6 +40,9 @@ end
 -- LifeCycle
 function MusicController:KnitInit()
 	self:destroyBackpackButton()
+	if not self.Config.Enabled then
+		return
+	end
 
 	self.topBarBackpackBtn = topbarplus
 		.new()

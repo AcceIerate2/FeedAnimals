@@ -4,12 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 -- Packages
+local Signal = require(ReplicatedStorage.src.Packages.Signal)
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 
 -- Config
+local plotConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 
 -- Helper Functions
@@ -31,6 +33,8 @@ local PlotService = knit.CreateService({
 	PlayerPlots = {},
 	PlotOwners = {},
 	UpgradeConfig = plotUpgradeConfig,
+	PlotLoaded = Signal.new(), -- (player, plot): their eggs and bees can go out on it
+	PlotUnloaded = Signal.new(), -- (player, plot): about to be handed back, clear it
 })
 
 -- Client Exposed Methods
@@ -81,7 +85,7 @@ function PlotService:UpgradePlot(player: Player)
 		NotificationData = {
 			Message = `Plot upgraded! You can now keep <font color="rgb(120, 235, 80)">{self.UpgradeConfig.Levels[nextLevel].MaxBees}</font> bees.`,
 			Color = Color3.fromRGB(255, 255, 255),
-			Sound = SoundService.src.Sfx.NotificationSounds.Accept,
+			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
 		},
 	}
 end
@@ -107,6 +111,7 @@ function PlotService:LoadPlot(player: Player): Model?
 		plot:SetAttribute("OwnerUserId", player.UserId)
 		self:updateOverhead(plot, player)
 		self:applyLevel(plot, self:GetPlotLevel(player))
+		self.PlotLoaded:Fire(player, plot)
 		return plot
 	end
 
@@ -119,6 +124,7 @@ function PlotService:DisconnectPlot(player: Player)
 		return
 	end
 
+	self.PlotUnloaded:Fire(player, plot)
 	self.PlayerPlots[player] = nil
 	self.PlotOwners[plot] = nil
 	plot:SetAttribute("OwnerUserId", nil)
@@ -186,6 +192,18 @@ function PlotService:applyLevel(plot: Model, level: number)
 	plot:SetAttribute("MaxBees", self.UpgradeConfig.GetLevel(level).MaxBees)
 end
 
+-- Players walk through the cash button and signs (plotConfig.NonCollidable); touch parts still work.
+function PlotService:makeNonCollidable(plot: Model)
+	for _, name in plotConfig.NonCollidable do
+		local model = plot:FindFirstChild(name)
+		for _, part in if model then model:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+end
+
 function PlotService:updateOverhead(plot: Model, player: Player?)
 	local overhead = plot:FindFirstChild("OverheadUI")
 	local ui = overhead and overhead:FindFirstChild("UI")
@@ -219,6 +237,7 @@ function PlotService:KnitInit()
 			plot:SetAttribute("OwnerUserId", nil)
 			self:updateOverhead(plot, nil)
 			self:applyLevel(plot, 1)
+			self:makeNonCollidable(plot)
 		end
 	end
 

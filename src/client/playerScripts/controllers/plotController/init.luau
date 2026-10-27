@@ -1,6 +1,7 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -12,6 +13,7 @@ local localHide = require(ReplicatedStorage.src.utility.localHide)
 local AffordBadge = require(ReplicatedStorage.src.utility.affordBadge)
 
 -- Config
+local plotConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 
 -- Essentials
@@ -64,7 +66,11 @@ function PlotController:RequestRobuxUpgrade()
 		return
 	end
 	if not nextLevel.ProductId or nextLevel.ProductId == 0 then
-		self.NotificationController:Push({ Message = "Robux upgrades are coming soon!", Color = Color3.new(1, 1, 1) })
+		self.NotificationController:Push({
+			Message = "Robux upgrades are coming soon!",
+			Color = Color3.new(1, 1, 1),
+			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
+		})
 		return
 	end
 	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId)
@@ -113,10 +119,7 @@ function PlotController:refreshSign(plot: Model)
 	local ownerId = plot:GetAttribute("OwnerUserId")
 	local isMine = ownerId == player.UserId
 	gui.Enabled = ownerId ~= nil
-	local signModel = plot:FindFirstChild("PlotUpgradeSign")
-	if signModel then
-		localHide.Set(signModel, ownerId == nil)
-	end
+	self:refreshVisibility(plot)
 	if ownerId == nil then
 		return
 	end
@@ -145,6 +148,24 @@ function PlotController:refreshSign(plot: Model)
 		self:setRobuxPrice(gui, nextLevel)
 	end
 	self:refreshMine()
+end
+
+-- On this client: the signs only show on plots someone has, the cash button only on your own plot
+-- (plotConfig). Called again as plots stream in, so late parts get hidden too.
+function PlotController:refreshVisibility(plot: Model)
+	local ownerId = plot:GetAttribute("OwnerUserId")
+	for _, name in plotConfig.OwnedOnly do
+		local model = plot:FindFirstChild(name)
+		if model then
+			localHide.Set(model, ownerId == nil)
+		end
+	end
+	for _, name in plotConfig.OwnerOnly do
+		local model = plot:FindFirstChild(name)
+		if model then
+			localHide.Set(model, ownerId ~= player.UserId)
+		end
+	end
 end
 
 -- Your sign keeps the template's layout; others' have the level and bees moved to the middle of the face.
@@ -289,10 +310,8 @@ function PlotController:bindSigns(template: SurfaceGui)
 			self:refreshSign(plot) -- Others' signs centre on the face, which needs the adornee's size.
 		end
 
-		-- Re-hides empty plots' signs so parts that streamed in later stay hidden too.
-		if signModel and plot:GetAttribute("OwnerUserId") == nil then
-			localHide.Hide(signModel)
-		elseif plot == self.Plot and adornee then
+		self:refreshVisibility(plot)
+		if plot == self.Plot and adornee then
 			if not self.Badge then
 				self.Badge = AffordBadge.new(adornee)
 			elseif self.Badge.Gui.Adornee ~= adornee then

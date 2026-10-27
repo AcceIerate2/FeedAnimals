@@ -11,7 +11,8 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 local Spring = require(ReplicatedStorage.src.utility.Spring)
 
 -- Config
-local colorTweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local toggleFeel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).Toggles
+local colorTweenInfo = TweenInfo.new(toggleFeel.Time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local knobSpring = { Damping = 0.55, Frequency = 6 }
 local styles = {
 	[true] = {
@@ -47,7 +48,7 @@ function SlowModeController:SetEnabled(isEnabled: boolean)
 	end
 
 	self.IsEnabled = isEnabled
-	self:render(true)
+	self:render(toggleFeel.Time > 0) -- 0 snaps the switch over
 	self.WalkSpeedService:SetSlowMode(isEnabled):catch(warn)
 	self.Changed:Fire(isEnabled)
 end

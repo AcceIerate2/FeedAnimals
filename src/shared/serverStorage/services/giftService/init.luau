@@ -33,7 +33,7 @@ function GiftService:newGiftRequest(player: Player, otherPlayerUserId: number, p
 			NotificationData = {
 				Message = "Player Left.",
 				Color = Color3.fromRGB(255, 0, 0),
-				Sound = SoundService.Sfx.NotificationSounds.Decline,
+				Sound = SoundService.src.Sfx.NotificationSounds.Decline,
 			},
 		}
 	end
@@ -49,7 +49,7 @@ function GiftService:newGiftRequest(player: Player, otherPlayerUserId: number, p
 			NotificationData = {
 				Message = "You already have a pending gift. Finish or cancel it first.",
 				Color = Color3.fromRGB(255, 170, 0),
-				Sound = SoundService.Sfx.NotificationSounds.Decline,
+				Sound = SoundService.src.Sfx.NotificationSounds.Decline,
 			},
 		}
 	end

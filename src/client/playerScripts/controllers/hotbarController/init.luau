@@ -1,0 +1,185 @@
+-- Roblox Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Packages
+local knit = require(ReplicatedStorage.src.Packages.knit)
+
+-- Utility
+local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
+local ViewportFraming = require(ReplicatedStorage.src.utility.viewportFraming)
+
+-- Config
+local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local config = require(ReplicatedStorage.src.GameConfiguration.General.hotbarConfig)
+local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+
+-- Essentials
+local player = Players.LocalPlayer
+
+-- Helper Functions
+-- The tool's parts as a model to show (no sounds or scripts).
+local function copyOf(tool: Tool): Model
+	local model = Instance.new("Model")
+	for _, child in tool:Clone():GetChildren() do
+		child.Parent = model
+	end
+	for _, item in model:GetDescendants() do
+		if item:IsA("Sound") or item:IsA("LuaSourceContainer") or item:IsA("Animation") or item:IsA("LayerCollector") then
+			item:Destroy()
+		end
+	end
+	return model
+end
+
+-->
+-- Dresses the hotbar's slots (Satchel marks each with a "SlotTool" ObjectValue): weapons show in 3D instead of a
+-- picture; bees and eggs are text: their name in the middle in their rarity colour, and a bee's $/s under it.
+-- Bee tooltips (name and rarity) come from the tool's ToolTip, which BeeService sets.
+local HotbarController = knit.CreateController({
+	Name = "HotbarController",
+	Dressed = {}, -- [slot frame]: { Extras, Connections, Icon / Name looks to put back }
+})
+
+-- Private Methods
+function HotbarController:undress(slot: GuiObject)
+	local dressed = self.Dressed[slot]
+	if not dressed then
+		return
+	end
+	self.Dressed[slot] = nil
+	for _, connection in dressed.Connections do
+		connection:Disconnect()
+	end
+	dressed.Extras:Destroy()
+	local icon, name = slot:FindFirstChild("Icon"), slot:FindFirstChild("ToolName")
+	if icon then
+		icon.ImageTransparency = 0
+	end
+	if name then
+		name.TextTransparency = 0
+		name.TextStrokeTransparency = dressed.NameStroke
+	end
+end
+
+function HotbarController:dress(slot: GuiObject, tool: Instance?)
+	self:undress(slot)
+	if not tool or not tool:IsA("Tool") then
+		return
+	end
+	local beeId, eggId = tool:GetAttribute("BeeId"), tool:GetAttribute("EggId")
+	if not beeId and not eggId and not tool:GetAttribute("WeaponId") then
+		return -- not one of the game's tools: Satchel shows it as usual
+	end
+
+	-- Satchel's own picture and name step aside (it only ever toggles their Visible).
+	local icon, name = slot:FindFirstChild("Icon"), slot:FindFirstChild("ToolName")
+	local dressed = {
+		Extras = Instance.new("Frame"),
+		Connections = {},
+		NameStroke = if name then name.TextStrokeTransparency else 0.5,
+	}
+	self.Dressed[slot] = dressed
+	if icon then
+		icon.ImageTransparency = 1
+	end
+	if name then
+		name.TextTransparency = 1
+		name.TextStrokeTransparency = 1
+	end
+
+	local extras = dressed.Extras
+	extras.Name = "HotbarExtras"
+	extras.BackgroundTransparency = 1
+	extras.Size = UDim2.fromScale(1, 1)
+	extras.Parent = slot
+
+	-- Weapons: the tool itself in 3D.
+	if not beeId and not eggId then
+		local viewport = Instance.new("ViewportFrame")
+		viewport.Name = "Preview"
+		viewport.BackgroundTransparency = 1
+		viewport.Size = UDim2.fromScale(1, 1)
+		viewport.LightDirection = Vector3.new(-1, -2, -1)
+		viewport.Ambient = Color3.fromRGB(200, 200, 200)
+		viewport.Parent = extras
+		local model = copyOf(tool)
+		model.Parent = viewport
+		ViewportFraming.Frame(viewport, model, config.ToolPreview)
+		return
+	end
+
+	-- Bees and eggs: text only. The name in the middle, in its rarity colour, and under it a bee's "$5/s" and
+	-- its kg (an egg just its kg).
+	local bee = beesConfig.Bees[beeId or eggId]
+	local rarityColor = bee and rarityColors[bee.Rarity] or rarityColors.Common
+	local style = config.Label
+	-- Eggs have no income line, so their name takes its room too.
+	local nameArea = if beeId then style.NameArea else { Top = style.NameArea.Top, Bottom = style.IncomeArea.Bottom }
+	local nameLabel = self:makeLabel(extras, "BeeName", nameArea, style.NameSize)
+	nameLabel.TextColor3 = rarityColor
+	nameLabel.Text = tool.Name
+	table.insert(dressed.Connections, tool:GetPropertyChangedSignal("Name"):Connect(function()
+		nameLabel.Text = tool.Name
+	end))
+	if beeId and bee then
+		local weight = tool:GetAttribute("Weight") :: number?
+		local income = self:makeLabel(extras, "Income", style.IncomeArea, style.IncomeSize)
+		income.TextColor3 = style.IncomeColor
+		income.Text = `${NumberShortner(beesConfig.Income(beeId, weight))}/s`
+		local weightLabel = self:makeLabel(extras, "Weight", style.WeightArea, style.WeightSize)
+		weightLabel.TextColor3 = style.WeightColor
+		weightLabel.Text = beesConfig.WeightText(beeId, weight)
+	elseif eggId and bee then
+		local weightLabel = self:makeLabel(extras, "Weight", style.WeightArea, style.WeightSize)
+		weightLabel.TextColor3 = style.WeightColor
+		weightLabel.Text = beesConfig.WeightText(eggId, tool:GetAttribute("Weight") :: number?)
+	end
+end
+
+-- A line of the slot's text, centred in its area (Top / Bottom shares of the slot's height), styled like
+-- Satchel's own text.
+function HotbarController:makeLabel(parent: Instance, name: string, area, textSize: number): TextLabel
+	local style = config.Label
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0.04, area.Top)
+	label.Size = UDim2.fromScale(0.92, area.Bottom - area.Top)
+	label.FontFace = style.Font
+	label.TextSize = textSize
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = style.StrokeTransparency
+	label.ZIndex = 2
+	label.Parent = parent
+	return label
+end
+
+function HotbarController:watch(value: Instance)
+	if not value:IsA("ObjectValue") or value.Name ~= "SlotTool" then
+		return
+	end
+	local slot = value.Parent
+	self:dress(slot, value.Value)
+	value.Changed:Connect(function()
+		self:dress(slot, value.Value)
+	end)
+end
+
+-- LifeCycle
+function HotbarController:KnitStart()
+	task.spawn(function()
+		local gui = player:WaitForChild("PlayerGui"):WaitForChild("BackpackGui")
+		for _, item in gui:GetDescendants() do
+			self:watch(item)
+		end
+		gui.DescendantAdded:Connect(function(item)
+			self:watch(item)
+		end)
+	end)
+end
+
+return HotbarController

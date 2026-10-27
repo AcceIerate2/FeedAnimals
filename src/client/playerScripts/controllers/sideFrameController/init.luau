@@ -11,7 +11,8 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 
 -- Config
-local slideTweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+local feel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).SideFrames
+local slideTweenInfo = TweenInfo.new(feel.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 local frameNames = { "Bees", "Eggs" }
 local menuButtonNames = { "Bees", "Eggs" } -- HUD buttons on the right edge that slide away while a frame is open.
 
@@ -53,7 +54,9 @@ function SideFrameController:Open(frameName: string)
 	end
 
 	self.ActiveFrame = frame
-	soundHandler:play(openSfx, { Parent = SoundService, PlayOver = true })
+	if feel.Sound then
+		soundHandler:play(openSfx, { Parent = SoundService, PlayOver = true })
+	end
 	for _, button in self.MenuButtons do
 		self:slideFrame(button, true)
 	end
@@ -74,7 +77,9 @@ function SideFrameController:Close()
 	end
 
 	self.ActiveFrame = nil
-	soundHandler:play(closeSfx, { Parent = SoundService, PlayOver = true })
+	if feel.Sound then
+		soundHandler:play(closeSfx, { Parent = SoundService, PlayOver = true })
+	end
 	for _, button in self.MenuButtons do
 		self:slideFrame(button, false)
 	end
@@ -114,6 +119,11 @@ function SideFrameController:slideFrame(frame: GuiObject, isClosing: boolean)
 	frame.Visible = true
 
 	local target = if isClosing then getHiddenPosition(frame, defaultPosition) else defaultPosition
+	if feel.Time <= 0 then
+		frame.Position = target
+		frame.Visible = not isClosing
+		return
+	end
 	local tween = TweenService:Create(frame, slideTweenInfo, { Position = target })
 	self.ActiveTweens[frame] = tween
 

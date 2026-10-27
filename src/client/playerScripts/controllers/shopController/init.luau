@@ -1,6 +1,7 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 -- Packages
@@ -46,7 +47,11 @@ function ShopController:Buy(offerId: string)
 	local isPass = offer.PassId ~= nil
 	local id = if isPass then offer.PassId else offer.ProductId
 	if id == 0 then
-		self.NotificationController:Push({ Message = "This item is coming soon!", Color = Color3.new(1, 1, 1) })
+		self.NotificationController:Push({
+			Message = "This item is coming soon!",
+			Color = Color3.new(1, 1, 1),
+			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
+		})
 		return
 	end
 	self.MonetizationController:promptPurchase(if isPass then "GamePass" else "Product", id)

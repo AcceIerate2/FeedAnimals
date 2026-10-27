@@ -15,11 +15,14 @@ local ShopService = knit.CreateService({
 })
 
 -- Private Methods
--- Grant types that have a game system behind them. Health, eggs, pets and weapons get added here once those exist.
+-- Grant types that have a game system behind them. Health, eggs and pets get added here once those exist.
 function ShopService:getGranters()
 	return {
 		Cash = function(player: Player, grant)
 			self.CashService:ManipulatePlayerCash(player, grant.Amount, "Addition")
+		end,
+		Weapon = function(player: Player, grant)
+			knit.GetService("WeaponService"):GiveWeapon(player, grant.Weapon)
 		end,
 	}
 end

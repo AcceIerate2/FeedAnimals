@@ -48,6 +48,49 @@ local functions = {
 	ToggleSlowMode = function()
 		knit.GetController("SlowModeController"):Toggle()
 	end,
+
+	BuyWeaponCash = function(button)
+		knit.GetController("WeaponController"):Buy(button:GetAttribute("WeaponId"))
+	end,
+
+	BuyWeaponRobux = function(button)
+		knit.GetController("WeaponController"):BuyWithRobux(button:GetAttribute("WeaponId"))
+	end,
+
+	EquipWeapon = function(button)
+		knit.GetController("WeaponController"):Equip(button:GetAttribute("WeaponId"))
+	end,
+	OpenEgg = function(button)
+		knit.GetController("EggController"):Hatch(button:GetAttribute("EggUid"))
+	end,
+
+	GrowAllEggs = function()
+		knit.GetController("EggController"):GrowAll()
+	end,
+
+	ToggleBee = function(button)
+		knit.GetController("BeeController"):Toggle(button:GetAttribute("BeeUid"))
+	end,
+
+	EquipBestBees = function()
+		knit.GetController("BeeController"):EquipBest()
+	end,
+
+	EquipBee = function()
+		knit.GetController("BeeSelectController"):Equip()
+	end,
+
+	FeedBee = function()
+		knit.GetController("BeeSelectController"):Feed()
+	end,
+
+	SellSelected = function()
+		knit.GetController("SellController"):SellSelected()
+	end,
+
+	ToggleSellCard = function(button)
+		knit.GetController("SellController"):ToggleCard(button.Name)
+	end,
 }
 
 return function(button)

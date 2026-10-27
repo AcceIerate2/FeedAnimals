@@ -8,12 +8,13 @@ local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 
 -- Config
-local _TweenInfo = TweenInfo.new(0.1)
+local feel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).Buttons
+local _TweenInfo = TweenInfo.new(feel.Time)
 
 local multipliers = {
 	Idle = Vector2.new(1, 1),
-	Hover = Vector2.new(1.04, 1.04),
-	Hold = Vector2.new(0.97, 0.97),
+	Hover = Vector2.new(feel.HoverScale, feel.HoverScale),
+	Hold = Vector2.new(feel.HoldScale, feel.HoldScale),
 }
 
 local imageColors = {
@@ -48,15 +49,62 @@ local function scaledSize(defaultSize: UDim2, scale: Vector2)
 	)
 end
 
+-- [button]: { Base = where it sits at rest, Target = where it was last sent, Tween = its running tween }
+local states = setmetatable({}, { __mode = "k" })
+
+local function axisRatio(from: UDim, to: UDim): number
+	if from.Scale ~= 0 then
+		return to.Scale / from.Scale
+	end
+	return if from.Offset ~= 0 then to.Offset / from.Offset else 1 -- sized by a layout
+end
+
+-- A size change grows the button away from its AnchorPoint (right and down for a top-left anchor), so its
+-- position moves the other way by the rest: it always grows and shrinks around its own centre.
+-- Always worked out from where it sits at rest (Base), never from where it is mid-animation, so spam
+-- clicking can't add up into drift. In pixels from its real size, since an aspect ratio constraint can
+-- make that differ from Size.
+local function centeredPosition(button: GuiButton, defaultSize: UDim2, scale: Vector2): UDim2
+	local state = states[button]
+	if not state then
+		state = { Base = button.Position, Target = button.Position }
+		states[button] = state
+	elseif not (state.Tween and state.Tween.PlaybackState == Enum.PlaybackState.Playing) and button.Position ~= state.Target then
+		-- something else moved it while it was still (a layout, a script): its rest spot moves with it
+		state.Base += button.Position - state.Target
+	end
+
+	local current = Vector2.new(axisRatio(defaultSize.X, button.Size.X), axisRatio(defaultSize.Y, button.Size.Y))
+	local restPixels = Vector2.new(
+		if current.X ~= 0 then button.AbsoluteSize.X / current.X else 0,
+		if current.Y ~= 0 then button.AbsoluteSize.Y / current.Y else 0
+	)
+	local shift = restPixels * (Vector2.one - scale) * (Vector2.new(0.5, 0.5) - button.AnchorPoint)
+	local target = state.Base + UDim2.fromOffset(math.round(shift.X), math.round(shift.Y))
+	state.Target = target
+	return target
+end
+
 local function tween(button: GuiButton, scale: Vector2)
 	if button:HasTag("StaticBtn") then
 		return
 	end
 
-	local base = getDefaultSize(button)
-	TweenService:Create(button, _TweenInfo, {
-		Size = scaledSize(base, scale),
-	}):Play()
+	local defaultSize = getDefaultSize(button)
+	local size = scaledSize(defaultSize, scale)
+	local position = centeredPosition(button, defaultSize, scale)
+	local state = states[button]
+	if state.Tween then
+		state.Tween:Cancel()
+		state.Tween = nil
+	end
+	if feel.Time <= 0 then
+		button.Size = size
+		button.Position = position
+		return
+	end
+	state.Tween = TweenService:Create(button, _TweenInfo, { Size = size, Position = position })
+	state.Tween:Play()
 end
 
 local function mouseEnter(button: GuiButton)

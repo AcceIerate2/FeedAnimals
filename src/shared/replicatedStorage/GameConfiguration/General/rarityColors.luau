@@ -4,5 +4,4 @@ return {
 	Rare = Color3.fromRGB(0, 217, 255),
 	Epic = Color3.fromRGB(255, 0, 76),
 	Legendary = Color3.fromRGB(255, 230, 0),
-	Mythic = Color3.fromRGB(232, 116, 255),
 }

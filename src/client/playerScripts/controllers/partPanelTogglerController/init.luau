@@ -3,11 +3,17 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
+-- Utility
+local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
+
 -- Config
+local feel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).Panels
+local uiSfx = SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI")
 local hitboxTag = "PartPanelToggler"
 local updateInterval = 0.1
 
@@ -102,10 +108,15 @@ function PartPanelTogglerController:updatePanel()
 		self.PanelController:TogglePanel(previous)
 	end
 
-	-- Open the panel for the hitbox the player is standing in.
+	-- Open the panel for the hitbox the player is standing in, with its whoosh (only panels opened by
+	-- walking onto a stand play it).
 	if panelName and self.PanelController.ActivePanel ~= panelName then
 		self.OpenedPanel = panelName
 		self.PanelController:TogglePanel(panelName)
+		local sound = feel.TouchPartSound and uiSfx:FindFirstChild(feel.TouchPartSound)
+		if sound then
+			soundHandler:play(sound, { Parent = SoundService, PlayOver = true })
+		end
 	end
 end
 

@@ -36,7 +36,7 @@ ShopConfig.Packs = {
 		Grant = {
 			Type = "Bundle",
 			Items = {
-				{ Type = "Weapon", Weapon = "Sword" },
+				{ Type = "Weapon", Weapon = "Slipper" },
 				{ Type = "Health", Amount = 18_000 },
 			},
 		},

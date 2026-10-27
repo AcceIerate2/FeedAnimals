@@ -1,0 +1,176 @@
+-- Roblox Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+-- Packages
+local knit = require(ReplicatedStorage.src.Packages.knit)
+
+-- Config
+local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
+local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
+
+-- Essentials
+local player = Players.LocalPlayer
+local blend = weaponsConfig.SwingBlend
+local knockback = zonesConfig.Knockback
+local rad = math.rad
+local easings = {
+	Linear = function(a: number): number
+		return a
+	end,
+	Out = function(a: number): number
+		return 1 - (1 - a) ^ 3
+	end,
+	In = function(a: number): number
+		return a ^ 3
+	end,
+	InOut = function(a: number): number
+		return if a < 0.5 then 4 * a ^ 3 else 1 - (-2 * a + 2) ^ 3 / 2
+	end,
+}
+-- The R15 joints a swing moves, by the part they move.
+local jointNames = {
+	UpperTorso = "Waist",
+	Head = "Neck",
+	RightUpperArm = "RightShoulder",
+	RightLowerArm = "RightElbow",
+	RightHand = "RightWrist",
+	LeftUpperArm = "LeftShoulder",
+}
+
+-- Helper Functions
+-- A joint we can pose: R15 characters use Motor6Ds, or AnimationConstraints with Roblox's newer avatar joints.
+local function poseable(joint: Instance?): boolean
+	return joint ~= nil and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint"))
+end
+
+-- A swing pose (weaponsConfig: changes from holding it out in front) as each joint's turn.
+local function posed(changes)
+	local arm, sweep = changes.Arm or 90, changes.Sweep or 0
+	local lean, twist = changes.Lean or 0, changes.Twist or 0
+	return {
+		UpperTorso = CFrame.fromEulerAnglesYXZ(rad(lean), rad(twist), 0),
+		Head = CFrame.fromEulerAnglesYXZ(rad(-lean * 0.5), rad(-twist * 0.4), 0),
+		RightUpperArm = CFrame.fromEulerAnglesYXZ(rad(arm), rad(sweep), 0),
+		RightLowerArm = CFrame.Angles(rad(changes.Elbow or 0), 0, 0),
+		RightHand = CFrame.Angles(rad(changes.Wrist or 0), 0, 0),
+		LeftUpperArm = CFrame.Angles(rad(changes.Off or 0), 0, rad(-8)),
+	}
+end
+
+-- Each weapon's swing as { { Time, Ease, Poses } }, worked out once.
+local swings = {}
+for _, weapon in weaponsConfig.Weapons do
+	if weapon.Swing then
+		local keys = {}
+		for _, key in weapon.Swing do
+			table.insert(keys, { Time = key[1], Ease = easings[key[2]] or easings.Linear, Poses = posed(key[3]) })
+		end
+		swings[weapon.Id] = keys
+	end
+end
+
+-->
+-- Players' swings and knockbacks, animated in code on this screen (no animations to publish): every R15
+-- character near the camera, from its SwingAt / SwingWeapon and KnockbackAt attributes (server time, set by
+-- WeaponService and BossService). Your own swing starts here straight away (PlaySwing). Each frame, after the
+-- character's own animations, the swing takes over the torso, head and arms (blended in and out of how they're
+-- holding the tool), and the knockback tips the upper body back on top of whatever it's doing.
+local CharacterMovesController = knit.CreateController({
+	Name = "CharacterMovesController",
+	Local = nil, -- { At, Weapon } of your own swing, started here before the server hears of it
+})
+
+-- Public Methods
+-- Starts a swing on your own character now (the server tells everyone else).
+function CharacterMovesController:PlaySwing(character: Model?, weaponId: string)
+	if character == player.Character then
+		self.Local = { At = workspace:GetServerTimeNow(), Weapon = weaponId }
+	end
+end
+
+-- Private Methods
+-- The swing on this character right now: its weapon's keys and how far in, or nil.
+function CharacterMovesController:currentSwing(character: Model, now: number)
+	local at, weaponId = character:GetAttribute("SwingAt"), character:GetAttribute("SwingWeapon")
+	-- Your own swing starts the moment you click; the server's echo of it (a moment later) doesn't restart it.
+	local mine = character == player.Character and self.Local
+	if mine and (not at or at < mine.At + 0.5) then
+		at, weaponId = mine.At, mine.Weapon
+	end
+	local keys = weaponId and swings[weaponId]
+	if not at or not keys then
+		return nil
+	end
+	local t = now - at
+	if t < 0 or t >= keys[#keys].Time then
+		return nil
+	end
+	return keys, t
+end
+
+function CharacterMovesController:animate(character: Model, now: number)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 or humanoid.Health <= 0 then
+		return
+	end
+
+	local keys, t = self:currentSwing(character, now)
+	if keys then
+		local length = keys[#keys].Time
+		local weight = math.min(t / blend.In, 1) * math.min((length - t) / blend.Out, 1)
+		local a, b, alpha = keys[1], keys[1], 0
+		for index = 1, #keys - 1 do
+			if t < keys[index + 1].Time then
+				a, b = keys[index], keys[index + 1]
+				alpha = a.Ease((t - a.Time) / (b.Time - a.Time))
+				break
+			end
+		end
+		for partName, jointName in jointNames do
+			local part = character:FindFirstChild(partName)
+			local joint = part and part:FindFirstChild(jointName)
+			if poseable(joint) then
+				local pose = a.Poses[partName]:Lerp(b.Poses[partName], alpha)
+				joint.Transform = joint.Transform:Lerp(pose, weight)
+			end
+		end
+	end
+
+	local knockedAt = character:GetAttribute("KnockbackAt")
+	local since = if knockedAt then now - knockedAt else math.huge
+	if since >= 0 and since < knockback.Length then
+		local amount = if since < knockback.PeakAt
+			then easings.Out(since / knockback.PeakAt)
+			else 1 - easings.InOut((since - knockback.PeakAt) / (knockback.Length - knockback.PeakAt))
+		local upper = character:FindFirstChild("UpperTorso")
+		local waist = upper and upper:FindFirstChild("Waist")
+		if poseable(waist) then
+			waist.Transform *= CFrame.Angles(rad(knockback.Lean) * amount, rad(knockback.Twist) * amount, 0)
+		end
+	end
+end
+
+-- LifeCycle
+function CharacterMovesController:KnitStart()
+	-- After the characters' own animations, before physics, so it's on top of them this frame.
+	RunService.PreSimulation:Connect(function()
+		local camera = workspace.CurrentCamera
+		local now = workspace:GetServerTimeNow()
+		for _, other in Players:GetPlayers() do
+			local character = other.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and (other == player or (root.Position - camera.CFrame.Position).Magnitude <= blend.Distance) then
+				-- One character going wrong mustn't stop the others.
+				local ok, err = pcall(self.animate, self, character, now)
+				if not ok and not self.Warned then
+					self.Warned = true
+					warn(`[CharacterMovesController] {character:GetFullName()}: {err}`)
+				end
+			end
+		end
+	end)
+end
+
+return CharacterMovesController
