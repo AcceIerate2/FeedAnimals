@@ -253,7 +253,7 @@ function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector
 	end
 
 	local model = template:Clone()
-	local normalScale = beesConfig.Plot.Scale * beesConfig.ShownScale(weight)
+	local normalScale = model:GetScale() * beesConfig.Plot.Scale * beesConfig.ShownScale(weight)
 	model:ScaleTo(normalScale * reveal.Scale)
 	local parts = {}
 	for _, part in model:GetDescendants() do

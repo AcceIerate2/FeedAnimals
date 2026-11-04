@@ -2,31 +2,73 @@ local BeesConfig = {}
 
 --[[
 	Every bee, by id (saved in player data; zonesConfig's egg odds use these ids).
-	Rarity: Common, Uncommon, Rare, Epic or Legendary. Each zone's boss drops eggs of one rarity (zonesConfig).
+	Rarity: Common, Uncommon, Rare, Epic or Legendary (its colour and size odds). Which zone drops it is in
+	zonesConfig (each zone's Egg.Odds).
 	Each bee has its own egg: named after the bee, coloured by its rarity, and it always hatches into it.
 	Name / Rarity: shown in the Bees frame, on its egg and its tools (Rarity colours come from rarityColors).
 	Model: the bee's model in ReplicatedStorage.Assets.Bees.
 	CashPerSecond: what it earns while it's active on your plot.
 	GrowTime: seconds its egg grows on your plot before it can be hatched (keeps growing while you're offline).
 	SellValue: cash it sells for at the Sell stand (its egg sells for a share of this, set in sellConfig).
-	The names, rarities, incomes, grow times and sell values are placeholders.
+	Incomes grow about 23% from one bee to the next, grow times about 8%; a bee sells for 60 seconds of income.
 ]]
 BeesConfig.Bees = {
-	Bee1 = { Name = "Buzzy Bee", Rarity = "Common", Model = "Bee1", CashPerSecond = 5, GrowTime = 30, SellValue = 300 },
-	Bee2 = { Name = "Stinger Bee", Rarity = "Common", Model = "Bee2", CashPerSecond = 7, GrowTime = 40, SellValue = 420 },
-	Bee3 = { Name = "Smiley Bee", Rarity = "Common", Model = "Bee3", CashPerSecond = 10, GrowTime = 50, SellValue = 600 },
-	Bee4 = { Name = "Bumble Bee", Rarity = "Uncommon", Model = "Bee4", CashPerSecond = 15, GrowTime = 60, SellValue = 900 },
-	Bee5 = { Name = "Glow Bee", Rarity = "Uncommon", Model = "Bee5", CashPerSecond = 22, GrowTime = 80, SellValue = 1_320 },
-	Bee6 = { Name = "Chef Bee", Rarity = "Uncommon", Model = "Bee6", CashPerSecond = 32, GrowTime = 100, SellValue = 1_920 },
-	Bee7 = { Name = "Viking Bee", Rarity = "Rare", Model = "Bee7", CashPerSecond = 50, GrowTime = 130, SellValue = 3_000 },
-	Bee8 = { Name = "Princess Bee", Rarity = "Rare", Model = "Bee8", CashPerSecond = 75, GrowTime = 160, SellValue = 4_500 },
-	Bee9 = { Name = "Acorn Bee", Rarity = "Rare", Model = "Bee9", CashPerSecond = 110, GrowTime = 200, SellValue = 6_600 },
-	Bee10 = { Name = "Candy Bee", Rarity = "Epic", Model = "Bee10", CashPerSecond = 170, GrowTime = 260, SellValue = 10_200 },
-	Bee11 = { Name = "Ninja Bee", Rarity = "Epic", Model = "Bee11", CashPerSecond = 250, GrowTime = 330, SellValue = 15_000 },
-	Bee12 = { Name = "Rocket Bee", Rarity = "Epic", Model = "Bee12", CashPerSecond = 380, GrowTime = 420, SellValue = 22_800 },
-	Bee13 = { Name = "Sleepy Bee", Rarity = "Legendary", Model = "Bee13", CashPerSecond = 600, GrowTime = 540, SellValue = 36_000 },
-	Bee14 = { Name = "Unicorn Bee", Rarity = "Legendary", Model = "Bee14", CashPerSecond = 900, GrowTime = 700, SellValue = 54_000 },
-	Bee15 = { Name = "Ice King Bee", Rarity = "Legendary", Model = "Bee15", CashPerSecond = 1_500, GrowTime = 900, SellValue = 90_000 },
+	-- Grouped by the zone whose boss drops them (zonesConfig), weakest first; each zone's last bee is its rare chase.
+	-- Zone 1 (Meadow, flowers and a pond)
+	Bee44 = { Name = "Baby Bee", Rarity = "Common", Model = "Bee44", CashPerSecond = 5, GrowTime = 30, SellValue = 300 },
+	Bee1 = { Name = "Ladybug Bee", Rarity = "Common", Model = "Bee1", CashPerSecond = 6, GrowTime = 30, SellValue = 360 },
+	Bee4 = { Name = "Dandelion Bee", Rarity = "Common", Model = "Bee4", CashPerSecond = 8, GrowTime = 35, SellValue = 480 },
+	Bee3 = { Name = "Froggy Bee", Rarity = "Common", Model = "Bee3", CashPerSecond = 9, GrowTime = 40, SellValue = 540 },
+	Bee31 = { Name = "Petal Bee", Rarity = "Uncommon", Model = "Bee31", CashPerSecond = 12, GrowTime = 40, SellValue = 720 },
+	-- Zone 2 (Farm, hay and the barn)
+	Bee25 = { Name = "Honey Bee", Rarity = "Common", Model = "Bee25", CashPerSecond = 14, GrowTime = 45, SellValue = 840 },
+	Bee2 = { Name = "Pumpkin Bee", Rarity = "Common", Model = "Bee2", CashPerSecond = 18, GrowTime = 50, SellValue = 1_080 },
+	Bee9 = { Name = "Acorn Bee", Rarity = "Common", Model = "Bee9", CashPerSecond = 22, GrowTime = 50, SellValue = 1_320 },
+	Bee46 = { Name = "Scarecrow Bee", Rarity = "Common", Model = "Bee46", CashPerSecond = 27, GrowTime = 55, SellValue = 1_620 },
+	Bee47 = { Name = "Farmer Bee", Rarity = "Uncommon", Model = "Bee47", CashPerSecond = 33, GrowTime = 60, SellValue = 1_980 },
+	-- Zone 3 (Nuclear Waste Pipe)
+	Bee39 = { Name = "Battery Bee", Rarity = "Uncommon", Model = "Bee39", CashPerSecond = 41, GrowTime = 65, SellValue = 2_460 },
+	Bee5 = { Name = "Uranium Bee", Rarity = "Uncommon", Model = "Bee5", CashPerSecond = 50, GrowTime = 70, SellValue = 3_000 },
+	Bee33 = { Name = "Sludge Bee", Rarity = "Uncommon", Model = "Bee33", CashPerSecond = 62, GrowTime = 80, SellValue = 3_720 },
+	Bee49 = { Name = "Mutant Bee", Rarity = "Uncommon", Model = "Bee49", CashPerSecond = 76, GrowTime = 85, SellValue = 4_560 },
+	Bee48 = { Name = "Hazmat Bee", Rarity = "Rare", Model = "Bee48", CashPerSecond = 94, GrowTime = 90, SellValue = 5_640 },
+	-- Zone 4 (Desert)
+	Bee34 = { Name = "Mummy Bee", Rarity = "Uncommon", Model = "Bee34", CashPerSecond = 120, GrowTime = 100, SellValue = 7_200 },
+	Bee37 = { Name = "Spider Bee", Rarity = "Uncommon", Model = "Bee37", CashPerSecond = 140, GrowTime = 105, SellValue = 8_400 },
+	Bee11 = { Name = "Sand Ninja Bee", Rarity = "Uncommon", Model = "Bee11", CashPerSecond = 180, GrowTime = 115, SellValue = 10_800 },
+	Bee50 = { Name = "Cactus Bee", Rarity = "Uncommon", Model = "Bee50", CashPerSecond = 220, GrowTime = 125, SellValue = 13_200 },
+	Bee51 = { Name = "Cowboy Bee", Rarity = "Rare", Model = "Bee51", CashPerSecond = 270, GrowTime = 135, SellValue = 16_200 },
+	-- Zone 5 (Snow)
+	Bee30 = { Name = "Snoozy Bee", Rarity = "Rare", Model = "Bee30", CashPerSecond = 330, GrowTime = 150, SellValue = 19_800 },
+	Bee13 = { Name = "Storm Bee", Rarity = "Rare", Model = "Bee13", CashPerSecond = 410, GrowTime = 160, SellValue = 24_600 },
+	Bee43 = { Name = "Crystal Bee", Rarity = "Rare", Model = "Bee43", CashPerSecond = 500, GrowTime = 175, SellValue = 30_000 },
+	Bee7 = { Name = "Viking Bee", Rarity = "Rare", Model = "Bee7", CashPerSecond = 620, GrowTime = 190, SellValue = 37_200 },
+	Bee15 = { Name = "Ice King Bee", Rarity = "Epic", Model = "Bee15", CashPerSecond = 760, GrowTime = 205, SellValue = 45_600 },
+	-- Zone 6 (Candy)
+	Bee38 = { Name = "Latte Bee", Rarity = "Rare", Model = "Bee38", CashPerSecond = 940, GrowTime = 220, SellValue = 56_400 },
+	Bee27 = { Name = "Lovey Bee", Rarity = "Rare", Model = "Bee27", CashPerSecond = 1_200, GrowTime = 240, SellValue = 72_000 },
+	Bee29 = { Name = "Lollipop Bee", Rarity = "Rare", Model = "Bee29", CashPerSecond = 1_400, GrowTime = 260, SellValue = 84_000 },
+	Bee10 = { Name = "Candy Bee", Rarity = "Rare", Model = "Bee10", CashPerSecond = 1_800, GrowTime = 280, SellValue = 108_000 },
+	Bee8 = { Name = "Princess Bee", Rarity = "Epic", Model = "Bee8", CashPerSecond = 2_200, GrowTime = 305, SellValue = 132_000 },
+	-- Zone 7 (Lava)
+	Bee6 = { Name = "Chef Bee", Rarity = "Epic", Model = "Bee6", CashPerSecond = 2_700, GrowTime = 330, SellValue = 162_000 },
+	Bee36 = { Name = "Dragon Knight Bee", Rarity = "Epic", Model = "Bee36", CashPerSecond = 3_300, GrowTime = 355, SellValue = 198_000 },
+	Bee52 = { Name = "Fire Bee", Rarity = "Epic", Model = "Bee52", CashPerSecond = 4_100, GrowTime = 385, SellValue = 246_000 },
+	Bee53 = { Name = "Firefighter Bee", Rarity = "Epic", Model = "Bee53", CashPerSecond = 5_000, GrowTime = 415, SellValue = 300_000 },
+	Bee55 = { Name = "Obsidian Spider Bee", Rarity = "Epic", Model = "Bee55", CashPerSecond = 5_600, GrowTime = 430, SellValue = 336_000 },
+	Bee42 = { Name = "Berserker Bee", Rarity = "Legendary", Model = "Bee42", CashPerSecond = 6_200, GrowTime = 450, SellValue = 372_000 },
+	-- Zone 8 (Ocean)
+	Bee26 = { Name = "Sailor Bee", Rarity = "Epic", Model = "Bee26", CashPerSecond = 7_600, GrowTime = 490, SellValue = 456_000 },
+	Bee28 = { Name = "Surfer Bee", Rarity = "Epic", Model = "Bee28", CashPerSecond = 9_400, GrowTime = 530, SellValue = 564_000 },
+	Bee54 = { Name = "Jellyfish Bee", Rarity = "Epic", Model = "Bee54", CashPerSecond = 12_000, GrowTime = 575, SellValue = 720_000 },
+	Bee45 = { Name = "Scuba Bee", Rarity = "Epic", Model = "Bee45", CashPerSecond = 14_000, GrowTime = 620, SellValue = 840_000 },
+	Bee41 = { Name = "Pirate Bee", Rarity = "Legendary", Model = "Bee41", CashPerSecond = 18_000, GrowTime = 670, SellValue = 1_080_000 },
+	-- Zone 9 (Space)
+	Bee40 = { Name = "Satellite Bee", Rarity = "Legendary", Model = "Bee40", CashPerSecond = 22_000, GrowTime = 730, SellValue = 1_320_000 },
+	Bee35 = { Name = "Glitch Bee", Rarity = "Legendary", Model = "Bee35", CashPerSecond = 27_000, GrowTime = 790, SellValue = 1_620_000 },
+	Bee32 = { Name = "Moon Bee", Rarity = "Legendary", Model = "Bee32", CashPerSecond = 33_000, GrowTime = 855, SellValue = 1_980_000 },
+	Bee12 = { Name = "Rocket Bee", Rarity = "Legendary", Model = "Bee12", CashPerSecond = 41_000, GrowTime = 925, SellValue = 2_460_000 },
+	Bee14 = { Name = "Black Hole Bee", Rarity = "Legendary", Model = "Bee14", CashPerSecond = 50_000, GrowTime = 1000, SellValue = 3_000_000 },
 }
 
 -- Lowest to highest; the Index lists bees in this order.
@@ -35,7 +77,8 @@ BeesConfig.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 -- How active bees fly around your plot.
 BeesConfig.Plot = {
 	Scale = 0.3, -- the bee models are big; this shrinks them on the plot
-	HoverHeight = 3, -- studs above the plot floor they fly at
+	HoverHeight = 3, -- studs above the plot floor they fly at (big ones higher, so they clear it)
+	FloorGap = 0.5, -- studs a big bee's underside stays above the floor
 	HeightVariation = 1.5, -- each bee flies up to this much higher or lower than that
 	Speed = 6, -- studs per second
 	TurnSpeed = 4, -- how quickly they turn toward where they're going (higher = snappier)
@@ -149,6 +192,14 @@ function BeesConfig.HatchMultiplier(weight: number?): number
 		return (size / settings.Flat) ^ settings.MidExponent
 	end
 	return math.min((size / settings.Mid) ^ settings.HighExponent * settings.HighMultiplier, settings.Max)
+end
+
+-- How high above the plot floor this bee model's pivot has to be for all of it to clear the floor (at least
+-- its HoverHeight): big ones fly higher.
+function BeesConfig.FlyHeight(model: Model, hover: number?): number
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	local pivotAboveBottom = model:GetPivot().Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
+	return math.max(hover or BeesConfig.Plot.HoverHeight, pivotAboveBottom + BeesConfig.Plot.FloorGap)
 end
 
 -- What this bee earns a second at this size (bees saved before sizes count as 1). Never below $1/s.

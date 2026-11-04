@@ -22,12 +22,11 @@ local random = Random.new()
 local cashButtonLabel = beeEffectsConfig.CashButtonLabel
 
 -- Helper Functions
--- The cash button's "$1.2K" (always, "$0" when it's empty) and its "Collect" (only while there's something
--- to collect).
+-- The cash button's "$1.2K" and "Collect", always shown ("$0" when it's empty).
 local function setCashShown(gui: BillboardGui, amount: number)
 	gui.Amount.Text = `${NumberShortner(amount)}`
 	gui.Amount.Visible = true
-	gui.Collect.Visible = amount > 0
+	gui.Collect.Visible = true
 end
 
 local function failed(message: string)
@@ -232,7 +231,8 @@ function BeeService:spawnBee(player: Player, uid: string, beeId: string, spot: V
 	local weight = saved and saved.Weight or 1
 	local bee = template:Clone()
 	bee.Name = beeId
-	bee:ScaleTo(plotConfig.Scale * self.Config.ShownScale(weight)) -- as big as its size shows
+	-- As big as its size shows, from the model's own scale (some are authored at a scale other than 1).
+	bee:ScaleTo(bee:GetScale() * plotConfig.Scale * self.Config.ShownScale(weight))
 	bee:SetAttribute("Weight", weight)
 	for _, part in bee:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -241,13 +241,11 @@ function BeeService:spawnBee(player: Player, uid: string, beeId: string, spot: V
 			part.CanQuery = false
 		end
 	end
-	local height = plotConfig.HoverHeight + random:NextNumber(-1, 1) * plotConfig.HeightVariation
-	-- Big ones fly high enough to clear the floor.
-	local _, boxSize = bee:GetBoundingBox()
-	height = math.max(height, boxSize.Y / 2 + 1)
+	-- Big ones fly high enough to clear the floor, from the start (where you put it out, at that height).
+	local height = self.Config.FlyHeight(bee, plotConfig.HoverHeight + random:NextNumber(-1, 1) * plotConfig.HeightVariation)
 	local fromSpot = spot ~= nil and PlotArea.Contains(area, spot)
 	local start = if fromSpot
-		then spot
+		then Vector3.new(spot.X, area.Center.Y + height, spot.Z)
 		else PlotArea.RandomPoint(area, plotConfig.EdgeMargin, random) + Vector3.new(0, height, 0)
 	bee:PivotTo(CFrame.new(start) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0))
 	bee:SetAttribute("FlyOut", fromSpot)
@@ -344,7 +342,7 @@ function BeeService:makeTool(uid: string, beeId: string, weight: number): Tool?
 	if not root then
 		return nil
 	end
-	bee:ScaleTo(self.Config.ToolScale * self.Config.ShownScale(weight)) -- as big as it looks on the plot
+	bee:ScaleTo(bee:GetScale() * self.Config.ToolScale * self.Config.ShownScale(weight)) -- as big as it looks on the plot
 
 	local tool = Instance.new("Tool")
 	tool.Name = config.Name

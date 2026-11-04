@@ -1,3 +1,6 @@
+-- Roblox Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 -- Config
 local beesConfig = require(script.Parent.beesConfig)
 local rarityColors = require(script.Parent.Parent.General.rarityColors)
@@ -18,6 +21,10 @@ for beeId, bee in beesConfig.Bees do
 	}
 end
 
+-- Like ClimbForAnimals, every egg shows at its own model's size (ReplicatedStorage.Assets.Eggs) times its rolled
+-- size: a castle egg is bigger than a pumpkin one. The egg models are big, so they're drawn at ModelScale of it.
+EggsConfig.ModelScale = 0.45
+-- A normal-sized egg, for eggs with no model yet. Plot spots are saved as where a normal one's middle sits.
 EggsConfig.Size = Vector3.new(2.2, 2.8, 2.2)
 EggsConfig.MaxPlaced = 8 -- eggs growing on your plot at once
 EggsConfig.Spacing = 1.8 -- studs kept clear between placed eggs' sides (bigger eggs need more room)
@@ -144,9 +151,28 @@ function EggsConfig.GrowTimeFor(eggId: string, weight: number?): number
 	return if egg then egg.GrowTime * beesConfig.HatchMultiplier(weight) else 0
 end
 
--- How big it looks on the ground or a plot (as placed, before it grows).
-function EggsConfig.ShownSize(weight: number?): Vector3
-	return EggsConfig.Size * beesConfig.ShownScale(weight)
+-- How big this egg is at a normal size: its model's box at ModelScale (as wide as its widest side, so it can
+-- turn without poking out). Eggs without a model are Size.
+local baseSizes = {}
+function EggsConfig.BaseSize(eggId: string): Vector3
+	if baseSizes[eggId] then
+		return baseSizes[eggId]
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local template = assets and assets:FindFirstChild("Eggs") and assets.Eggs:FindFirstChild(eggId)
+	if not template then
+		return EggsConfig.Size -- not loaded yet: try again next time
+	end
+	local box = template:GetExtentsSize() * EggsConfig.ModelScale
+	local width = math.max(box.X, box.Z)
+	baseSizes[eggId] = Vector3.new(width, box.Y, width)
+	return baseSizes[eggId]
+end
+
+-- How big it looks everywhere (on the ground, on a plot as placed, in your hand): its own size times its rolled
+-- one (beesConfig.ShownScale).
+function EggsConfig.ShownSize(eggId: string, weight: number?): Vector3
+	return EggsConfig.BaseSize(eggId) * beesConfig.ShownScale(weight)
 end
 
 -- The sizes (beesConfig.Size, saved as Weight) of the eggs of this kind they hold, lightest first, from their saved Eggs

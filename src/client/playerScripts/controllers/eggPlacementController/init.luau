@@ -53,7 +53,8 @@ end
 
 -- How big the egg in your hand is once it's down (as placed; it needs room for as big as it grows).
 function EggPlacementController:nextSize(): Vector3
-	return eggsConfig.ShownSize(self.Tool and self.Tool:GetAttribute("Weight") :: number?)
+	local tool = self.Tool
+	return eggsConfig.ShownSize(tool and tool:GetAttribute("EggId"), tool and tool:GetAttribute("Weight") :: number?)
 end
 
 -- Where the pointer meets the world, on your plot's floor height.
@@ -86,7 +87,8 @@ function EggPlacementController:canPlace(plot: Model, area, spot: Vector3, grown
 		if not egg:IsA("BasePart") then
 			continue
 		end
-		local otherGrown = eggsConfig.ShownSize(egg:GetAttribute("Weight") :: number?) * eggsConfig.Grow.Multiplier
+		local otherGrown = eggsConfig.ShownSize(egg:GetAttribute("EggId"), egg:GetAttribute("Weight") :: number?)
+			* eggsConfig.Grow.Multiplier
 		local apart = ((egg.Position - spot) * Vector3.new(1, 0, 1)).Magnitude
 		if apart < (otherGrown.X + grown.X) / 2 + eggsConfig.Spacing then
 			return false

@@ -117,11 +117,14 @@ function SideFrameController:slideFrame(frame: GuiObject, isClosing: boolean)
 		frame.Position = getHiddenPosition(frame, defaultPosition)
 	end
 	frame.Visible = true
+	-- While it slides (and while it's away), a menu button's press animation leaves its position alone.
+	frame:SetAttribute("Moving", true)
 
 	local target = if isClosing then getHiddenPosition(frame, defaultPosition) else defaultPosition
 	if feel.Time <= 0 then
 		frame.Position = target
 		frame.Visible = not isClosing
+		frame:SetAttribute("Moving", if isClosing then true else nil)
 		return
 	end
 	local tween = TweenService:Create(frame, slideTweenInfo, { Position = target })
@@ -138,6 +141,9 @@ function SideFrameController:slideFrame(frame: GuiObject, isClosing: boolean)
 
 		if isClosing and playbackState == Enum.PlaybackState.Completed then
 			frame.Visible = false
+		end
+		if not isClosing then
+			frame:SetAttribute("Moving", nil) -- back where it rests: it can press normally again
 		end
 	end)
 

@@ -342,12 +342,13 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 	local flight = self.Config.EggFlight
 	local ground = zoneModel.Ground
 	local weight = beesConfig.RollWeight(eggId)
-	local size = self.Config.EggSize * beesConfig.ShownScale(weight)
+	local normal = self.EggService.Config.BaseSize(eggId)
+	local size = self.EggService.Config.ShownSize(eggId, weight) -- the same size it'll be in your hand and on your plot
 	local groundY = ground.Position.Y + ground.Size.Y / 2 + size.Y / 2
 	local angle = math.random() * math.pi * 2
 	-- Big ones land further out, so they don't sit on the boss's spot.
 	local distance = flight.MinDistance + math.random() * (flight.MaxDistance - flight.MinDistance)
-		+ (size.X - self.Config.EggSize.X) / 2
+		+ (size.X - normal.X) / 2
 	local landing = Vector3.new(from.X + math.cos(angle) * distance, groundY, from.Z + math.sin(angle) * distance)
 
 	local eggConfig = self.EggService.Config.Eggs[eggId]
@@ -390,7 +391,7 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 	prompt.ActionText = "Pick Up"
 	prompt.ObjectText = eggConfig.Name
 	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = self.Config.PickupDistance + (size.X - self.Config.EggSize.X) / 2 -- from its side
+	prompt.MaxActivationDistance = self.Config.PickupDistance + (size.X - normal.X) / 2 -- from its side
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
 	prompt.Parent = egg

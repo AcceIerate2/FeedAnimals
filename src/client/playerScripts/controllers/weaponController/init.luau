@@ -2,6 +2,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 -- Packages
@@ -28,8 +29,16 @@ local equippedDepth = weaponsConfig.EquippedButton.Depth
 -- Helper Functions
 -- The rarity colour darkened (weaponsConfig.CardShade), a little lighter at the top, like the Index cards.
 local function rarityGradient(rarity: string): ColorSequence
-	local color = rarityColors[rarity] or rarityColors.Common
 	local black, shade = Color3.new(0, 0, 0), weaponsConfig.CardShade
+	if rarity == "Exclusive" then -- the rainbow, darkened halfway between the top and bottom shade
+		local keypoints = {}
+		for _, keypoint in weaponsConfig.Rainbow.Colors.Keypoints do
+			local darkened = keypoint.Value:Lerp(black, (shade.Top + shade.Bottom) / 2)
+			table.insert(keypoints, ColorSequenceKeypoint.new(keypoint.Time, darkened))
+		end
+		return ColorSequence.new(keypoints)
+	end
+	local color = rarityColors[rarity] or rarityColors.Common
 	return ColorSequence.new(color:Lerp(black, shade.Top), color:Lerp(black, shade.Bottom))
 end
 
@@ -117,7 +126,7 @@ function WeaponController:buildCards()
 		card.Rarity.TextColor3 = rarityColors[weapon.Rarity] or rarityColors.Common
 		self:makePreview(card, weapon.Id)
 		card.Damage.Value.Text = `<font color="{damageColor}">{NumberShortner(weapon.Damage)}</font> Damage`
-		card.BuyCash.Label.Text = `${NumberShortner(weapon.Price)}`
+		card.BuyCash.Label.Text = `${NumberShortner(weapon.Price or 0)}`
 		card.BuyRobux.Label.Text = `{robuxGlyph} {NumberShortner(weapon.DisplayPrice)}`
 		-- Owned weapons get one wide Equip button where the two buy buttons were.
 		card.Action.Size = UDim2.new(
@@ -126,6 +135,9 @@ function WeaponController:buildCards()
 			card.Action.Size.Y.Scale,
 			0
 		)
+		if weapon.Exclusive then
+			self:makeExclusive(card)
+		end
 		card.Parent = list
 
 		self.Cards[weapon.Id] = {
@@ -134,15 +146,61 @@ function WeaponController:buildCards()
 		}
 		self:loadRobuxPrice(card, weapon)
 	end
+	self:fitCards(list, template)
 
 	-- Linked once the button system is listening.
 	player:WaitForChild("ClientReady")
 	for weaponId, entry in self.Cards do
 		local card = entry.Card
-		self:setupButton(card.BuyCash, "BuyWeaponCash", weaponId)
+		if card:FindFirstChild("BuyCash") then -- exclusives have none
+			self:setupButton(card.BuyCash, "BuyWeaponCash", weaponId)
+		end
 		self:setupButton(card.BuyRobux, "BuyWeaponRobux", weaponId)
 		self:setupButton(card.Action, "EquipWeapon", weaponId)
 	end
+end
+
+-- Robux only: the Robux button takes the cash button's place too, and the card background and rarity text are
+-- a turning rainbow.
+function WeaponController:makeExclusive(card: Frame)
+	card.BuyCash:Destroy()
+	local right = card.BuyRobux.Position.X.Scale + card.BuyRobux.Size.X.Scale
+	card.BuyRobux.Position = UDim2.fromScale(card.Action.Position.X.Scale, card.BuyRobux.Position.Y.Scale)
+	card.BuyRobux.Size = UDim2.fromScale(right - card.Action.Position.X.Scale, card.BuyRobux.Size.Y.Scale)
+
+	card.Rarity.TextColor3 = Color3.new(1, 1, 1) -- the gradient colours it
+	local textGradient = card.Rarity:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+	textGradient.Color = weaponsConfig.Rainbow.Colors
+	textGradient.Parent = card.Rarity
+
+	local gradients = { card.Gradient, textGradient }
+	RunService.Heartbeat:Connect(function()
+		if not card.Parent then
+			return
+		end
+		local rotation = (os.clock() * weaponsConfig.Rainbow.Spin) % 360
+		for _, gradient in gradients do
+			gradient.Rotation = rotation
+		end
+	end)
+end
+
+-- AutomaticCanvasSize miscounts scale-sized cards and gaps, cutting off the last card, so they're sized in
+-- pixels from the list's width (keeping the template's proportions) and redone whenever that changes.
+function WeaponController:fitCards(list: ScrollingFrame, template: Frame)
+	local layout = list:FindFirstChildOfClass("UIListLayout")
+	local cardWidth = template.Size.X.Scale
+	local gap = layout.Padding.Scale
+	local function fit()
+		local width = list.AbsoluteWindowSize.X
+		layout.Padding = UDim.new(0, math.floor(gap * width))
+		for _, entry in self.Cards do
+			local size = entry.Card.Size
+			entry.Card.Size = UDim2.new(0, math.floor(cardWidth * width), size.Y.Scale, size.Y.Offset)
+		end
+	end
+	list:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(fit)
+	fit()
 end
 
 -- The tool itself in a ViewportFrame where the card's art image was (framed by ViewportFraming).
@@ -161,14 +219,47 @@ function WeaponController:makePreview(card: Frame, weaponId: string)
 	viewport.Size = art.Size
 	viewport.ZIndex = art.ZIndex
 	viewport.BackgroundTransparency = 1
-	viewport.LightDirection = Vector3.new(-1, -2, -1)
-	viewport.Ambient = Color3.fromRGB(200, 200, 200)
+	viewport.Ambient = self.Config.CardPreview.Ambient
+	viewport.LightColor = self.Config.CardPreview.LightColor
 	local model = template:Clone()
+	for _, mesh in model:GetDescendants() do
+		if mesh:IsA("SpecialMesh") then
+			mesh.VertexColor *= self.Config.CardPreview.MeshBoost
+		end
+	end
 	model.Parent = viewport
 	art.Visible = false
 	viewport.Parent = card
 
-	ViewportFraming.Frame(viewport, model, self.Config.CardPreview)
+	local camera = ViewportFraming.Frame(viewport, model, self.Config.CardPreview)
+	-- Lit from over the camera's shoulder, so the side you see is never the dark side.
+	local over = self.Config.CardPreview.LightFromAbove
+	viewport.LightDirection = (camera.CFrame.LookVector - camera.CFrame.UpVector * over).Unit
+	self:outlinePreview(viewport, model, camera)
+end
+
+-- ViewportFrames can't take a UIStroke, so the outline is copies of the view tinted the outline colour, nudged
+-- a few pixels round it in every direction and drawn just behind it.
+function WeaponController:outlinePreview(viewport: ViewportFrame, model: Model, camera: Camera)
+	local outline = self.Config.CardPreview.Outline
+	viewport.ZIndex += 1
+	for index = 0, 7 do
+		local angle = index / 8 * math.pi * 2
+		local copy = viewport:Clone()
+		copy.Name = "PreviewOutline"
+		copy.ZIndex = viewport.ZIndex - 1
+		copy.ImageColor3 = outline.Color
+		copy.Ambient = Color3.new(1, 1, 1)
+		copy.LightColor = Color3.new(1, 1, 1)
+		copy.Position = viewport.Position
+			+ UDim2.fromOffset(math.cos(angle) * outline.Thickness, math.sin(angle) * outline.Thickness)
+		copy:ClearAllChildren()
+		model:Clone().Parent = copy
+		local copyCamera = camera:Clone()
+		copyCamera.Parent = copy
+		copy.CurrentCamera = copyCamera
+		copy.Parent = viewport.Parent
+	end
 end
 
 -- The real Robux price once the product is set up.
@@ -191,7 +282,9 @@ function WeaponController:refreshCards()
 	for weaponId, entry in self.Cards do
 		local card = entry.Card
 		local owned = self:owns(weaponId)
-		card.BuyCash.Visible = not owned
+		if card:FindFirstChild("BuyCash") then
+			card.BuyCash.Visible = not owned
+		end
 		card.BuyRobux.Visible = not owned
 		card.Action.Visible = owned
 		if owned then

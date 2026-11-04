@@ -101,6 +101,9 @@ function WeaponService:Buy(player: Player, weaponId: string)
 	if self:Owns(player, weaponId) then
 		return self:Equip(player, weaponId)
 	end
+	if weapon.Exclusive then
+		return notify(`The {weapon.Name} is Robux only!`, false)
+	end
 	if not self.CashService:CanAfford(player, weapon.Price) then
 		return notify(`You need ${NumberShortner(weapon.Price)} to buy the {weapon.Name}!`, false)
 	end
@@ -204,7 +207,24 @@ function WeaponService:markSwing(player: Player)
 	character:SetAttribute("SwingAt", workspace:GetServerTimeNow())
 end
 
--- The weapon's own hit sound: the first Sound anywhere in its tool, played from there so players nearby hear it.
+-- Swaps whatever sounds the tool came with for its config HitSound (if it has one), so the sound is set in config.
+function WeaponService:setHitSound(tool: Tool, hitSound: { Id: string, Volume: number }?)
+	if not hitSound then
+		return -- keeps the tool's own Sound
+	end
+	for _, item in tool:GetDescendants() do
+		if item:IsA("Sound") then
+			item:Destroy()
+		end
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "HitSound"
+	sound.SoundId = hitSound.Id
+	sound.Volume = hitSound.Volume
+	sound.Parent = tool:FindFirstChild("Handle") or tool
+end
+
+-- The weapon's hit sound: the first Sound anywhere in its tool, played from there so players nearby hear it.
 function WeaponService:playHitSound(tool: Tool)
 	local sound = tool:FindFirstChildWhichIsA("Sound", true)
 	if sound then
@@ -241,6 +261,7 @@ function WeaponService:giveTool(player: Player)
 	end
 	local tool = template:Clone()
 	tool.TextureId = weapon.Icon -- its picture in the hotbar
+	self:setHitSound(tool, weapon.HitSound)
 	tool:SetAttribute("WeaponId", weapon.Id)
 	tool:SetAttribute("Cooldown", weapon.Cooldown)
 	tool:SetAttribute("Range", weapon.Range)

@@ -92,6 +92,17 @@ local function tween(button: GuiButton, scale: Vector2)
 
 	local defaultSize = getDefaultSize(button)
 	local size = scaledSize(defaultSize, scale)
+	-- Another script sliding it (the Moving attribute, like the side menu buttons): only its size changes, so
+	-- the press doesn't fight the slide over where it is.
+	if button:GetAttribute("Moving") then
+		if feel.Time <= 0 then
+			button.Size = size
+		else
+			TweenService:Create(button, _TweenInfo, { Size = size }):Play()
+		end
+		return
+	end
+
 	local position = centeredPosition(button, defaultSize, scale)
 	local state = states[button]
 	if state.Tween then

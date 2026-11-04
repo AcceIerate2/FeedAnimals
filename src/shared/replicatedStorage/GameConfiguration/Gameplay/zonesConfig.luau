@@ -7,8 +7,6 @@ local ZonesConfig = {}
 	One entry per zone, in the order players reach them: later zones are the harder, better ones.
 	Zone: the zone's model in workspace.Zones. It needs a Ground part and a BossSpawn part lying on the
 	ground with its pivot on the ground surface: the boss hovers over it, facing the way it faces.
-	Rarity: the zone's rarity (Common, Uncommon, Rare, Epic or Legendary). Its boss only drops eggs of bees
-	with this rarity.
 
 	Boss
 		Model: the boss model in ServerStorage.Assets.Bosses.
@@ -23,16 +21,15 @@ local ZonesConfig = {}
 		so there are no animations to publish.
 
 	Egg: the eggs it drops when it dies. Players pick them up with a prompt into their (saved) egg inventory.
-		Odds: optional, how likely each bee of the zone's rarity is (beesConfig ids); bees left out (or every bee,
-		without Odds) are equally likely. Every egg rolls on its own. An egg is named after its bee and hatches
+		Odds: the bees its eggs can hatch into (beesConfig ids, picked to suit the zone), each weighted by how
+		likely it is. Every egg rolls on its own. An egg is named after its bee and hatches
 		into it.
 		Amount: how many eggs burst out of it.
 		Lifetime: seconds it waits on the ground before it disappears.
 ]]
 ZonesConfig.Zones = {
 	{
-		Zone = "Zone1",
-		Rarity = "Common",
+		Zone = "Zone1", -- Meadow
 		Boss = {
 			Model = "Boss1",
 			Name = "Scythe Bee",
@@ -43,11 +40,10 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 15,
 		},
-		Egg = { Odds = { Bee1 = 50, Bee2 = 30, Bee3 = 20 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee44 = 35, Bee1 = 27, Bee4 = 18, Bee3 = 12, Bee31 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
-		Zone = "Zone2",
-		Rarity = "Uncommon",
+		Zone = "Zone2", -- Farm
 		Boss = {
 			Model = "Boss2",
 			Name = "Armored Bee",
@@ -58,11 +54,10 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 15,
 		},
-		Egg = { Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee25 = 35, Bee2 = 27, Bee9 = 18, Bee46 = 12, Bee47 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone3", -- Nuclear Waste Pipe
-		Rarity = "Rare",
 		Boss = {
 			Model = "Boss3",
 			Name = "Queen Bee",
@@ -73,15 +68,13 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee7 = 50, Bee8 = 35, Bee9 = 15 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee39 = 35, Bee5 = 27, Bee33 = 18, Bee49 = 12, Bee48 = 8 }, Amount = 5, Lifetime = 15 },
 	},
-	-- Zone4 to Zone9 reuse Boss3 until they get their own boss models. With only five rarities, later zones share
-	-- one and lean their egg Odds toward its better bees.
+	-- Every zone has its own boss (ServerStorage.Assets.Bosses), each one bigger than the zone before's.
 	{
 		Zone = "Zone4", -- Desert
-		Rarity = "Rare",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss4",
 			Name = "Pharaoh Bee",
 			Health = 400_000,
 			Damage = 30,
@@ -90,13 +83,12 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee7 = 20, Bee8 = 35, Bee9 = 45 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee34 = 35, Bee37 = 27, Bee11 = 18, Bee50 = 12, Bee51 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone5", -- Snow
-		Rarity = "Epic",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss5",
 			Name = "Frost Bee",
 			Health = 1_500_000,
 			Damage = 40,
@@ -105,13 +97,12 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee10 = 50, Bee11 = 35, Bee12 = 15 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee30 = 35, Bee13 = 27, Bee43 = 18, Bee7 = 12, Bee15 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone6", -- Candy
-		Rarity = "Epic",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss6",
 			Name = "Gummy Bee",
 			Health = 5_000_000,
 			Damage = 50,
@@ -120,13 +111,12 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee10 = 25, Bee11 = 45, Bee12 = 30 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee38 = 35, Bee27 = 27, Bee29 = 18, Bee10 = 12, Bee8 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone7", -- Lava
-		Rarity = "Epic",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss7",
 			Name = "Magma Bee",
 			Health = 15_000_000,
 			Damage = 65,
@@ -135,13 +125,12 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee10 = 10, Bee11 = 35, Bee12 = 55 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee6 = 32, Bee36 = 24, Bee52 = 16, Bee53 = 11, Bee55 = 9, Bee42 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone8", -- Ocean
-		Rarity = "Legendary",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss8",
 			Name = "Shark Bee",
 			Health = 50_000_000,
 			Damage = 80,
@@ -150,13 +139,12 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee13 = 50, Bee14 = 35, Bee15 = 15 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee26 = 35, Bee28 = 27, Bee54 = 18, Bee45 = 12, Bee41 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone9", -- Space
-		Rarity = "Legendary",
 		Boss = {
-			Model = "Boss3",
+			Model = "Boss9",
 			Name = "Cosmic Bee",
 			Health = 150_000_000,
 			Damage = 100,
@@ -165,7 +153,7 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee13 = 20, Bee14 = 35, Bee15 = 45 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bee40 = 35, Bee35 = 27, Bee32 = 18, Bee12 = 12, Bee14 = 8 }, Amount = 5, Lifetime = 15 },
 	},
 }
 
@@ -177,8 +165,7 @@ ZonesConfig.Pvp = {
 	DamageMultiplier = 1, -- times the weapon's damage (after the attacker's Damage upgrade)
 }
 
-ZonesConfig.EggSize = Vector3.new(2.2, 2.8, 2.2)
-ZonesConfig.PickupDistance = 10 -- studs from the egg its prompt shows
+ZonesConfig.PickupDistance = 10 -- studs from the egg its prompt shows (eggs are sized by eggsConfig.ShownSize)
 -- Eggs launch out of the dead boss in an arc to a random spot around it, trailing a streak.
 ZonesConfig.EggFlight = {
 	Time = 0.9, -- seconds in the air
@@ -253,16 +240,12 @@ ZonesConfig.BreakApart = {
 ZonesConfig.CorpseTime = 2 -- seconds the pieces lie scattered before they start fading
 
 -- Public Methods
--- The zone's egg odds: every bee of its rarity, weighted by Egg.Odds (1 for bees it leaves out).
+-- The zone's egg odds: its Egg.Odds, checked against beesConfig.
 function ZonesConfig.EggOdds(zone): { [string]: number }
-	local odds = {}
-	for beeId, bee in beesConfig.Bees do
-		if bee.Rarity == zone.Rarity then
-			odds[beeId] = zone.Egg.Odds and zone.Egg.Odds[beeId] or 1
-		end
+	for beeId in zone.Egg.Odds do
+		assert(beesConfig.Bees[beeId], `[ZonesConfig] {zone.Zone}'s eggs name an unknown bee {beeId}`)
 	end
-	assert(next(odds), `[ZonesConfig] No {zone.Rarity} bees for {zone.Zone}'s eggs`)
-	return odds
+	return zone.Egg.Odds
 end
 
 return ZonesConfig

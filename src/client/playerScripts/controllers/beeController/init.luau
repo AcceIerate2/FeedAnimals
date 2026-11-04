@@ -464,7 +464,7 @@ function BeeController:showPreview(tool: Tool)
 	end
 	local ghost = template:Clone()
 	ghost.Name = "BeePlacementPreview"
-	ghost:ScaleTo(flyConfig.Scale * beesConfig.ShownScale(tool:GetAttribute("Weight") :: number?))
+	ghost:ScaleTo(ghost:GetScale() * flyConfig.Scale * beesConfig.ShownScale(tool:GetAttribute("Weight") :: number?))
 	for _, part in ghost:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
@@ -474,12 +474,15 @@ function BeeController:showPreview(tool: Tool)
 		end
 	end
 	self.Preview = { Tool = tool, Model = ghost }
+	-- As high as it'll fly: big ones higher, so all of it clears the floor (like BeeService puts it out).
+	local lift = beesConfig.FlyHeight(ghost) - flyConfig.HoverHeight
 	self.PreviewConnection = RunService.RenderStepped:Connect(function()
 		local spot = self:pointerSpot()
 		if not spot then
 			ghost.Parent = nil
 			return
 		end
+		spot += Vector3.new(0, lift, 0)
 		local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
 		ghost:PivotTo(if look.Magnitude > 0.01 then CFrame.lookAt(spot, spot - look) else CFrame.new(spot))
 		ghost.Parent = workspace

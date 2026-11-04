@@ -137,7 +137,7 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		return notify("You don't have that egg anymore!", false)
 	end
 	-- The room it needs: as big as it grows.
-	local size = self.Config.ShownSize(weight) * self.Config.Grow.Multiplier
+	local size = self.Config.ShownSize(eggId, weight) * self.Config.Grow.Multiplier
 
 	local placed = self.DataService:GetValue(player, "PlacedEggs")
 	local count = 0
@@ -230,7 +230,7 @@ end
 function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, data)
 	local egg = self.Config.Eggs[data.Egg]
 	local weight = data.Weight or 1 -- eggs placed before weights count as normal
-	local size = self.Config.ShownSize(weight) -- as placed; clients grow it from there (eggsConfig.Grow)
+	local size = self.Config.ShownSize(data.Egg, weight) -- as placed; clients grow it from there (eggsConfig.Grow)
 	local part = self:MakeEggPart(data.Egg, size)
 	part.Name = "Egg"
 	part.Anchored = true
@@ -316,7 +316,7 @@ function EggService:syncTools(player: Player)
 			tool.ToolTip = `{egg.Name} · {egg.Rarity} · {beesConfig.WeightText(eggId, weight)}`
 			tool:SetAttribute("EggId", eggId)
 			tool:SetAttribute("Weight", weight)
-			local handle = self:MakeEggPart(eggId, self.Config.ShownSize(weight) * self.Config.HeldScale)
+			local handle = self:MakeEggPart(eggId, self.Config.ShownSize(eggId, weight) * self.Config.HeldScale)
 			handle.Name = "Handle"
 			-- Held by its bottom, so it sits up on the hand instead of halfway through it.
 			tool.Grip = CFrame.new(0, -handle.Size.Y / 2 - beesConfig.HoldGap, 0)
