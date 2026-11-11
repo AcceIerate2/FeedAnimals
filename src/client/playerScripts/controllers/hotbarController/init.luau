@@ -6,11 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
-local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local ViewportFraming = require(ReplicatedStorage.src.utility.viewportFraming)
 
 -- Config
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
+local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local config = require(ReplicatedStorage.src.GameConfiguration.General.hotbarConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 
@@ -34,8 +35,8 @@ end
 
 -->
 -- Dresses the hotbar's slots (Satchel marks each with a "SlotTool" ObjectValue): weapons show in 3D instead of a
--- picture; bees and eggs are text: their name in the middle in their rarity colour, and a bee's $/s under it.
--- Bee tooltips (name and rarity) come from the tool's ToolTip, which BeeService sets.
+-- picture; animals and eggs are text: their name in the middle in their rarity colour, and an animal's $/s under it.
+-- Animal tooltips (name and rarity) come from the tool's ToolTip, which AnimalService sets.
 local HotbarController = knit.CreateController({
 	Name = "HotbarController",
 	Dressed = {}, -- [slot frame]: { Extras, Connections, Icon / Name looks to put back }
@@ -67,8 +68,8 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 	if not tool or not tool:IsA("Tool") then
 		return
 	end
-	local beeId, eggId = tool:GetAttribute("BeeId"), tool:GetAttribute("EggId")
-	if not beeId and not eggId and not tool:GetAttribute("WeaponId") then
+	local animalId, eggId = tool:GetAttribute("AnimalId"), tool:GetAttribute("EggId")
+	if not animalId and not eggId and not tool:GetAttribute("WeaponId") then
 		return -- not one of the game's tools: Satchel shows it as usual
 	end
 
@@ -95,7 +96,7 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 	extras.Parent = slot
 
 	-- Weapons: the tool itself in 3D.
-	if not beeId and not eggId then
+	if not animalId and not eggId then
 		local viewport = Instance.new("ViewportFrame")
 		viewport.Name = "Preview"
 		viewport.BackgroundTransparency = 1
@@ -109,31 +110,37 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 		return
 	end
 
-	-- Bees and eggs: text only. The name in the middle, in its rarity colour, and under it a bee's "$5/s" and
-	-- its kg (an egg just its kg).
-	local bee = beesConfig.Bees[beeId or eggId]
-	local rarityColor = bee and rarityColors[bee.Rarity] or rarityColors.Common
+	-- Animals and eggs: text only. The name in the middle, in its rarity colour, and under it an animal's "$5/s"
+	-- and its kg (an egg just its kg).
+	local egg = eggId and eggsConfig.Eggs[eggId]
+	local kind = animalId or (egg and egg.Animal)
+	local animal = kind and animalsConfig.Animals[kind]
+	local rarityColor = animal and rarityColors[animal.Rarity] or rarityColors.Common
 	local style = config.Label
 	-- Eggs have no income line, so their name takes its room too.
-	local nameArea = if beeId then style.NameArea else { Top = style.NameArea.Top, Bottom = style.IncomeArea.Bottom }
-	local nameLabel = self:makeLabel(extras, "BeeName", nameArea, style.NameSize)
+	local nameArea = if animalId then style.NameArea else { Top = style.NameArea.Top, Bottom = style.IncomeArea.Bottom }
+	local nameLabel = self:makeLabel(extras, "AnimalName", nameArea, style.NameSize)
 	nameLabel.TextColor3 = rarityColor
-	nameLabel.Text = tool.Name
-	table.insert(dressed.Connections, tool:GetPropertyChangedSignal("Name"):Connect(function()
-		nameLabel.Text = tool.Name
-	end))
-	if beeId and bee then
+	nameLabel.RichText = true
+	-- An animal's name has how fed it is after it ("Bunny 42%").
+	local function showName()
+		nameLabel.Text = if animalId then `{tool.Name} {feedingConfig.FedText(tool:GetAttribute("Fullness") :: number?)}` else tool.Name
+	end
+	showName()
+	table.insert(dressed.Connections, tool:GetPropertyChangedSignal("Name"):Connect(showName))
+	table.insert(dressed.Connections, tool:GetAttributeChangedSignal("Fullness"):Connect(showName))
+	if animalId and animal then
 		local weight = tool:GetAttribute("Weight") :: number?
 		local income = self:makeLabel(extras, "Income", style.IncomeArea, style.IncomeSize)
 		income.TextColor3 = style.IncomeColor
-		income.Text = `${NumberShortner(beesConfig.Income(beeId, weight))}/s`
+		income.Text = animalsConfig.IncomeText(animalsConfig.Income(animalId, weight, tool:GetAttribute("Mutation") :: string?, tool:GetAttribute("BaseWeight") :: number?))
 		local weightLabel = self:makeLabel(extras, "Weight", style.WeightArea, style.WeightSize)
 		weightLabel.TextColor3 = style.WeightColor
-		weightLabel.Text = beesConfig.WeightText(beeId, weight)
-	elseif eggId and bee then
+		weightLabel.Text = animalsConfig.WeightText(animalId, weight)
+	elseif egg and animal then
 		local weightLabel = self:makeLabel(extras, "Weight", style.WeightArea, style.WeightSize)
 		weightLabel.TextColor3 = style.WeightColor
-		weightLabel.Text = beesConfig.WeightText(eggId, tool:GetAttribute("Weight") :: number?)
+		weightLabel.Text = animalsConfig.WeightText(egg.Animal, tool:GetAttribute("Weight") :: number?)
 	end
 end
 

@@ -13,8 +13,8 @@ local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 -- Config
 local feel = require(ReplicatedStorage.src.GameConfiguration.General.uiFeelConfig).SideFrames
 local slideTweenInfo = TweenInfo.new(feel.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-local frameNames = { "Bees", "Eggs" }
-local menuButtonNames = { "Bees", "Eggs" } -- HUD buttons on the right edge that slide away while a frame is open.
+local frameNames = { "Animals", "Eggs" }
+local menuButtonNames = { "Animals", "Eggs" } -- HUD buttons on the right edge that slide away while a frame is open.
 
 -- Sfx
 local uiSfx = SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI")

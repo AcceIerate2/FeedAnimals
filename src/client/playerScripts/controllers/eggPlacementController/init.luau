@@ -31,7 +31,7 @@ local EggPlacementController = knit.CreateController({
 })
 
 -- Private Methods
--- An invisible egg part that EggVisualController draws as the bee's egg model, see-through (Ghost), hidden
+-- An invisible egg part that EggVisualController draws as its egg model, see-through (Ghost), hidden
 -- until it has a spot (Fade 1).
 function EggPlacementController:makeGhost(eggId: string): BasePart
 	local ghost = Instance.new("Part")
@@ -120,7 +120,8 @@ function EggPlacementController:update()
 	self.LastSpot = spot
 	ghost:SetAttribute("Fade", 0) -- drawn see-through (eggsConfig.PreviewTransparency)
 	ghost.Size = size
-	ghost.Position = spot + Vector3.new(0, (size.Y - eggsConfig.Size.Y) / 2, 0) -- sitting on the floor
+	-- Sitting on the floor, facing the plot's gate (as it will once it's placed).
+	ghost.CFrame = CFrame.new(spot + Vector3.new(0, (size.Y - eggsConfig.Size.Y) / 2, 0)) * PlotArea.GateFacing(plot)
 	self.Spot = if self:canPlace(plot, area, spot, grown) then spot else nil
 end
 

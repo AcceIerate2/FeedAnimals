@@ -12,29 +12,28 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -- Config
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 local sellConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.sellConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
-local beeAssets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Bees")
-local eggAssets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Eggs")
 local perRow = 4
 
 -->
--- The Sell panel (opened at the Sell stand): a card for everything in your hotbar, bees that aren't out on
+-- The Sell panel (opened at the Sell stand): a card for everything in your hotbar, animals that aren't out on
 -- your plot and each egg you have. Click cards to pick them, then Sell; SellService checks and pays.
 local SellController = knit.CreateController({
 	Name = "SellController",
-	Cards = {}, -- [key]: its card (a bee's uid, or "Egg/<eggId>/<n>" for each egg)
+	Cards = {}, -- [key]: its card (an animal's uid, or "Egg/<eggId>/<n>" for each egg)
 	Selected = {}, -- [key]: true
 })
 
 -- Public Methods
 function SellController:SellSelected()
-	local selection = { Bees = {}, Eggs = {} }
+	local selection = { Animals = {}, Eggs = {} }
 	for key in self.Selected do
 		local card = self.Cards[key]
 		if not card then
@@ -46,7 +45,7 @@ function SellController:SellSelected()
 			selection.Eggs[eggId] = selection.Eggs[eggId] or {}
 			table.insert(selection.Eggs[eggId], card:GetAttribute("Weight"))
 		else
-			table.insert(selection.Bees, key)
+			table.insert(selection.Animals, key)
 		end
 	end
 	self.SellService:Sell(selection):andThen(function(response)
@@ -106,15 +105,22 @@ function SellController:setupPanel()
 	self.ButtonsController:Link(sell)
 end
 
-function SellController:makePreview(card: GuiObject, beeId: string?, eggId: string?)
+-- The animal (with its mutation's model) or its egg.
+function SellController:makePreview(card: GuiObject, entry)
 	local viewport = card.PetPreview
 	viewport.WorldModel:ClearAllChildren()
 	local model
-	if beeId then
-		local template = beeAssets:FindFirstChild(beesConfig.Bees[beeId].Model)
-		model = template and template:Clone()
+	if entry.Egg then
+		local template = eggsConfig.Template(entry.Id)
+		if template then
+			model = Instance.new("Model")
+			local egg = template:Clone()
+			egg.Anchored = true
+			egg.CFrame = eggsConfig.Facing(template)
+			egg.Parent = model
+		end
 	else
-		local template = eggId and eggAssets:FindFirstChild(eggId) -- its bee's egg model
+		local template = animalsConfig.Template(entry.Id, entry.Mutation)
 		model = template and template:Clone()
 	end
 	if not model then
@@ -133,19 +139,25 @@ function SellController:makePreview(card: GuiObject, beeId: string?, eggId: stri
 end
 
 -- The Weight label shows its name and weight (in its rarity colour).
-function SellController:makeCard(key: string, beeId: string, isEgg: boolean, weight: number?): GuiObject
-	local bee = beesConfig.Bees[beeId]
+function SellController:makeCard(entry): GuiObject
+	local egg = entry.Egg and eggsConfig.Eggs[entry.Id]
+	local animalId = if egg then egg.Animal else entry.Id
+	local mutation = if egg then egg.Mutation else entry.Mutation
+	local animal = animalsConfig.Animals[animalId]
 	local card = self.CardTemplate:Clone()
-	card.Name = key
-	card:SetAttribute("Value", if isEgg then sellConfig.EggValue(beeId, weight) else sellConfig.BeeValue(beeId, weight))
-	card:SetAttribute("EggId", if isEgg then beeId else nil)
-	card:SetAttribute("Weight", weight or 1)
-	local name = if isEgg then `{bee.Name} Egg` else bee.Name
-	card.Weight.Text = `{name} ({beesConfig.WeightText(beeId, weight)})`
-	card.Weight.TextColor3 = rarityColors[bee.Rarity] or rarityColors.Common
-	card.Income.Text = if isEgg then "Egg" else `${NumberShortner(beesConfig.Income(beeId, weight))}/s`
-	card.SaleValue.Amount.Text = `${NumberShortner(card:GetAttribute("Value"))}`
-	self:makePreview(card, if isEgg then nil else beeId, if isEgg then beeId else nil)
+	card.Name = entry.Key
+	card:SetAttribute("Value", entry.Value)
+	card:SetAttribute("EggId", if egg then entry.Id else nil)
+	card:SetAttribute("Weight", entry.Weight or 1)
+	local displayName = animalsConfig.DisplayName(animalId, mutation)
+	-- An animal's name has how fed it is after it ("Bunny 42% (1.00 kg)").
+	local name = if egg then `{displayName} Egg` else `{displayName} {feedingConfig.FedText(entry.Fullness)}`
+	card.Weight.RichText = true
+	card.Weight.Text = `{name} ({animalsConfig.WeightText(animalId, entry.Weight)})`
+	card.Weight.TextColor3 = rarityColors[animal.Rarity] or rarityColors.Common
+	card.Income.Text = if egg then "Egg" else animalsConfig.IncomeText(animalsConfig.Income(animalId, entry.Weight, mutation, entry.BaseWeight))
+	card.SaleValue.Amount.Text = `${NumberShortner(entry.Value)}`
+	self:makePreview(card, entry)
 	-- A real button (hover and click sounds, the press), picking or unpicking it (ToggleCard).
 	card:SetAttribute("Type", "Action")
 	card:SetAttribute("Action", "ToggleSellCard")
@@ -171,17 +183,20 @@ function SellController:paintCard(key: string)
 	card:FindFirstChild("Selected").Visible = self.Selected[key] == true -- the tick (card.Selected is a GuiObject property)
 end
 
--- Rebuilt from your bees and eggs whenever they change; picks stay on what's still there.
+-- Rebuilt from your animals and eggs whenever they change; picks stay on what's still there.
 function SellController:refresh()
 	local entries = {}
-	for uid, bee in self.DataController:GetValue("Bees") or {} do
-		if not bee.Active and beesConfig.Bees[bee.Bee] then
+	for uid, animal in self.DataController:GetValue("Animals") or {} do
+		if not animal.Active and animalsConfig.Animals[animal.Animal] then
 			table.insert(entries, {
 				Key = uid,
-				Bee = bee.Bee,
+				Id = animal.Animal,
+				Mutation = animal.Mutation,
 				Egg = false,
-				Weight = bee.Weight,
-				Value = sellConfig.BeeValue(bee.Bee, bee.Weight),
+				Weight = animal.Weight,
+				BaseWeight = animal.BaseWeight,
+				Fullness = feedingConfig.Fullness(animal),
+				Value = sellConfig.AnimalValue(animal.Animal, animal.Weight, animal.Mutation, animal.BaseWeight),
 			})
 		end
 	end
@@ -192,7 +207,7 @@ function SellController:refresh()
 			for index, weight in eggsConfig.HeldWeights(eggs, eggWeights, eggId) do
 				table.insert(entries, {
 					Key = `Egg/{eggId}/{index}/{weight}`,
-					Bee = eggId,
+					Id = eggId,
 					Egg = true,
 					Weight = weight,
 					Value = sellConfig.EggValue(eggId, weight),
@@ -200,7 +215,7 @@ function SellController:refresh()
 			end
 		end
 	end
-	-- Most valuable first, bees before their eggs.
+	-- Most valuable first, animals before their eggs.
 	table.sort(entries, function(a, b)
 		if a.Value ~= b.Value then
 			return a.Value > b.Value
@@ -237,7 +252,7 @@ function SellController:refresh()
 	end
 	for index, entry in entries do
 		local isNew = self.Cards[entry.Key] == nil
-		local card = self.Cards[entry.Key] or self:makeCard(entry.Key, entry.Bee, entry.Egg, entry.Weight)
+		local card = self.Cards[entry.Key] or self:makeCard(entry)
 		self.Cards[entry.Key] = card
 		card.Position = self.CardPositions[(index - 1) % perRow + 1]
 		card.Parent = self.Rows[math.ceil(index / perRow)]
@@ -311,7 +326,7 @@ function SellController:KnitStart()
 	task.spawn(function()
 		self:setupPanel()
 		self:refresh()
-		for _, key in { "Bees", "Eggs", "EggWeights" } do
+		for _, key in { "Animals", "Eggs", "EggWeights" } do
 			self.DataController:GetValueChangedSignal(key):Connect(function()
 				self:refresh()
 			end)

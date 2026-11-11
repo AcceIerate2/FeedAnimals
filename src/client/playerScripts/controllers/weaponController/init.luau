@@ -299,8 +299,8 @@ function WeaponController:refreshCards()
 	end
 end
 
--- The nearest living boss the weapon reaches (along the ground) that you're inside the attack range of (where
--- it can sting you back; WeaponService checks the same), if any.
+-- The nearest living boss whose body (as it is on your screen) is within the weapon's reach, along the ground
+-- (zonesConfig.DistanceToBoss; WeaponService checks it again), if any.
 function WeaponController:findTarget(range: number): Model?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -308,11 +308,11 @@ function WeaponController:findTarget(range: number): Model?
 		return nil
 	end
 
+	local reach = math.min(range, zonesConfig.AttackPadding)
 	local nearest, nearestDistance = nil, math.huge
 	for _, boss in CollectionService:GetTagged("Boss") do
 		if boss:IsA("Model") and boss.Parent and not boss:GetAttribute("Dead") then
-			local distance = ((root.Position - boss:GetPivot().Position) * Vector3.new(1, 0, 1)).Magnitude
-			local reach = math.min(range, boss:GetAttribute("AttackRange") or math.huge)
+			local distance = zonesConfig.DistanceToBoss(boss, boss:GetPivot(), root.Position)
 			if distance <= reach and distance < nearestDistance then
 				nearest, nearestDistance = boss, distance
 			end

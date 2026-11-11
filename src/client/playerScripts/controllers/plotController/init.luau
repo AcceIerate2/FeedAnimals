@@ -23,7 +23,7 @@ local red = {
 	Gradient = ColorSequence.new(Color3.fromRGB(255, 92, 92), Color3.fromRGB(214, 30, 40)),
 	Depth = Color3.fromRGB(140, 10, 20),
 }
-local othersTextScale = 1.5 -- how much bigger the level and bees are on other players' signs
+local othersTextScale = 1.5 -- how much bigger the level and animals are on other players' signs
 
 -- Helper Functions
 local function colorButton(button: GuiButton, gradient: ColorSequence, depth: Color3)
@@ -112,7 +112,7 @@ function PlotController:loadPlot()
 end
 
 -- Owned plots show their sign: your own with the buy buttons, other players' with just their level and
--- max bees in the middle. Signs on empty plots are hidden on this client.
+-- max animals in the middle. Signs on empty plots are hidden on this client.
 function PlotController:refreshSign(plot: Model)
 	local sign = self.Signs[plot]
 	local gui = sign.Gui
@@ -128,8 +128,8 @@ function PlotController:refreshSign(plot: Model)
 	local current = self.UpgradeConfig.GetLevel(level)
 	local nextLevel = self.UpgradeConfig.Levels[level + 1]
 
-	-- Bees allowed at this level out of the most any level allows.
-	gui.Slots.Label.Text = `{current.MaxBees}/{self.UpgradeConfig.GetLevel(self.UpgradeConfig.MaxLevel).MaxBees}`
+	-- Animals allowed at this level out of the most any level allows.
+	gui.Slots.Label.Text = `{current.MaxAnimals}/{self.UpgradeConfig.GetLevel(self.UpgradeConfig.MaxLevel).MaxAnimals}`
 	self:layoutSign(sign, isMine)
 	if not isMine then
 		gui.Title.Text = `Lvl {level}`
@@ -168,7 +168,7 @@ function PlotController:refreshVisibility(plot: Model)
 	end
 end
 
--- Your sign keeps the template's layout; others' have the level and bees moved to the middle of the face.
+-- Your sign keeps the template's layout; others' have the level and animals moved to the middle of the face.
 function PlotController:layoutSign(sign, isMine: boolean)
 	local gui = sign.Gui
 	local title, slots = gui.Title, gui.Slots

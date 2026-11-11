@@ -45,6 +45,10 @@ function ProfileStoreService:newSession(player: Player)
 		profile:EndSession()
 	end
 
+	if RunService:IsStudio() then
+		profile.Data = self.Config.DataTemplate
+	end
+
 	self.Profiles[player] = profile
 	print(`Profile loaded for {player.Name}.`)
 

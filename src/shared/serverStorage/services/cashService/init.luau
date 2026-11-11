@@ -31,7 +31,7 @@ function CashService:getCashValueObject(player: Player)
 end
 
 -- Public Methods
--- passive: income that just ticks in (bees), so the HUD counts it up quietly instead of flying cash in.
+-- passive: income that just ticks in (animals), so the HUD counts it up quietly instead of flying cash in.
 function CashService:ManipulatePlayerCash(
 	player: Player,
 	change: number,

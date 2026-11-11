@@ -1,159 +1,186 @@
 -- Config
-local beesConfig = require(script.Parent.beesConfig)
+local animalsConfig = require(script.Parent.animalsConfig)
 
 local ZonesConfig = {}
 
 --[[
 	One entry per zone, in the order players reach them: later zones are the harder, better ones.
 	Zone: the zone's model in workspace.Zones. It needs a Ground part and a BossSpawn part lying on the
-	ground with its pivot on the ground surface: the boss hovers over it, facing the way it faces.
+	ground with its pivot on the ground surface: the boss stands on it, facing the way it faces.
 
-	Boss
-		Model: the boss model in ServerStorage.Assets.Bosses.
+	Boss: a giant animal.
+		Animal: which animal it is (an animalsConfig id), always its Normal model (mutations are only for plot
+		animals and eggs).
+		Size: studs along its longest side.
+		Attack: which of its attack animations it uses (animalAnimationsConfig; nil = a random one each time).
 		Name: shown on the boss bar.
-		HoverHeight: studs between the ground and the boss's lowest point.
+		HoverHeight: studs between the ground and the boss's lowest point (0 = standing on it).
 		Health: how much damage it takes to kill.
-		Damage: taken off every player within its attack range (AttackPadding) each time it stings.
+		Damage: taken off every player within its attack range (AttackPadding) each time it attacks.
 		FaceRadius: within this many studs of the boss, it turns to face you (on your screen).
 		AttackInterval: seconds between attacks.
 		RespawnTime: seconds from its death until the next one spawns.
-		Its hovering, stinger strike and death are animated in code (BossAnimationController, BossMoves below),
-		so there are no animations to publish.
+		It plays its animal's idle and attack animations (animalAnimationsConfig, BossAnimationController).
 
 	Egg: the eggs it drops when it dies. Players pick them up with a prompt into their (saved) egg inventory.
-		Odds: the bees its eggs can hatch into (beesConfig ids, picked to suit the zone), each weighted by how
-		likely it is. Every egg rolls on its own. An egg is named after its bee and hatches
-		into it.
+		Odds: the animals its eggs can hatch into (animalsConfig ids, picked to suit the zone), each weighted by how
+		likely it is. Every egg rolls on its own, and rolls its own mutation and size too.
 		Amount: how many eggs burst out of it.
 		Lifetime: seconds it waits on the ground before it disappears.
+]]
+--[[
+	Balance (checked with a simulated solo player who buys the cheapest upgrade they can afford): the whole game
+	lasts about 3 hours for a player who plays well, 3-4 hours for most. Each zone takes a bit longer than the last:
+	reached at about 2, 8, 15, 32, 50, 70, 100 and 133 minutes, everything maxed at about 190.
+	Each boss is sized for the weapon (weaponsConfig) and Damage upgrade a player has when they get there, to die
+	in under ~45 seconds solo: Zone 2 Bone Club, 3 Pitchfork, 4 Machete, 5 Axe, 6 Sword, 7 Ice Sword, 8 Firebrand,
+	9 Trident. Boss Damage is about a 15th of the max health players have bought by then (statUpgradeConfig).
+	The overall pace is animalsConfig.IncomeMultiplier; prices of weapons, plot and tree upgrades set each step.
 ]]
 ZonesConfig.Zones = {
 	{
 		Zone = "Zone1", -- Meadow
 		Boss = {
-			Model = "Boss1",
-			Name = "Scythe Bee",
+			Animal = "Bunny", -- white: it stands out on the green meadow (the Frog blended in)
+			Size = 12,
+			Name = "King Bunny",
 			Health = 100,
 			Damage = 5,
 			FaceRadius = 70,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 15,
+			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee44 = 35, Bee1 = 27, Bee4 = 18, Bee3 = 12, Bee31 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bunny = 35, Hamster = 25, GuineaPig = 17, Frog = 11, Snail = 7, Turtle = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone2", -- Farm
 		Boss = {
-			Model = "Boss2",
-			Name = "Armored Bee",
-			Health = 10_000,
-			Damage = 10,
+			Animal = "Bull",
+			Size = 16,
+			Attack = "Headbutt",
+			Name = "Raging Bull",
+			Health = 2_500,
+			Damage = 15,
 			FaceRadius = 75,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 15,
+			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee25 = 35, Bee2 = 27, Bee9 = 18, Bee46 = 12, Bee47 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Chicken = 35, Cat = 25, GoldenRetriever = 17, Goat = 11, Cow = 7, Horse = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone3", -- Nuclear Waste Pipe
 		Boss = {
-			Model = "Boss3",
-			Name = "Queen Bee",
-			Health = 100_000,
-			Damage = 20,
+			Animal = "TripleCobra",
+			Size = 22,
+			Name = "Mutant Triple Cobra",
+			Health = 15_000,
+			Damage = 30,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee39 = 35, Bee5 = 27, Bee33 = 18, Bee49 = 12, Bee48 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Pigeon = 35, Bat = 25, Lizard = 17, Snake = 11, Crocodile = 7, TripleCobra = 5 }, Amount = 5, Lifetime = 15 },
 	},
-	-- Every zone has its own boss (ServerStorage.Assets.Bosses), each one bigger than the zone before's.
+	-- Every zone has its own boss, each one bigger than the zone before's.
 	{
 		Zone = "Zone4", -- Desert
 		Boss = {
-			Model = "Boss4",
-			Name = "Pharaoh Bee",
-			Health = 400_000,
-			Damage = 30,
+			Animal = "Lion",
+			Size = 26,
+			Attack = "Claw",
+			Name = "Desert King",
+			Health = 100_000,
+			Damage = 50,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee34 = 35, Bee37 = 27, Bee11 = 18, Bee50 = 12, Bee51 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Llama = 35, Ostrich = 25, Kangaroo = 17, Cobra = 11, Zebra = 7, Lion = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone5", -- Snow
 		Boss = {
-			Model = "Boss5",
-			Name = "Frost Bee",
-			Health = 1_500_000,
-			Damage = 40,
+			Animal = "Mammoth",
+			Size = 26,
+			Attack = "Headbutt",
+			Name = "Ice Mammoth",
+			Health = 350_000,
+			Damage = 75,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee30 = 35, Bee13 = 27, Bee43 = 18, Bee7 = 12, Bee15 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Owl = 35, Seal = 25, Wolf = 17, Bear = 11, PolarBear = 7, Mammoth = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone6", -- Candy
 		Boss = {
-			Model = "Boss6",
-			Name = "Gummy Bee",
-			Health = 5_000_000,
-			Damage = 50,
+			Animal = "Unicorn",
+			Size = 26,
+			Attack = "Headbutt",
+			Name = "Sugar Unicorn",
+			Health = 1_200_000,
+			Damage = 95,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee38 = 35, Bee27 = 27, Bee29 = 18, Bee10 = 12, Bee8 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Parrot = 35, Koala = 25, Capybara = 17, Pony = 11, Kitsune = 7, Unicorn = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone7", -- Lava
 		Boss = {
-			Model = "Boss7",
-			Name = "Magma Bee",
-			Health = 15_000_000,
-			Damage = 65,
+			Animal = "TRex",
+			Size = 38,
+			Name = "Magma Rex",
+			Health = 3_000_000,
+			Damage = 115,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee6 = 32, Bee36 = 24, Bee52 = 16, Bee53 = 11, Bee55 = 9, Bee42 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Gallimimus = 35, Velociraptor = 25, Ankylosaurus = 17, Triceratops = 11, Spinosaurus = 7, TRex = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone8", -- Ocean
 		Boss = {
-			Model = "Boss8",
-			Name = "Shark Bee",
-			Health = 50_000_000,
-			Damage = 80,
+			Animal = "Shark",
+			Size = 42,
+			Name = "Mega Shark",
+			Health = 8_000_000,
+			Damage = 130,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 3,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee26 = 35, Bee28 = 27, Bee54 = 18, Bee45 = 12, Bee41 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Goldfish = 35, Crab = 25, Jellyfish = 17, Swordfish = 11, Shark = 7, Whale = 5 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone9", -- Space
 		Boss = {
-			Model = "Boss9",
-			Name = "Cosmic Bee",
-			Health = 150_000_000,
-			Damage = 100,
+			Animal = "Spinosaurus",
+			Size = 48,
+			Name = "Galaxy Spinosaurus",
+			Health = 20_000_000,
+			Damage = 150,
 			FaceRadius = 80,
-			HoverHeight = 1,
+			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bee40 = 35, Bee35 = 27, Bee32 = 18, Bee12 = 12, Bee14 = 8 }, Amount = 5, Lifetime = 15 },
+		Egg = {
+			Odds = { Tiger = 35, Gorilla = 25, Bull = 17, Giraffe = 11, Elephant = 7, Brachiosaurus = 5, Mosasaurus = 3 },
+			Amount = 5,
+			Lifetime = 15,
+		},
 	},
 }
 
@@ -163,6 +190,7 @@ ZonesConfig.Pvp = {
 	FromZone = "Zone2",
 	Range = 10, -- studs (along the ground) a swing reaches another player; bosses use the weapon's own Range
 	DamageMultiplier = 1, -- times the weapon's damage (after the attacker's Damage upgrade)
+	MaxHitShare = 0.2, -- but a hit takes at most this share of their max health (weapons go far past player health)
 }
 
 ZonesConfig.PickupDistance = 10 -- studs from the egg its prompt shows (eggs are sized by eggsConfig.ShownSize)
@@ -175,27 +203,32 @@ ZonesConfig.EggFlight = {
 	TrailLifetime = 0.35, -- seconds the streak lasts behind it (longer = longer streak)
 }
 ZonesConfig.TurnSpeed = 150 -- degrees per second a boss turns to face you
--- How far a boss's sting reaches, from its middle along the ground: half its widest side (X or Z, its size at
--- rest) plus this many studs. It only attacks while someone's that close.
-ZonesConfig.AttackPadding = 4
--- You can only hit a boss from inside its own attack range (where it can sting you back), and your weapon's
--- Range: no hitting it from somewhere it can't reach you. This many extra studs are allowed for lag.
-ZonesConfig.HitLeeway = 1
--- Boss moves, animated in code on each player's screen (BossAnimationController), timed off the server clock
--- so every player sees them together and the server deals the damage on the stab.
+-- Weapons reach their Range (weaponsConfig) from the boss's body: the box round it at rest (its HitBoxOffset /
+-- HitBoxSize attributes, set when it's built), so every side of every boss, big or small, is as easy to hit.
+-- Its attack reaches this many studs past its body (out to a circle round it: the server doesn't turn it to face
+-- players, so it doesn't know which way it's facing). Keep it at least the longest weapon Range, so nobody can hit
+-- it from where it can't hit them back.
+ZonesConfig.AttackPadding = 12
+-- The server checks hits the same lenient way (a circle round the body) with this many extra studs, for lag and
+-- for where it's got to on its walk on your screen.
+ZonesConfig.HitLeeway = 4
+-- Boss moves, timed off the server clock so every player sees them together and the server deals the damage
+-- on the hit. Its attack animation plays from the start of the attack (BossAnimationController).
 ZonesConfig.BossMoves = {
-	AttackLength = 0.8, -- seconds the stinger strike takes
-	SwingAt = 0.28, -- its swing sound, just before the snap
-	HitAt = 0.35, -- the stab: the damage lands and your screen jolts
-	DeathJolt = 0.12, -- seconds the killing hit jolts it before it breaks apart
+	AttackLength = 0.8, -- seconds its lunge takes (out and back)
+	SwingAt = 0.28, -- its attack sound, just before the hit
+	HitAt = 0.35, -- the hit: the damage lands and your screen jolts
 }
--- A boss's sting lunges it toward you (on your screen), only as far as you are.
+-- A boss's attack is a grounded pounce (on your screen) over its attack animation: it rears back, drives a short
+-- step toward you dipping its head on the hit, then settles back onto its spot. It steps only as far as you are.
 ZonesConfig.Lunge = {
-	Reach = 6, -- studs the stinger reaches in front of it, so it stops short of you by this much
-	Max = 12, -- the furthest it ever lunges
-	WindUp = 1.5, -- studs it pulls back before lunging
+	Reach = 6, -- studs it reaches in front of it, so it stops short of you by this much
+	Max = 3, -- the furthest it ever steps in
+	WindUp = 0.8, -- studs it shifts back while rearing
+	Rear = 8, -- degrees its front lifts as it rears back
+	Dip = 6, -- degrees its head drops on the hit
 }
--- A player's knockback when a boss stings them (or another player hits them in PvP), animated in code on every
+-- A player's knockback when a boss hits them (or another player hits them in PvP), animated in code on every
 -- screen (CharacterMovesController): their upper body is pushed back quickly, then eases upright.
 ZonesConfig.Knockback = {
 	Lean = 10, -- degrees it leans back at most
@@ -204,15 +237,15 @@ ZonesConfig.Knockback = {
 	Length = 0.6, -- seconds until it's upright again
 }
 -- Boss sounds, only heard up close: full volume within FullVolumeDistance studs of the boss, fading out to
--- silent at MaxDistance.
+-- silent at MaxDistance. An Id of "" is silent.
 ZonesConfig.Sounds = {
-	Buzz = { -- loops while it's alive
-		Id = "rbxassetid://87055407636494",
+	Ambient = { -- loops while it's alive (a growl, breathing...)
+		Id = "",
 		Volume = 0.6,
 		FullVolumeDistance = 20,
 		MaxDistance = 90,
 	},
-	Attack = { -- each sting
+	Attack = { -- each attack
 		Id = "rbxassetid://131800688834543",
 		Volume = 0.8,
 		FullVolumeDistance = 20,
@@ -225,25 +258,79 @@ ZonesConfig.Sounds = {
 		MaxDistance = 150,
 	},
 }
--- Dying, like a LEGO game: after the killing hit's jolt (its death animation) it breaks into its big pieces
--- (arms, head, wings, waist and torso, each whole), which pop a little way apart, tumbling, and drop to the
--- ground. Kept small so it's a quick, crisp break rather than an explosion. After CorpseTime the pieces fade
--- out one after another.
-ZonesConfig.BreakApart = {
-	Burst = 7, -- studs/s each piece pops out from the middle of its body
-	Pop = 10, -- studs/s up (each piece a bit more or less, so they don't move as one)
-	Push = 3, -- studs/s away from the killer
-	Spin = 5, -- up to this fast each piece tumbles (radians/s, random direction)
-	FadeTime = 0.35, -- seconds each piece takes to fade out
-	FadeStagger = 0.5, -- seconds over which the pieces start fading, in random order
+-- Seconds after its killing hit a boss disappears (its eggs burst out straight away).
+ZonesConfig.DisappearDelay = 0.1
+
+-- Enabled: bosses wander around their zone (walk to a random spot, stand a moment, pick another), stopping to
+-- fight while anyone's in their attack range; standing, they turn to face you when you're close (FaceRadius).
+-- false: they stand still on their spawn, playing their idle, turning to you and attacking anyone in range.
+ZonesConfig.Roam = {
+	Enabled = true,
+	Radius = 35, -- studs from its BossSpawn it wanders (and never closer than this to the Ground's edge: EdgeMargin
+	EdgeMargin = 4, -- plus half its own size)
+	Speed = 7, -- studs per second
+	Pause = { Min = 2, Max = 5 }, -- seconds it stands between walks
+	StopToFight = true, -- false: it keeps wandering even with players in range
+	Tick = 0.2, -- seconds between the server's checks on it
 }
-ZonesConfig.CorpseTime = 2 -- seconds the pieces lie scattered before they start fading
 
 -- Public Methods
--- The zone's egg odds: its Egg.Odds, checked against beesConfig.
+-- Where a boss is on its walk at this server time (its Roam attributes, set by BossService), the same on the
+-- server and every screen. It eases in and out of each walk.
+-- nil before it has any.
+function ZonesConfig.RoamPosition(boss: Instance, now: number): Vector3?
+	local from, to = boss:GetAttribute("RoamFrom"), boss:GetAttribute("RoamTo")
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
+		return nil
+	end
+	local start, length = boss:GetAttribute("RoamStart") or 0, boss:GetAttribute("RoamTime") or 0
+	local alpha = if length > 0 then math.clamp((now - start) / length, 0, 1) else 1
+	alpha = alpha * alpha * (3 - 2 * alpha)
+	return from:Lerp(to, alpha)
+end
+
+-- Whether it's partway through a walk at this server time, and which way it's going.
+function ZonesConfig.RoamHeading(boss: Instance, now: number): Vector3?
+	local from, to = boss:GetAttribute("RoamFrom"), boss:GetAttribute("RoamTo")
+	local start, length = boss:GetAttribute("RoamStart") or 0, boss:GetAttribute("RoamTime") or 0
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or now >= start + length then
+		return nil
+	end
+	local offset = (to - from) * Vector3.new(1, 0, 1)
+	return if offset.Magnitude > 0.1 then offset.Unit else nil
+end
+
+-- How far point is from the boss's body along the ground (0 inside it), with the boss at bossCFrame (its pivot
+-- as you see it). Bosses from before HitBoxSize count from their middle.
+function ZonesConfig.DistanceToBoss(boss: Instance, bossCFrame: CFrame, point: Vector3): number
+	local size = boss:GetAttribute("HitBoxSize")
+	local offset = boss:GetAttribute("HitBoxOffset")
+	if typeof(size) ~= "Vector3" then
+		return ((point - bossCFrame.Position) * Vector3.new(1, 0, 1)).Magnitude
+	end
+	local box = bossCFrame * (if typeof(offset) == "CFrame" then offset else CFrame.identity)
+	local localPoint = box:PointToObjectSpace(point)
+	local x = math.max(math.abs(localPoint.X) - size.X / 2, 0)
+	local z = math.max(math.abs(localPoint.Z) - size.Z / 2, 0)
+	return math.sqrt(x * x + z * z)
+end
+
+-- The radius of the circle round the boss's pivot (along the ground) that its whole body fits inside, whichever
+-- way it's facing.
+function ZonesConfig.BossRadius(boss: Instance): number
+	local size = boss:GetAttribute("HitBoxSize")
+	local offset = boss:GetAttribute("HitBoxOffset")
+	if typeof(size) ~= "Vector3" then
+		return 0
+	end
+	local shift = if typeof(offset) == "CFrame" then (offset.Position * Vector3.new(1, 0, 1)).Magnitude else 0
+	return math.sqrt((size.X / 2) ^ 2 + (size.Z / 2) ^ 2) + shift
+end
+
+-- The zone's egg odds: its Egg.Odds, checked against animalsConfig.
 function ZonesConfig.EggOdds(zone): { [string]: number }
-	for beeId in zone.Egg.Odds do
-		assert(beesConfig.Bees[beeId], `[ZonesConfig] {zone.Zone}'s eggs name an unknown bee {beeId}`)
+	for animalId in zone.Egg.Odds do
+		assert(animalsConfig.Animals[animalId], `[ZonesConfig] {zone.Zone}'s eggs name an unknown animal {animalId}`)
 	end
 	return zone.Egg.Odds
 end

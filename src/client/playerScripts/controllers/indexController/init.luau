@@ -6,14 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Config
-local beeAnimationConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beeAnimationConfig)
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalAnimationsConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local indexConfig = require(ReplicatedStorage.src.GameConfiguration.General.indexConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 
 -- Essentials
 local player = Players.LocalPlayer
-local beeAssets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Bees")
 
 -- Helper Functions
 -- The rarity colour darkened, a little lighter at the top.
@@ -24,11 +23,11 @@ local function rarityGradient(rarity: string): ColorSequence
 end
 
 -->
--- The Index panel: a card for every bee, in rarity order. Bees you've had (DiscoveredBees, saved by
--- BeeService) show in colour on their rarity; the rest are black silhouettes named "???".
+-- The Index panel: a card for every animal, in rarity order. Animals you've had (DiscoveredAnimals, saved by
+-- AnimalService) show in colour on their rarity; the rest are black silhouettes named "???".
 local IndexController = knit.CreateController({
 	Name = "IndexController",
-	Cards = {}, -- [beeId]: its card
+	Cards = {}, -- [animalId]: its card
 })
 
 -- Private Methods
@@ -47,29 +46,29 @@ function IndexController:setupPanel()
 	end
 
 	local rank = {}
-	for index, rarity in beesConfig.RarityOrder do
+	for index, rarity in animalsConfig.RarityOrder do
 		rank[rarity] = index
 	end
 	local order = {}
-	for beeId in beesConfig.Bees do
-		table.insert(order, beeId)
+	for animalId in animalsConfig.Animals do
+		table.insert(order, animalId)
 	end
 	table.sort(order, function(a, b)
-		local beeA, beeB = beesConfig.Bees[a], beesConfig.Bees[b]
-		if beeA.Rarity ~= beeB.Rarity then
-			return (rank[beeA.Rarity] or 0) < (rank[beeB.Rarity] or 0)
+		local animalA, animalB = animalsConfig.Animals[a], animalsConfig.Animals[b]
+		if animalA.Rarity ~= animalB.Rarity then
+			return (rank[animalA.Rarity] or 0) < (rank[animalB.Rarity] or 0)
 		end
-		return beeA.SellValue < beeB.SellValue
+		return animalA.SellValue < animalB.SellValue
 	end)
-	for index, beeId in order do
+	for index, animalId in order do
 		local card = self.Template:Clone()
-		card.Name = beeId
+		card.Name = animalId
 		card.LayoutOrder = index
-		card:SetAttribute("PetName", beesConfig.Bees[beeId].Name)
-		card:SetAttribute("Rarity", beesConfig.Bees[beeId].Rarity)
-		self:makePreview(card, beeId)
+		card:SetAttribute("PetName", animalsConfig.Animals[animalId].Name)
+		card:SetAttribute("Rarity", animalsConfig.Animals[animalId].Rarity)
+		self:makePreview(card, animalId)
 		card.Parent = collection
-		self.Cards[beeId] = card
+		self.Cards[animalId] = card
 	end
 
 	-- Linked once the button system is listening.
@@ -81,18 +80,24 @@ function IndexController:setupPanel()
 	self.ButtonsController:Link(close)
 end
 
-function IndexController:makePreview(card: GuiObject, beeId: string)
+function IndexController:makePreview(card: GuiObject, animalId: string)
 	local viewport = card.PetPreview
 	viewport.WorldModel:ClearAllChildren()
-	local template = beeAssets:FindFirstChild(beesConfig.Bees[beeId].Model)
+	local template = animalsConfig.Template(animalId)
 	if not template then
 		return
 	end
 	local model = template:Clone()
 	model:PivotTo(CFrame.new())
 	model.Parent = viewport.WorldModel
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
+	end
 	local boxCFrame, boxSize = model:GetBoundingBox()
-	model:AddTag(beeAnimationConfig.Tag) -- flies in place like the bees on plots (BeeAnimationController)
+	model:SetAttribute("AnimalId", animalId)
+	model:AddTag(animalAnimationsConfig.Tag) -- plays its idle (AnimalAnimationController)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
 	-- Three quarters from the front, a little above.
@@ -103,19 +108,19 @@ function IndexController:makePreview(card: GuiObject, beeId: string)
 end
 
 function IndexController:refresh()
-	local discovered = self.DataController:GetValue("DiscoveredBees") or {}
+	local discovered = self.DataController:GetValue("DiscoveredAnimals") or {}
 	local found = 0
-	for beeId, card in self.Cards do
-		local bee = beesConfig.Bees[beeId]
-		local known = discovered[beeId] == true
+	for animalId, card in self.Cards do
+		local animal = animalsConfig.Animals[animalId]
+		local known = discovered[animalId] == true
 		if known then
 			found += 1
 		end
 		card:SetAttribute("Discovered", known)
-		card.PetName.Text = if known then bee.Name else indexConfig.HiddenName
+		card.PetName.Text = if known then animal.Name else indexConfig.HiddenName
 		card.PetPreview.ImageColor3 = if known then Color3.new(1, 1, 1) else indexConfig.SilhouetteColor
 		card.BackgroundColor3 = if known then Color3.new(1, 1, 1) else self.HiddenLook.Background
-		card.Gradient.Color = if known then rarityGradient(bee.Rarity) else self.HiddenLook.Gradient
+		card.Gradient.Color = if known then rarityGradient(animal.Rarity) else self.HiddenLook.Gradient
 	end
 	local total = 0
 	for _ in self.Cards do
@@ -134,7 +139,7 @@ function IndexController:KnitStart()
 	task.spawn(function()
 		self:setupPanel()
 		self:refresh()
-		self.DataController:GetValueChangedSignal("DiscoveredBees"):Connect(function()
+		self.DataController:GetValueChangedSignal("DiscoveredAnimals"):Connect(function()
 			self:refresh()
 		end)
 	end)

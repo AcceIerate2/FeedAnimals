@@ -33,7 +33,7 @@ local PlotService = knit.CreateService({
 	PlayerPlots = {},
 	PlotOwners = {},
 	UpgradeConfig = plotUpgradeConfig,
-	PlotLoaded = Signal.new(), -- (player, plot): their eggs and bees can go out on it
+	PlotLoaded = Signal.new(), -- (player, plot): their eggs and animals can go out on it
 	PlotUnloaded = Signal.new(), -- (player, plot): about to be handed back, clear it
 })
 
@@ -56,9 +56,9 @@ function PlotService:GetPlotLevel(player: Player): number
 	return math.clamp(if typeof(level) == "number" then level else 1, 1, self.UpgradeConfig.MaxLevel)
 end
 
--- The most bees the player can keep on their plot; the only thing plot upgrades raise.
-function PlotService:GetMaxBees(player: Player): number
-	return self.UpgradeConfig.GetLevel(self:GetPlotLevel(player)).MaxBees
+-- The most animals the player can keep on their plot; the only thing plot upgrades raise.
+function PlotService:GetMaxAnimals(player: Player): number
+	return self.UpgradeConfig.GetLevel(self:GetPlotLevel(player)).MaxAnimals
 end
 
 function PlotService:UpgradePlot(player: Player)
@@ -83,7 +83,7 @@ function PlotService:UpgradePlot(player: Player)
 	return {
 		Status = true,
 		NotificationData = {
-			Message = `Plot upgraded! You can now keep <font color="rgb(120, 235, 80)">{self.UpgradeConfig.Levels[nextLevel].MaxBees}</font> bees.`,
+			Message = `Plot upgraded! You can now keep <font color="rgb(120, 235, 80)">{self.UpgradeConfig.Levels[nextLevel].MaxAnimals}</font> animals.`,
 			Color = Color3.fromRGB(255, 255, 255),
 			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
 		},
@@ -186,10 +186,10 @@ function PlotService:registerProducts()
 	end
 end
 
--- The plot's attributes are what clients read for the sign (and what bee systems can check).
+-- The plot's attributes are what clients read for the sign (and what animal systems can check).
 function PlotService:applyLevel(plot: Model, level: number)
 	plot:SetAttribute("PlotLevel", level)
-	plot:SetAttribute("MaxBees", self.UpgradeConfig.GetLevel(level).MaxBees)
+	plot:SetAttribute("MaxAnimals", self.UpgradeConfig.GetLevel(level).MaxAnimals)
 end
 
 -- Players walk through the cash button and signs (plotConfig.NonCollidable); touch parts still work.

@@ -338,8 +338,19 @@ function CounterDisplayController:KnitStart()
 		self.Effects.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		self.Effects.Parent = player.PlayerGui
 
+		-- Counters can sit anywhere in the Hud (Cash is in Hud.Stats, over the health bar).
+		local function findCounter(name: string): TextLabel
+			local label = hud:FindFirstChild(name, true)
+			while not label do
+				hud.DescendantAdded:Wait()
+				label = hud:FindFirstChild(name, true)
+			end
+			return label
+		end
 		for name, settings in config.Counters do
-			task.spawn(self.setupCounter, self, name, settings, hud:WaitForChild(name))
+			task.spawn(function()
+				self:setupCounter(name, settings, findCounter(name))
+			end)
 		end
 	end)
 end

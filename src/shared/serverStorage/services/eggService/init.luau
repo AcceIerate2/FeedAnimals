@@ -11,7 +11,7 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 
 -- Config
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 
 -- Helper Functions
@@ -32,12 +32,12 @@ local function offsetToVector(offset): Vector3
 end
 
 -->
--- Eggs from their pickup to their bee: the saved egg inventory (one tool per egg type in the backpack),
--- placing them to grow on your plot, and hatching them once they've grown (BeeService takes the bee).
+-- Eggs from their pickup to their animal: the saved egg inventory (one tool per egg type in the backpack),
+-- placing them to grow on your plot, and hatching them once they've grown (AnimalService takes the animal).
 local EggService = knit.CreateService({
 	Name = "EggService",
 	Client = {
-		Hatched = knit.CreateSignal(), -- (eggId, beeId) to the player who hatched it, for the reveal
+		Hatched = knit.CreateSignal(), -- (eggId, animalId) to the player who hatched it, for the reveal
 	},
 	Config = eggsConfig,
 	PlacedParts = {}, -- [player]: { [uid]: the egg on their plot }
@@ -54,7 +54,7 @@ end
 
 -- Public Methods
 -- An egg (on the ground, on plots and in hand): an invisible part the size of the egg, which each player's
--- EggVisualController draws as the bee's egg model (ReplicatedStorage.Assets.Eggs) and animates. Its colour is
+-- EggVisualController draws as its egg model (eggsConfig.Template) and animates. Its colour is
 -- the egg's, for the shell pieces when it hatches.
 function EggService:MakeEggPart(eggId: string, size: Vector3): Part
 	local egg = Instance.new("Part")
@@ -66,6 +66,7 @@ function EggService:MakeEggPart(eggId: string, size: Vector3): Part
 	egg.CastShadow = false
 	egg:SetAttribute("EggId", eggId)
 	egg:SetAttribute("Rarity", self.Config.Eggs[eggId].Rarity) -- shown over it
+	egg:SetAttribute("Mutation", self.Config.Eggs[eggId].Mutation)
 	egg:AddTag("EggVisual")
 	return egg
 end
@@ -76,7 +77,7 @@ function EggService:GiveEgg(player: Player, eggId: string, amount: number?, weig
 	amount = amount or 1
 	local held = self:heldWeights(player, eggId)
 	for _ = 1, amount do
-		table.insert(held, weight or beesConfig.RollWeight(eggId))
+		table.insert(held, weight or animalsConfig.RollWeight(self.Config.Eggs[eggId].Animal))
 	end
 	self.DataService:GetValueObject(player, "EggWeights"):Update(function(weights)
 		weights[eggId] = held
@@ -164,7 +165,7 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 
 	local uid = HttpService:GenerateGUID(false)
 	local offset = plot:GetPivot():PointToObjectSpace(spot)
-	-- Its size (beesConfig.Size): its bee hatches just as big.
+	-- Its size (animalsConfig.Size): its animal hatches just as big.
 	local data = {
 		Egg = eggId,
 		Offset = { offset.X, offset.Y, offset.Z },
@@ -189,14 +190,14 @@ function EggService:Hatch(player: Player, uid: string)
 		return notify("This egg isn't ready yet!", false)
 	end
 
-	-- Each egg is its bee. The bee is theirs straight away (saved even if they leave mid-hatch); the clients rock
-	-- the egg, burst it, and show the bee rising out and flying to them; its tool shows up as it arrives.
+	-- The animal is theirs straight away (saved even if they leave mid-hatch); the clients rock the egg, burst
+	-- it, and show the animal rising out and flying to them; its tool shows up as it arrives.
 	part:SetAttribute("Hatching", true)
 	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
 		eggs[uid] = nil
 	end)
-	local beeId = data.Egg
-	self.BeeService:GiveBee(player, beeId, self.Config.RevealDuration(), data.Weight)
+	local egg = self.Config.Eggs[data.Egg]
+	self.AnimalService:GiveAnimal(player, egg.Animal, self.Config.RevealDuration(), data.Weight, egg.Mutation)
 	task.delay(self.Config.HatchTime, function()
 		local parts = self.PlacedParts[player]
 		if parts then
@@ -204,7 +205,7 @@ function EggService:Hatch(player: Player, uid: string)
 		end
 		part:Destroy()
 		if player.Parent == Players then
-			self.Client.Hatched:Fire(player, data.Egg, beeId)
+			self.Client.Hatched:Fire(player, data.Egg, egg.Animal)
 		end
 	end)
 	return { Status = true }
@@ -235,8 +236,11 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 	part.Name = "Egg"
 	part.Anchored = true
 	-- Its saved spot is for a normal-sized egg: raised (or lowered) so it still sits on the floor.
-	part.Position = plot:GetPivot():PointToWorldSpace(offsetToVector(data.Offset))
-		+ Vector3.new(0, (size.Y - self.Config.Size.Y) / 2, 0)
+	-- Turned to face the plot's gate (EggVisualController draws its model turned with it).
+	part.CFrame = CFrame.new(
+		plot:GetPivot():PointToWorldSpace(offsetToVector(data.Offset))
+			+ Vector3.new(0, (size.Y - self.Config.Size.Y) / 2, 0)
+	) * PlotArea.GateFacing(plot)
 	part:SetAttribute("EggUid", uid)
 	part:SetAttribute("EggId", data.Egg)
 	part:SetAttribute("Weight", weight)
@@ -246,13 +250,18 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Hatch"
-	prompt.ObjectText = egg.Name
+	prompt.ObjectText = `{egg.Name} Egg`
 	prompt.HoldDuration = 0.3
 	-- From its side, however big it grows.
 	prompt.MaxActivationDistance = 10 + (size.X * self.Config.Grow.Multiplier - self.Config.Size.X) / 2
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false -- turned on once it's grown
-	prompt.Parent = part
+	-- Low on it, so it's in reach however big it is (each screen keeps it there as it grows).
+	local spot = Instance.new("Attachment")
+	spot.Name = "PromptSpot"
+	spot.Position = self.Config.PromptOffset(size.Y)
+	spot.Parent = part
+	prompt.Parent = spot
 	prompt.Triggered:Connect(function(triggeredBy: Player)
 		if triggeredBy == player then
 			self:Hatch(player, uid)
@@ -311,15 +320,15 @@ function EggService:syncTools(player: Player)
 		local egg = self.Config.Eggs[eggId]
 		for _, weight in sizes do
 			local tool = Instance.new("Tool")
-			tool.Name = egg.Name
+			tool.Name = `{egg.Name} Egg`
 			tool.CanBeDropped = false
-			tool.ToolTip = `{egg.Name} · {egg.Rarity} · {beesConfig.WeightText(eggId, weight)}`
+			tool.ToolTip = `{egg.Name} Egg · {egg.Rarity} · {animalsConfig.WeightText(egg.Animal, weight)}`
 			tool:SetAttribute("EggId", eggId)
 			tool:SetAttribute("Weight", weight)
 			local handle = self:MakeEggPart(eggId, self.Config.ShownSize(eggId, weight) * self.Config.HeldScale)
 			handle.Name = "Handle"
 			-- Held by its bottom, so it sits up on the hand instead of halfway through it.
-			tool.Grip = CFrame.new(0, -handle.Size.Y / 2 - beesConfig.HoldGap, 0)
+			tool.Grip = CFrame.new(0, -handle.Size.Y / 2 - animalsConfig.HoldGap, 0)
 			handle.Massless = true
 			handle.Parent = tool
 			tool.Parent = backpack
@@ -332,7 +341,7 @@ function EggService:updatePrompts()
 	local now = workspace:GetServerTimeNow()
 	for _, parts in self.PlacedParts do
 		for _, part in parts do
-			local prompt = part:FindFirstChildOfClass("ProximityPrompt")
+			local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
 			if prompt then
 				prompt.Enabled = now >= part:GetAttribute("ReadyAt") and not part:GetAttribute("Hatching")
 			end
@@ -380,7 +389,7 @@ function EggService:KnitInit()
 	self.DataService = knit.GetService("DataService")
 	self.PlotService = knit.GetService("PlotService")
 	self.PlayerService = knit.GetService("PlayerService")
-	self.BeeService = knit.GetService("BeeService")
+	self.AnimalService = knit.GetService("AnimalService")
 	self.MonetizationService = knit.GetService("MonetizationService")
 	self:registerProducts()
 

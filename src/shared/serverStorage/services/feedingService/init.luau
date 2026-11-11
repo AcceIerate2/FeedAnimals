@@ -1,0 +1,177 @@
+-- Roblox Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+-- Packages
+local knit = require(ReplicatedStorage.src.Packages.knit)
+
+-- Utility
+local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
+
+-- Config
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
+
+-- Helper Functions
+local function notification(message: string, sound: string)
+	return {
+		Message = message,
+		Color = Color3.fromRGB(255, 255, 255),
+		Sound = SoundService.src.Sfx.NotificationSounds[sound],
+	}
+end
+
+-->
+-- Feeding an animal on your plot (feedingConfig): Start begins it and it carries on by itself, a bite every
+-- Interval seconds (your Fruits down, its Fed and size up: AnimalService:SetWeight), until you run out of Fruits,
+-- Stop, leave your plot, it's put away, or it's fully fed.
+-- Everyone sees it: the animal's FeedingBy attribute (your UserId) makes it follow you and its Bites attribute
+-- ticks up each bite (AnimalController chomps); your FeedingUid attribute holds out your fruit (AnimalController).
+local FeedingService = knit.CreateService({
+	Name = "FeedingService",
+	Client = {
+		Stopped = knit.CreateSignal(), -- (notificationData?) to the feeder when it ends by itself
+	},
+	Config = feedingConfig,
+	Sessions = {}, -- [player]: { Uid, Model, Elapsed }
+})
+
+-- Client Exposed Methods
+function FeedingService.Client:Start(player: Player, uid: string)
+	return self.Server:Start(player, uid)
+end
+
+function FeedingService.Client:Stop(player: Player)
+	self.Server:Stop(player)
+	return { Status = true }
+end
+
+-- Public Methods
+function FeedingService:Start(player: Player, uid: string)
+	local saved = typeof(uid) == "string" and (self.DataService:GetValue(player, "Animals") or {})[uid]
+	local model = self.AnimalService.Models[player] and self.AnimalService.Models[player][uid]
+	if not saved or not saved.Active or not model then
+		return { Status = false }
+	end
+	local problem = self:problem(player, saved)
+	if problem then
+		return { Status = false, NotificationData = problem }
+	end
+	self:Stop(player)
+	self.Sessions[player] = { Uid = uid, Model = model, Elapsed = 0 }
+	model:SetAttribute("FeedingBy", player.UserId)
+	player:SetAttribute("FeedingUid", uid)
+	return { Status = true }
+end
+
+-- Ends their feeding (quietly; message, if given, tells them why it ended by itself).
+function FeedingService:Stop(player: Player, message: { [string]: any }?)
+	local session = self.Sessions[player]
+	if not session then
+		return
+	end
+	self.Sessions[player] = nil
+	if session.Model.Parent then
+		session.Model:SetAttribute("FeedingBy", nil)
+	end
+	if player.Parent then
+		player:SetAttribute("FeedingUid", nil)
+		self.Client.Stopped:Fire(player, message)
+	end
+end
+
+-- Private Methods
+-- Why it can't eat (a notification), or nil if it can.
+function FeedingService:problem(player: Player, saved)
+	if self.TreeService:GetFruits(player) <= 0 then
+		return notification("You're out of Fruits! Walk into your tree to claim the ones growing on it.", "Decline")
+	end
+	if feedingConfig.Fullness(saved) >= 1 then
+		return notification(`{animalsConfig.DisplayName(saved.Animal, saved.Mutation)} is fully fed!`, "Decline")
+	end
+	if not self:onPlot(player) then
+		return notification("Stand on your plot to feed your animals.", "Decline")
+	end
+	return nil
+end
+
+function FeedingService:onPlot(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local plot = self.PlotService:GetPlayerPlot(player)
+	local area = plot and PlotArea.Get(plot)
+	return root ~= nil and area ~= nil and PlotArea.Contains(area, root.Position)
+end
+
+-- One bite: up to its Eat of their Fruits (no more than it has room for), and it grows.
+function FeedingService:bite(player: Player, session)
+	local saved = (self.DataService:GetValue(player, "Animals") or {})[session.Uid]
+	if not saved or not saved.Active or not session.Model.Parent then
+		self:Stop(player)
+		return
+	end
+	local problem = self:problem(player, saved)
+	if problem then
+		self:Stop(player, problem)
+		return
+	end
+
+	local base = saved.BaseWeight or saved.Weight or 1
+	local maxFruits = feedingConfig.MaxFruits(saved.Animal, base, saved.Mutation)
+	local fed = saved.Fed or 0
+	local fruits = self.TreeService:GetFruits(player)
+	local eaten = math.min(feedingConfig.EatPerBite(saved.Animal, saved.Mutation), fruits, maxFruits - fed)
+	if eaten <= 0 then
+		self:Stop(player)
+		return
+	end
+	self.DataService:GetValueObject(player, "Fruits"):Set(fruits - eaten)
+	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
+		animals[session.Uid].Fed = fed + eaten
+		animals[session.Uid].BaseWeight = base
+	end)
+	session.Model:SetAttribute("BaseWeight", base) -- first, so its new $/s counts from it
+	self.AnimalService:SetWeight(player, session.Uid, feedingConfig.WeightAt(base, fed + eaten, maxFruits))
+
+	local model = session.Model
+	model:SetAttribute("Fullness", (fed + eaten) / maxFruits)
+	model:SetAttribute("Bites", (model:GetAttribute("Bites") or 0) + 1)
+	if fed + eaten >= maxFruits then
+		local name = animalsConfig.DisplayName(saved.Animal, saved.Mutation)
+		self:Stop(player, notification(`{name} is fully fed! It's grown as big as feeding can make it.`, feedingConfig.FullSound))
+	end
+end
+
+-- LifeCycle
+function FeedingService:KnitInit()
+	self.DataService = knit.GetService("DataService")
+	self.AnimalService = knit.GetService("AnimalService")
+	self.PlotService = knit.GetService("PlotService")
+	self.TreeService = knit.GetService("TreeService")
+
+	Players.PlayerRemoving:Connect(function(player: Player)
+		self.Sessions[player] = nil
+	end)
+end
+
+function FeedingService:KnitStart()
+	RunService.Heartbeat:Connect(function(deltaTime: number)
+		for player, session in self.Sessions do
+			if not session.Model.Parent then
+				self:Stop(player)
+			elseif not self:onPlot(player) then
+				self:Stop(player, notification("You left your plot, so feeding stopped.", "Generic"))
+			else
+				session.Elapsed += deltaTime
+				if session.Elapsed >= feedingConfig.Interval then
+					session.Elapsed -= feedingConfig.Interval
+					self:bite(player, session)
+				end
+			end
+		end
+	end)
+end
+
+return FeedingService

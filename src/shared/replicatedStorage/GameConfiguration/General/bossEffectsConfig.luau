@@ -24,21 +24,19 @@ BossEffectsConfig.HitReaction = {
 	HitStop = 0.05, -- seconds its animation freezes on impact (0 = off)
 }
 
--- How bosses move, in code (BossAnimationController; the strike's and death's timings are zonesConfig.BossMoves).
+-- How bosses move (BossAnimationController; the attack's timings are zonesConfig.BossMoves). They play their idle
+-- (turning to face you and attacking over it), and their walk only while roaming (zonesConfig.Roam, on standby).
 BossEffectsConfig.Animation = {
-	HoverTime = 1.2, -- seconds for one bob up and down
-	Bob = 0.6, -- studs it bobs
-	Wingbeats = 6.7, -- wingbeats a second
-	WingAngle = 25, -- degrees each wing flaps each way
-	BlendIn = 0.05, -- seconds to go from hovering into the strike
-	BlendOut = 0.15, -- seconds to go back to hovering at its end
+	AttackSpeed = 1, -- times its attack animation's normal speed
+	WalkHold = 0.25, -- seconds it keeps walking after a roaming walk ends (so it doesn't flicker)
+	FadeTime = 0.1, -- seconds to blend from its idle into the attack and back
 	Distance = 250, -- studs from your camera bosses animate within (further ones hold still)
 }
 
--- A boss's sting: its swing sound (zonesConfig.Sounds.Attack) plays from it just before the stab, so the sound
--- and the snap land together. If the stab gets you (you're within its attack range), your screen jolts and you
+-- A boss's attack: its swing sound (zonesConfig.Sounds.Attack) plays from it just before the hit, so the sound
+-- and the hit land together. If the hit gets you (you're within its attack range), your screen jolts and you
 -- hear the impact.
-BossEffectsConfig.Sting = {
+BossEffectsConfig.Attack = {
 	ImpactSound = "General/Thud", -- under SoundService.src.Sfx
 	ImpactVolume = 0.7,
 	Shake = { -- a sharp jolt that dies off quickly (RbxCameraShaker)
@@ -59,7 +57,12 @@ BossEffectsConfig.DamageNumber = {
 	Spread = 0, -- how far across the boss it can appear (0 = always the middle)
 }
 
+-- The name over each boss's head, and its health bar once it's been hit (Roblox's own, from a Humanoid).
+BossEffectsConfig.Overhead = {
+	MaxDistance = 150, -- studs you see them from
+}
+
 BossEffectsConfig.EggTimerColor = Color3.fromRGB(255, 214, 63) -- seconds left on dropped eggs
-BossEffectsConfig.RespawnTimerHeight = 14 -- studs above the zone's BossSpawn (on the ground), about where the boss hovers
+BossEffectsConfig.RespawnTimerHeight = 14 -- studs above the zone's BossSpawn (on the ground), about over the boss
 
 return BossEffectsConfig

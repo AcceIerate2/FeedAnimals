@@ -9,8 +9,8 @@ local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -->
 local functions = {
-	OpenBees = function()
-		knit.GetController("SideFrameController"):Open("Bees")
+	OpenAnimals = function()
+		knit.GetController("SideFrameController"):Open("Animals")
 	end,
 
 	OpenEggs = function()
@@ -33,6 +33,14 @@ local functions = {
 		knit.GetController("PlotController"):RequestUpgrade()
 	end,
 
+	UpgradeTree = function()
+		knit.GetController("TreeController"):RequestUpgrade()
+	end,
+
+	RobuxUpgradeTree = function()
+		knit.GetController("TreeController"):RequestRobuxUpgrade()
+	end,
+
 	RobuxUpgradePlot = function()
 		knit.GetController("PlotController"):RequestRobuxUpgrade()
 	end,
@@ -43,6 +51,14 @@ local functions = {
 
 	UpgradeSpeed = function()
 		knit.GetController("StatUpgradeController"):Upgrade("Speed")
+	end,
+
+	UpgradeHealth = function()
+		knit.GetController("StatUpgradeController"):Upgrade("Health")
+	end,
+
+	UpgradeMaxHealth = function()
+		knit.GetController("StatUpgradeController"):Upgrade("MaxHealth")
 	end,
 
 	ToggleSlowMode = function()
@@ -68,20 +84,20 @@ local functions = {
 		knit.GetController("EggController"):GrowAll()
 	end,
 
-	ToggleBee = function(button)
-		knit.GetController("BeeController"):Toggle(button:GetAttribute("BeeUid"))
+	ToggleAnimal = function(button)
+		knit.GetController("AnimalController"):Toggle(button:GetAttribute("AnimalUid"))
 	end,
 
-	EquipBestBees = function()
-		knit.GetController("BeeController"):EquipBest()
+	EquipBestAnimals = function()
+		knit.GetController("AnimalController"):EquipBest()
 	end,
 
-	EquipBee = function()
-		knit.GetController("BeeSelectController"):Equip()
+	EquipAnimal = function()
+		knit.GetController("AnimalSelectController"):Equip()
 	end,
 
-	FeedBee = function()
-		knit.GetController("BeeSelectController"):Feed()
+	FeedAnimal = function()
+		knit.GetController("AnimalSelectController"):Feed()
 	end,
 
 	SellSelected = function()

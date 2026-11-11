@@ -16,7 +16,6 @@ local statUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gamepl
 local player = Players.LocalPlayer
 local affordColor = Color3.fromRGB(89, 255, 31)
 local tooPoorColor = Color3.fromRGB(255, 63, 69)
-local formatMultiplier = statUpgradeConfig.FormatMultiplier
 
 -->
 local StatUpgradeController = knit.CreateController({
@@ -38,27 +37,39 @@ function StatUpgradeController:Upgrade(statName: string)
 end
 
 -- Private Methods
+function StatUpgradeController:levelOf(statName: string): number
+	return self.DataController:GetValue(self.Config.Stats[statName].DataKey) or 1
+end
+
 function StatUpgradeController:refreshRow(statName: string)
 	local row = self.Rows[statName]
 	local stat = self.Config.Stats[statName]
-	local level = self.DataController:GetValue(stat.DataKey) or 1
+	local level = self:levelOf(statName)
 	local maxed = level >= stat.MaxLevel
-	local multiplier = self.Config.GetMultiplier(statName, level)
+	-- Health past what their Max Health allows: locked until they upgrade Max Health.
+	local locked = not maxed and level >= self.Config.GetLevelLimit(statName, function(other)
+		return self:levelOf(other)
+	end)
 
 	local stats = row.Stats
 	stats.Level.Current.Text = tostring(level)
 	stats.Level.Next.Text = if maxed then "MAX" else tostring(level + 1)
-	stats.Stat.Current.Text = formatMultiplier(multiplier)
-	stats.Stat.Next.Text = if maxed then "MAX" else formatMultiplier(self.Config.GetMultiplier(statName, level + 1))
+	stats.Stat.Current.Text = self.Config.FormatValue(statName, level)
+	stats.Stat.Next.Text = if maxed then "MAX" else self.Config.FormatValue(statName, level + 1)
 	local total = row:FindFirstChild("Total")
 	if total then
-		total.Value.Text = formatMultiplier(multiplier)
+		total.Value.Text = self.Config.FormatValue(statName, level)
 	end
 
-	row.Upgrade.Label.Text = if maxed then "Maxed" else "Upgrade"
+	row.Upgrade.Label.Text = if maxed then "Maxed" elseif locked then "Locked" else "Upgrade"
 	if maxed then
 		row.Price.Text = "MAX"
 		row.Price.TextColor3 = affordColor
+		return
+	end
+	if locked then
+		row.Price.Text = `Need {self.Config.Stats[stat.CappedBy].DisplayName or stat.CappedBy}`
+		row.Price.TextColor3 = tooPoorColor
 		return
 	end
 	local cost = self.Config.GetCost(statName, level)
@@ -86,7 +97,8 @@ function StatUpgradeController:KnitStart()
 			self.Rows[statName] = content:WaitForChild(statName)
 			self:refreshRow(statName)
 			self.DataController:GetValueChangedSignal(stat.DataKey):Connect(function()
-				self:refreshRow(statName)
+				-- Max Health also unlocks more Health, so every row refreshes.
+				self:refreshAll()
 			end)
 		end
 

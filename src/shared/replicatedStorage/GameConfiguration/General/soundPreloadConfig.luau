@@ -1,5 +1,5 @@
 -- Config
-local beeEffectsConfig = require(script.Parent.beeEffectsConfig)
+local animalEffectsConfig = require(script.Parent.animalEffectsConfig)
 local eggsConfig = require(script.Parent.Parent.Gameplay.eggsConfig)
 local zonesConfig = require(script.Parent.Parent.Gameplay.zonesConfig)
 
@@ -18,10 +18,10 @@ SoundPreloadConfig.Ids = {
 	eggsConfig.Hatch.CrackSound,
 	eggsConfig.Reveal.Sound,
 	eggsConfig.PlaceSound.Id,
-	zonesConfig.Sounds.Buzz.Id,
+	zonesConfig.Sounds.Ambient.Id,
 	zonesConfig.Sounds.Attack.Id,
 	zonesConfig.Sounds.Defeat.Id,
-	beeEffectsConfig.PlotBuzz.Id,
+	animalEffectsConfig.PlotSound.Id,
 }
 
 return SoundPreloadConfig

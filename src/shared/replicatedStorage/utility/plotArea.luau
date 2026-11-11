@@ -49,6 +49,67 @@ function PlotArea.Clamp(area: Area, position: Vector3, margin: number?): Vector3
 	)
 end
 
+-- Which way the plot's gate is from its middle (flat, unit length): the fence side with the widest gap in it.
+-- Works however the plot's turned. Nil if it can't tell (no fences).
+function PlotArea.GateDirection(plot: Model): Vector3?
+	local area = PlotArea.Get(plot)
+	local fences = plot:FindFirstChild("Fences")
+	if not area or not fences then
+		return nil
+	end
+	-- Each side: its outward direction, how far out it is, and along which axis its pieces run.
+	local sides = {
+		{ Out = Vector3.xAxis, Edge = area.Half.X, Along = Vector3.zAxis, Length = area.Half.Y },
+		{ Out = -Vector3.xAxis, Edge = area.Half.X, Along = Vector3.zAxis, Length = area.Half.Y },
+		{ Out = Vector3.zAxis, Edge = area.Half.Y, Along = Vector3.xAxis, Length = area.Half.X },
+		{ Out = -Vector3.zAxis, Edge = area.Half.Y, Along = Vector3.xAxis, Length = area.Half.X },
+	}
+	for _, side in sides do
+		side.Pieces = {}
+	end
+	for _, piece in fences:GetChildren() do
+		if not (piece:IsA("Model") or piece:IsA("BasePart")) then
+			continue
+		end
+		local offset = piece:GetPivot().Position - area.Center
+		for _, side in sides do
+			if math.abs(offset:Dot(side.Out) - side.Edge) <= 3 then
+				table.insert(side.Pieces, offset:Dot(side.Along))
+			end
+		end
+	end
+	local best, widest = nil, -1
+	for _, side in sides do
+		local spots = side.Pieces
+		table.insert(spots, -side.Length)
+		table.insert(spots, side.Length)
+		table.sort(spots)
+		for i = 2, #spots do
+			local gap = spots[i] - spots[i - 1]
+			if gap > widest then
+				best, widest = side, gap
+			end
+		end
+	end
+	return best and best.Out
+end
+
+-- The turn (about Y) that points a model's front (its -Z, LookVector) toward the plot's gate; none if unknown.
+-- Worked out once per plot (plots don't turn).
+local facings = setmetatable({}, { __mode = "k" }) -- [plot]: CFrame
+function PlotArea.GateFacing(plot: Model): CFrame
+	if facings[plot] then
+		return facings[plot]
+	end
+	local direction = PlotArea.GateDirection(plot)
+	if not direction then
+		return CFrame.identity -- fences not streamed in yet: try again next time
+	end
+	local facing = CFrame.Angles(0, math.atan2(-direction.X, -direction.Z), 0)
+	facings[plot] = facing
+	return facing
+end
+
 -- A random point on the floor, at least margin studs in from the fences.
 function PlotArea.RandomPoint(area: Area, margin: number?, random: Random?): Vector3
 	local rng = random or Random.new()

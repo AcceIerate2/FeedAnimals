@@ -14,8 +14,9 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 
 -- Config
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local bossEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.bossEffectsConfig)
+local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 
@@ -24,7 +25,7 @@ local player = Players.LocalPlayer
 local font = bossEffectsConfig.Font
 local hitFlash = bossEffectsConfig.HitFlash
 local hitReaction = bossEffectsConfig.HitReaction
-local stingEffects = bossEffectsConfig.Sting
+local attackEffects = bossEffectsConfig.Attack
 local sfx = SoundService:WaitForChild("src"):WaitForChild("Sfx")
 local timerColor = bossEffectsConfig.EggTimerColor
 local respawnTimerHeight = bossEffectsConfig.RespawnTimerHeight
@@ -154,7 +155,7 @@ function BossController:setupBoss(boss: Instance)
 	local pivot = boss:GetPivot()
 	local facing = {
 		Home = pivot.LookVector,
-		Base = pivot.Position, -- where it hovers; lunges and hit reactions go out from here and come back
+		Base = pivot.Position, -- where it stands; lunges and hit reactions go out from here and come back
 		Rotation = pivot.Rotation, -- which way it faces, without a hit's tilt
 		Radius = boss:GetAttribute("FaceRadius") or 0,
 	}
@@ -205,8 +206,8 @@ function BossController:setupBoss(boss: Instance)
 	boss:GetAttributeChangedSignal("Dead"):Connect(checkDead)
 	checkDead()
 
-	-- Its stinger strike (from AttackAt, server time; BossAnimationController animates it) lunges it at you, as
-	-- far as you are, with its swing sound just before the snap and the jolt on the stab.
+	-- Its attack (from AttackAt, server time; BossAnimationController animates it) lunges it at you, as
+	-- far as you are, with its swing sound just before the hit and the jolt on it.
 	local moves = zonesConfig.BossMoves
 	boss:GetAttributeChangedSignal("AttackAt"):Connect(function()
 		local attackAt = boss:GetAttribute("AttackAt")
@@ -229,7 +230,7 @@ function BossController:setupBoss(boss: Instance)
 	end)
 end
 
--- The stab landed: if it got you (the server's AttackRange check), your screen jolts with the impact sound.
+-- The hit landed: if it got you (the server's AttackRange check), your screen jolts with the impact sound.
 function BossController:stung(boss: Model, facing)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -237,14 +238,14 @@ function BossController:stung(boss: Model, facing)
 	if not root or ((root.Position - facing.Base) * Vector3.new(1, 0, 1)).Magnitude > range then
 		return
 	end
-	self.EffectController:PlayEffect("cameraShaker", { Shake = stingEffects.Shake })
+	self.EffectController:PlayEffect("cameraShaker", { Shake = attackEffects.Shake })
 	local impact = sfx
-	for _, name in string.split(stingEffects.ImpactSound, "/") do
+	for _, name in string.split(attackEffects.ImpactSound, "/") do
 		impact = impact and impact:FindFirstChild(name)
 	end
 	if impact and impact:IsA("Sound") then
 		local sound = impact:Clone()
-		sound.Volume = stingEffects.ImpactVolume
+		sound.Volume = attackEffects.ImpactVolume
 		soundHandler:play(sound, { Parent = SoundService, PlayOver = true })
 		sound:Destroy()
 	end
@@ -263,7 +264,7 @@ function BossController:hitReact(boss: Model, facing)
 	self:hitStop(boss, facing)
 end
 
--- Freezes its hovering for a moment on impact.
+-- Freezes its animation for a moment on impact.
 function BossController:hitStop(boss: Model, _facing)
 	if hitReaction.HitStop > 0 then
 		self.BossAnimationController:Freeze(boss, hitReaction.HitStop)
@@ -289,7 +290,7 @@ local function hitOffset(hit): (Vector3, CFrame, boolean)
 	return offset, tilt, true
 end
 
--- How far it lunges: up to the player, less the stinger's reach (so 0 when they're on top of it).
+-- How far it lunges: up to the player, less its reach (so 0 when they're on top of it).
 function BossController:startLunge(facing, attackAt: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -297,52 +298,59 @@ function BossController:startLunge(facing, attackAt: number)
 		return
 	end
 	local offset = (root.Position - facing.Base) * Vector3.new(1, 0, 1)
-	local lunge = zonesConfig.Lunge
-	local distance = math.clamp(offset.Magnitude - lunge.Reach, 0, lunge.Max)
-	if distance <= 0 or offset.Magnitude > facing.Radius then
+	if offset.Magnitude < 0.1 or offset.Magnitude > facing.Radius then
 		return
 	end
+	local lunge = zonesConfig.Lunge
+	-- Right up close it pounces on the spot (rearing and dipping), with no step.
+	local distance = math.clamp(offset.Magnitude - lunge.Reach, 0, lunge.Max)
 	facing.Lunge = { Start = attackAt, Direction = offset.Unit, Distance = distance }
 end
 
--- The lunge's offset from its Base, on the strike's timings (BossAnimationController's attackKeys):
--- pulls back fast and holds coiled, snaps out past the player's distance in 0.05s on the stab, bounces back off
--- the impact, holds, then eases home.
-local function lungeOffset(lunge, time: number): Vector3
+-- The pounce right now, on the strike's timings (zonesConfig.BossMoves, the hit at HitAt): its offset from its
+-- Base, and how far its front is lifted (degrees, + up). It rears back, drives in dipping its head on the hit,
+-- holds a moment, then settles back onto its spot.
+local function lungeOffset(lunge, time: number): (Vector3, number)
 	local function smooth(a: number): number
 		return a * a * (3 - 2 * a)
 	end
 	local function out(a: number): number
 		return 1 - (1 - a) ^ 3
 	end
+	local settings = zonesConfig.Lunge
+	local hitAt = zonesConfig.BossMoves.HitAt
+	local rearEnd = hitAt * 0.7 -- reared back by here, then drives in until the hit
+	local holdEnd = hitAt + 0.1
+	local length = zonesConfig.BossMoves.AttackLength
 	local distance = lunge.Distance
-	local windUp = math.min(zonesConfig.Lunge.WindUp, distance * 0.3)
-	local coiled = windUp * 1.15
-	local amount
-	if time < 0.18 then
-		amount = -windUp * out(time / 0.18)
-	elseif time < 0.3 then
-		amount = -windUp - (coiled - windUp) * (time - 0.18) / 0.12
-	elseif time < 0.35 then
-		amount = -coiled + (distance * 1.08 + coiled) * (time - 0.3) / 0.05
-	elseif time < 0.39 then
-		amount = distance * (1.08 - 0.1 * out((time - 0.35) / 0.04))
-	elseif time < 0.5 then
-		amount = distance * (0.98 - 0.03 * (time - 0.39) / 0.11)
-	elseif time < 0.8 then
-		amount = distance * 0.95 * (1 - smooth((time - 0.5) / 0.3))
+	local windUp = math.min(settings.WindUp, math.max(distance, 1) * 0.4)
+	local amount, pitch
+	if time < rearEnd then
+		local a = out(time / rearEnd)
+		amount, pitch = -windUp * a, settings.Rear * a
+	elseif time < hitAt then
+		local a = ((time - rearEnd) / (hitAt - rearEnd)) ^ 2 -- speeding up into the hit
+		amount = -windUp + (distance + windUp) * a
+		pitch = settings.Rear + (-settings.Dip - settings.Rear) * a
+	elseif time < holdEnd then
+		amount, pitch = distance, -settings.Dip
+	elseif time < length then
+		local a = smooth((time - holdEnd) / (length - holdEnd))
+		amount, pitch = distance * (1 - a), -settings.Dip * (1 - a)
 	else
-		amount = 0
+		amount, pitch = 0, 0
 	end
-	return lunge.Direction * amount
+	return lunge.Direction * amount, pitch
 end
 
--- Only on this client: each boss turns toward the local player while they're within its FaceRadius, and
--- back the way it spawned facing when they leave. The server never turns it, so this doesn't fight it.
+-- Only on this client: each boss follows its walk around its zone (zonesConfig.RoamPosition, the same everywhere),
+-- facing the way it walks; standing, it turns toward the local player while they're within its FaceRadius. The
+-- server never turns it, so this doesn't fight it.
 function BossController:turnBosses(deltaTime: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local maxStep = math.rad(zonesConfig.TurnSpeed) * deltaTime
+	local serverNow = workspace:GetServerTimeNow()
 
 	for boss, facing in self.Facing do
 		if not boss.Parent then
@@ -350,25 +358,33 @@ function BossController:turnBosses(deltaTime: number)
 			continue
 		end
 
-		local goal = facing.Home
-		if root then
+		-- Where it is on its walk (the same on every screen and the server); lunges and hit reactions go out from
+		-- here.
+		facing.Base = zonesConfig.RoamPosition(boss, serverNow) or facing.Base
+		local heading = zonesConfig.RoamHeading(boss, serverNow)
+
+		-- Walking: it faces the way it's going. Standing: it turns to you while you're within its FaceRadius.
+		local look = facing.Rotation.LookVector * Vector3.new(1, 0, 1)
+		local goal = heading or look.Unit
+		if not heading and root then
 			local offset = (root.Position - facing.Base) * Vector3.new(1, 0, 1)
 			if offset.Magnitude > 0.1 and offset.Magnitude <= facing.Radius then
 				goal = offset.Unit
 			end
 		end
-
-		local look = facing.Rotation.LookVector * Vector3.new(1, 0, 1)
 		local angle = math.atan2(look:Cross(goal).Y, look:Dot(goal))
 		local step = math.clamp(angle, -maxStep, maxStep)
 		facing.Rotation = CFrame.Angles(0, step, 0) * facing.Rotation
 
 		local position = facing.Base
+		local pitch = 0
 		local lunge = facing.Lunge
 		if lunge then
-			local time = workspace:GetServerTimeNow() - lunge.Start
+			local time = serverNow - lunge.Start
 			if time < zonesConfig.BossMoves.AttackLength then
-				position += lungeOffset(lunge, math.max(time, 0))
+				local offset
+				offset, pitch = lungeOffset(lunge, math.max(time, 0))
+				position += offset
 			else
 				facing.Lunge = nil
 			end
@@ -383,12 +399,25 @@ function BossController:turnBosses(deltaTime: number)
 			end
 		end
 
-		-- Moved while it's turning, lunging or reacting, and once more when that stops (to land back home).
-		local moving = math.abs(step) > 0.001 or facing.Lunge ~= nil or facing.Hit ~= nil
-		if moving or facing.Moving then
-			boss:PivotTo(CFrame.new(position) * tilt * facing.Rotation)
+		-- Every frame: the server moves it too (to where its walk is), and this keeps it smooth and facing the
+		-- right way here.
+		-- Pitched on its feet (its pivot), + lifting its front.
+		boss:PivotTo(CFrame.new(position) * tilt * facing.Rotation * CFrame.Angles(math.rad(pitch), 0, 0))
+
+		-- Its walk only while it's roaming somewhere (zonesConfig.Roam; kept on a moment after so it doesn't
+		-- flicker); turning to face you and lunging play over its idle.
+		local now = os.clock()
+		if heading then
+			facing.WalkUntil = now + bossEffectsConfig.Animation.WalkHold
 		end
-		facing.Moving = moving
+		-- Every frame (it only switches when it changes), so it's right even if its animations loaded after it
+		-- started walking.
+		local walking = now < (facing.WalkUntil or 0)
+		self.BossAnimationController:SetMoving(
+			boss,
+			walking,
+			zonesConfig.Roam.Speed
+		)
 	end
 end
 
@@ -440,7 +469,10 @@ function BossController:setupEgg(egg: Instance)
 	nameLabel.Text = egg:GetAttribute("EggName") or "Egg"
 	-- Its weight, which it keeps when it's picked up.
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
-		beesConfig.WeightText(egg:GetAttribute("EggId") :: string? or "", egg:GetAttribute("Weight") :: number?)
+		animalsConfig.WeightText(
+			(eggsConfig.Eggs[egg:GetAttribute("EggId") or ""] or { Animal = "" }).Animal,
+			egg:GetAttribute("Weight") :: number?
+		)
 	local timer = makeText("TimeLeft", gui, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25))
 	timer.TextColor3 = timerColor
 	self.Eggs[egg] = timer

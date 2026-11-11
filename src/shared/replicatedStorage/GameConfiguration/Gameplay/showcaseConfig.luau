@@ -11,7 +11,7 @@ local ShowcaseConfig = {}
 	Scale: how much bigger than in your hand the floating weapon is.
 ]]
 ShowcaseConfig.Showcases = {
-	{ Pad = "MosquitoSpray", Weapon = "MosquitoSpray", Scale = 2.2 },
+	{ Pad = "GoldenTrident", Weapon = "GoldenTrident", Scale = 2.2 },
 }
 
 -- How the floating weapon moves.

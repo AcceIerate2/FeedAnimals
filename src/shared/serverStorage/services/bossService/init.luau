@@ -1,23 +1,24 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
-local TweenService = game:GetService("TweenService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Config
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local bossEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.bossEffectsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 
 -- Essentials
-local bossAssets = ServerStorage:WaitForChild("Assets"):WaitForChild("Bosses")
 local bossCollisionGroup = "Bosses" -- collides with nothing (server/world/physics)
 
 -- Helper Functions
--- A boss sound (zonesConfig.Sounds) that fades out to silent MaxDistance studs from the boss.
-local function makeSound(name: string, config, parent: Instance): Sound
+-- A boss sound (zonesConfig.Sounds) that fades out to silent MaxDistance studs from the boss. nil without an Id.
+local function makeSound(name: string, config, parent: Instance): Sound?
+	if not config.Id or config.Id == "" then
+		return nil
+	end
 	local sound = Instance.new("Sound")
 	sound.Name = name
 	sound.SoundId = config.Id
@@ -29,11 +30,26 @@ local function makeSound(name: string, config, parent: Instance): Sound
 	return sound
 end
 
+-- An invisible, anchored part in the boss model that nothing touches.
+local function makeHelperPart(name: string, size: Vector3, cframe: CFrame): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CollisionGroup = bossCollisionGroup
+	return part
+end
+
 -->
--- Each zone's boss bee: spawns on the zone's BossSpawn hovering (its idle animation), attacks every player
--- within its radius, and when its Health attribute hits 0 it plays its death animation, lays an egg and
--- respawns after the zone's timer. The client (BossController) draws the health bar, the hit flash and the
--- countdowns from attributes, and turns the boss to face the local player.
+-- Each zone's boss, a giant animal: spawns on the zone's BossSpawn (playing its idle), attacks every player
+-- within its radius, and when its Health attribute hits 0 it disappears, drops its eggs and respawns after the
+-- zone's timer. The client (BossController, BossAnimationController) draws the health bar, the hit flash, the
+-- countdowns and its animations from attributes, and turns the boss to face the local player.
 local BossService = knit.CreateService({
 	Name = "BossService",
 	Client = {
@@ -41,7 +57,6 @@ local BossService = knit.CreateService({
 	},
 	Config = zonesConfig,
 	Bosses = {}, -- [zoneName]: the zone's current boss model
-	LastHitBy = {}, -- [boss]: the player who hit it last
 })
 
 -- Public Methods
@@ -56,7 +71,6 @@ function BossService:DamageBoss(player: Player, boss: Model, damage: number)
 	end
 
 	local amount = damage * self.StatUpgradeService:GetMultiplier(player, "Damage")
-	self.LastHitBy[boss] = player -- it's knocked away from them if this kills it
 	self.Client.DamageDealt:Fire(player, boss, amount)
 	boss:SetAttribute("Health", math.max(boss:GetAttribute("Health") - amount, 0))
 end
@@ -64,7 +78,7 @@ end
 -- Private Methods
 -- The living players' humanoids within the boss's AttackRange (along the ground).
 function BossService:targets(_zone, boss: Model): { Humanoid }
-	local origin = boss:GetPivot().Position
+	local origin = self:Position(boss)
 	local range = boss:GetAttribute("AttackRange") or 0
 	local humanoids = {}
 	for _, player in Players:GetPlayers() do
@@ -83,7 +97,7 @@ function BossService:targets(_zone, boss: Model): { Humanoid }
 	return humanoids
 end
 
-function BossService:sting(zone, boss: Model)
+function BossService:hit(zone, boss: Model)
 	if boss:GetAttribute("Dead") then
 		return
 	end
@@ -93,8 +107,8 @@ function BossService:sting(zone, boss: Model)
 	end
 end
 
--- Knocks back whoever gets stung, or hit by another player: KnockbackAt (server time) on their character tells
--- every player's screen to play it (CharacterMovesController).
+-- Knocks back whoever gets hit by a boss, or by another player: KnockbackAt (server time) on their character
+-- tells every player's screen to play it (CharacterMovesController).
 function BossService:Knockback(humanoid: Humanoid)
 	local character = humanoid.Parent
 	if humanoid.Health <= 0 or not character then
@@ -103,78 +117,109 @@ function BossService:Knockback(humanoid: Humanoid)
 	character:SetAttribute("KnockbackAt", workspace:GetServerTimeNow())
 end
 
+-- The zone's animal at its boss Size, with an invisible HumanoidRootPart on the ground under its middle (its
+-- pivot) and a Head on top (for its name and health bar).
+function BossService:buildBoss(zone): Model?
+	local settings = zone.Boss
+	local template = animalsConfig.Template(settings.Animal) -- always the Normal model
+	if not template or not template.PrimaryPart then
+		return nil
+	end
+	local boss = template:Clone()
+	local box = template:GetExtentsSize()
+	boss:ScaleTo(template:GetScale() * settings.Size / math.max(box.X, box.Y, box.Z))
+	boss:PivotTo(CFrame.new())
+	for _, part in boss:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CollisionGroup = bossCollisionGroup
+		end
+	end
+
+	local boxCFrame, boxSize = boss:GetBoundingBox()
+	-- Its body at rest, from its pivot (it's at the origin here): what weapons reach from (zonesConfig.DistanceToBoss).
+	boss:SetAttribute("HitBoxOffset", boxCFrame)
+	boss:SetAttribute("HitBoxSize", boxSize)
+	local bottom = Vector3.new(boxCFrame.Position.X, boxCFrame.Position.Y - boxSize.Y / 2, boxCFrame.Position.Z)
+	local root = makeHelperPart("HumanoidRootPart", Vector3.new(2, 2, 2), CFrame.new(bottom) * boss:GetPivot().Rotation)
+	root.Parent = boss
+	local head = makeHelperPart(
+		"Head",
+		Vector3.new(1, 1, 1),
+		CFrame.new(boxCFrame.Position + Vector3.new(0, boxSize.Y / 2 + 0.5, 0))
+	)
+	head.Parent = boss
+	boss.PrimaryPart = root
+	return boss
+end
+
 function BossService:spawnBoss(zone)
 	local zoneModel = self.Zones:FindFirstChild(zone.Zone)
 	if not zoneModel then
 		return -- not built yet (zonesConfig can list zones ahead of the map)
 	end
 	local spawnPart = zoneModel:FindFirstChild("BossSpawn")
-	local template = bossAssets:FindFirstChild(zone.Boss.Model)
-	if not spawnPart or not template then
-		warn(`[BossService] {zone.Zone} needs a BossSpawn part and ServerStorage.Assets.Bosses.{zone.Boss.Model}`)
+	local boss = self:buildBoss(zone)
+	if not spawnPart or not boss then
+		warn(`[BossService] {zone.Zone} needs a BossSpawn part and the animal {zone.Boss.Animal} in ReplicatedStorage.Assets.Animals`)
+		if boss then
+			boss:Destroy()
+		end
 		return
 	end
 
-	-- BossSpawn's pivot is on the ground; the boss hovers HoverHeight above it, measured from its lowest point.
-	local boxCFrame, boxSize = template:GetBoundingBox()
-	local pivotAboveBottom = template:GetPivot().Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
-	local boss = template:Clone()
+	-- BossSpawn's pivot is on the ground; the boss stands HoverHeight above it.
+	local _, boxSize = boss:GetBoundingBox()
 	boss.Name = "Boss"
 	boss.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the client sets it up all at once
-	boss:PivotTo(spawnPart:GetPivot() * CFrame.new(0, zone.Boss.HoverHeight + pivotAboveBottom, 0))
+	boss:PivotTo(spawnPart:GetPivot() * CFrame.new(0, zone.Boss.HoverHeight or 0, 0))
 	boss:SetAttribute("Zone", zone.Zone)
+	boss:SetAttribute("AnimalId", zone.Boss.Animal) -- its animations (animalAnimationsConfig)
+	boss:SetAttribute("Attack", zone.Boss.Attack)
 	boss:SetAttribute("DisplayName", zone.Boss.Name)
 	boss:SetAttribute("MaxHealth", zone.Boss.Health)
 	boss:SetAttribute("Health", zone.Boss.Health)
 	boss:SetAttribute("FaceRadius", zone.Boss.FaceRadius)
-	-- Its sting reaches past its body by AttackPadding (its size at rest, so the same every spawn).
-	boss:SetAttribute("AttackRange", math.max(boxSize.X, boxSize.Z) / 2 + self.Config.AttackPadding)
+	-- Its attack reaches past its body by AttackPadding (its size at rest, so the same every spawn).
+	boss:SetAttribute("AttackRange", self.Config.BossRadius(boss) + self.Config.AttackPadding)
 	boss:SetAttribute("Damage", zone.Boss.Damage)
 	boss:AddTag("Boss")
-	-- Players walk through it. (The Humanoid forces its Torso to collide, so the collision group does it.)
-	for _, part in boss:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
-			part.CollisionGroup = bossCollisionGroup
-		end
-	end
 
-	-- Only for Roblox's default name and health bar over its head: no physics or state (it's anchored and
-	-- animated), and its joints stay together when it dies. Its health follows the Health attribute.
-	local humanoid = Instance.new("Humanoid")
-	humanoid.EvaluateStateMachine = false
-	humanoid.BreakJointsOnDeath = false
-	humanoid.RequiresNeck = false
-	humanoid.DisplayName = zone.Boss.Name
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
-	humanoid.NameDisplayDistance = 150
-	humanoid.HealthDisplayDistance = 150
-	humanoid.MaxHealth = zone.Boss.Health
-	humanoid.Health = zone.Boss.Health
-	humanoid.Parent = boss
-	-- Animated in code on each player's screen (BossAnimationController), so no animation player is needed.
-	local controller = boss:FindFirstChildOfClass("AnimationController")
-	if controller then
-		controller:Destroy()
-	end
-	boss:GetAttributeChangedSignal("Health"):Connect(function()
-		humanoid.Health = boss:GetAttribute("Health")
-	end)
+	-- Roblox's own name and health bar over its head (the bar once it's been hit).
+	local overhead = self:makeOverhead(boss, zone.Boss.Name)
 
-	-- Its buzzing (until it dies) and the swing of its sting, only heard up close.
-	local root = boss.PrimaryPart or boss:FindFirstChildWhichIsA("BasePart", true)
-	local buzz = makeSound("Buzz", self.Config.Sounds.Buzz, root)
-	buzz.Looped = true
+	-- Its sound while it's alive and the swing of its attack, only heard up close.
+	local root = boss.PrimaryPart
+	local ambient = makeSound("Ambient", self.Config.Sounds.Ambient, root)
+	if ambient then
+		ambient.Looped = true
+	end
 	makeSound("AttackSound", self.Config.Sounds.Attack, root)
 
 	boss:GetAttributeChangedSignal("Dead"):Connect(function()
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		buzz:Stop()
+		overhead.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		if ambient then
+			ambient:Stop()
+		end
 	end)
 
+	-- It starts standing on its spawn; roam() walks it around from there.
+	local home = boss:GetPivot().Position
+	boss:SetAttribute("RoamFrom", home)
+	boss:SetAttribute("RoamTo", home)
+	boss:SetAttribute("RoamStart", 0)
+	boss:SetAttribute("RoamTime", 0)
+
 	boss.Parent = zoneModel
-	buzz.TimePosition = math.random() * 5 -- so bosses near each other don't buzz in sync
-	buzz:Play()
+	if self.Config.Roam.Enabled then
+		task.defer(self.roam, self, zone, boss, home, math.max(boxSize.X, boxSize.Z) / 2) -- once it's the zone's boss
+	end
+	if ambient then
+		ambient.TimePosition = math.random() * 5 -- so bosses near each other aren't in sync
+		ambient:Play()
+	end
 	self.Bosses[zone.Zone] = boss
 	zoneModel:SetAttribute("RespawnAt", nil)
 
@@ -184,8 +229,8 @@ function BossService:spawnBoss(zone)
 		end
 	end)
 
-	-- Stings whenever someone's in range: AttackAt tells every player's screen to play the strike (and its
-	-- swing sound, lunge and jolt) from that moment; the damage lands on the stab, HitAt in.
+	-- Attacks whenever someone's in range: AttackAt tells every player's screen to play the attack (and its
+	-- swing sound, lunge and jolt) from that moment; the damage lands on the hit, HitAt in.
 	local moves = self.Config.BossMoves
 	task.spawn(function()
 		while true do
@@ -196,41 +241,153 @@ function BossService:spawnBoss(zone)
 			if #self:targets(zone, boss) > 0 then
 				boss:SetAttribute("AttackAt", workspace:GetServerTimeNow())
 				task.delay(moves.HitAt, function()
-					self:sting(zone, boss)
+					self:hit(zone, boss)
 				end)
 			end
 		end
 	end)
 end
 
+-- Roblox's own name and health bar (the bar once it's been hit) over its Head, from a Humanoid straight in the
+-- boss, like BeeGame's bosses. Only for those: no physics or state (it's anchored), and it stays together when it
+-- dies. Its animal's Animator moves under the Humanoid: with a Humanoid in the model, Roblox only plays the
+-- Humanoid's Animator (AnimalAnimationController finds it wherever it is).
+function BossService:makeOverhead(boss: Model, name: string): Humanoid
+	local look = bossEffectsConfig.Overhead
+	local head = boss:FindFirstChild("Head")
+	if head then
+		head.Transparency = 0.99 -- Roblox doesn't draw the name over a fully see-through Head
+		head.CanQuery = true -- nor over one that can't be queried (with CanCollide off, CanQuery false takes effect)
+	end
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.DisplayName = name
+	humanoid.EvaluateStateMachine = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.RequiresNeck = false
+	humanoid.NameOcclusion = Enum.NameOcclusion.NoOcclusion -- its own body doesn't hide it
+	humanoid.NameDisplayDistance = look.MaxDistance
+	humanoid.HealthDisplayDistance = look.MaxDistance
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+	humanoid.MaxHealth = boss:GetAttribute("MaxHealth")
+	humanoid.Health = boss:GetAttribute("Health")
+
+	local controller = boss:FindFirstChildOfClass("AnimationController")
+	local animator = controller and controller:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	if controller then
+		controller:Destroy()
+	end
+	humanoid.Parent = boss
+
+	boss:GetAttributeChangedSignal("Health"):Connect(function()
+		humanoid.Health = math.max(boss:GetAttribute("Health") or 0, 0)
+	end)
+	return humanoid
+end
+
+-- Keeps a spot inside the zone's Ground, far enough from its edge for the boss's body (halfSize) to fit.
+function BossService:clampToGround(zone, point: Vector3, halfSize: number): Vector3
+	local zoneModel = self.Zones:FindFirstChild(zone.Zone)
+	local ground = zoneModel and zoneModel:FindFirstChild("Ground")
+	if not ground or not ground:IsA("BasePart") then
+		return point
+	end
+	local margin = self.Config.Roam.EdgeMargin + halfSize
+	local localPoint = ground.CFrame:PointToObjectSpace(point)
+	local limitX = math.max(ground.Size.X / 2 - margin, 0)
+	local limitZ = math.max(ground.Size.Z / 2 - margin, 0)
+	localPoint = Vector3.new(math.clamp(localPoint.X, -limitX, limitX), localPoint.Y, math.clamp(localPoint.Z, -limitZ, limitZ))
+	local clamped = ground.CFrame:PointToWorldSpace(localPoint)
+	return Vector3.new(clamped.X, point.Y, clamped.Z)
+end
+
+-- A random spot it can wander to: within Roam.Radius of its spawn and inside its zone's Ground.
+function BossService:roamTarget(zone, home: Vector3, halfSize: number): Vector3
+	local radius = self.Config.Roam.Radius
+	local angle = math.random() * math.pi * 2
+	local distance = math.sqrt(math.random()) * radius
+	return self:clampToGround(zone, home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance), halfSize)
+end
+
+-- Starts a walk from where it is now to there at that speed (easing in and out). Returns how long it takes.
+function BossService:walkTo(boss: Model, to: Vector3, speed: number): number
+	local now = workspace:GetServerTimeNow()
+	local from = self.Config.RoamPosition(boss, now) or boss:GetPivot().Position
+	local length = (to - from).Magnitude / speed
+	boss:SetAttribute("RoamFrom", from)
+	boss:SetAttribute("RoamTo", to)
+	boss:SetAttribute("RoamTime", length)
+	boss:SetAttribute("RoamStart", now)
+	return length
+end
+
+-- Stops its walk where it is now.
+function BossService:stopRoaming(boss: Model)
+	local now = workspace:GetServerTimeNow()
+	local here = self.Config.RoamPosition(boss, now)
+	boss:SetAttribute("RoamFrom", here)
+	boss:SetAttribute("RoamTo", here)
+	boss:SetAttribute("RoamStart", now)
+	boss:SetAttribute("RoamTime", 0)
+end
+
+-- Wanders until it dies, checked every Roam.Tick (its Roam attributes say where it walks, so every screen walks it
+-- the same way): stands a moment, walks somewhere near its spawn, and so on. While anyone's in its attack range it
+-- stops where it is to fight (Roam.StopToFight).
+function BossService:roam(zone, boss: Model, home: Vector3, halfSize: number)
+	local roam = self.Config.Roam
+	local function alive(): boolean
+		return self.Bosses[zone.Zone] == boss and not boss:GetAttribute("Dead") and boss.Parent ~= nil
+	end
+	local function pause(): number
+		return roam.Pause.Min + math.random() * (roam.Pause.Max - roam.Pause.Min)
+	end
+
+	local nextWander = workspace:GetServerTimeNow() + pause()
+	while alive() do
+		local now = workspace:GetServerTimeNow()
+		local walking = self.Config.RoamHeading(boss, now) ~= nil
+		local fighting = roam.StopToFight and #self:targets(zone, boss) > 0
+
+		if fighting then
+			if walking then
+				self:stopRoaming(boss)
+			end
+			nextWander = now + pause()
+		elseif not walking and now >= nextWander then
+			local length = self:walkTo(boss, self:roamTarget(zone, home, halfSize), roam.Speed)
+			nextWander = now + length + pause()
+		end
+		task.wait(roam.Tick)
+	end
+end
+
+-- Where the boss is now: on its walk (zonesConfig.RoamPosition). The server leaves the model where it spawned;
+-- every player's screen moves it along its walk, so this is where it is for range checks.
+function BossService:Position(boss: Model): Vector3
+	return self.Config.RoamPosition(boss, workspace:GetServerTimeNow()) or boss:GetPivot().Position
+end
+
 function BossService:killBoss(zone, boss: Model)
 	local zoneModel = boss.Parent
 	boss:SetAttribute("Dead", true)
-	boss:SetAttribute("DiedAt", workspace:GetServerTimeNow()) -- every screen plays its death jolt from now
+	boss:SetAttribute("DiedAt", workspace:GetServerTimeNow())
 	zoneModel:SetAttribute("RespawnAt", workspace:GetServerTimeNow() + zone.Boss.RespawnTime)
 
-	-- The eggs burst out of its body the moment it dies (BossController plays the reward sound).
-	local boxCFrame = boss:GetBoundingBox()
+	-- The eggs burst out of its body the moment it dies (BossController plays the reward sound). Each rolls its
+	-- own animal, mutation and size.
+	local _, boxSize = boss:GetBoundingBox()
+	local middle = self:Position(boss) + Vector3.new(0, boxSize.Y / 2, 0)
 	for _ = 1, zone.Egg.Amount or 1 do
-		self:layEgg(zone, zoneModel, boxCFrame.Position, self.EggService.Config.Roll(self.Config.EggOdds(zone)))
+		local animalId = self.EggService.Config.Roll(self.Config.EggOdds(zone))
+		self:layEgg(zone, zoneModel, middle, animalId, animalsConfig.RollMutation())
 	end
 
-	-- Jolts on the spot (its death animation), breaks apart, the pieces lie a moment, then fade away.
-	local killer = self.LastHitBy[boss]
-	self.LastHitBy[boss] = nil
-	local broken = false
-	local function breakApart()
-		if broken or not boss.Parent then
-			return
-		end
-		broken = true
-		self:breakApart(boss, killer)
-		task.delay(self.Config.CorpseTime, function()
-			self:fadeAway(boss)
-		end)
-	end
-
-	task.delay(self.Config.BossMoves.DeathJolt, breakApart) -- once its jolt is over
+	-- Then it's gone (a moment later, so every screen gets its last hit: the flash and the defeat sound).
+	task.delay(self.Config.DisappearDelay, function()
+		boss:Destroy()
+	end)
 
 	task.delay(zone.Boss.RespawnTime, function()
 		if self.Bosses[zone.Zone] == boss then
@@ -239,109 +396,13 @@ function BossService:killBoss(zone, boss: Model)
 	end)
 end
 
--- Like a LEGO game: it breaks into its big pieces where they join the torso: each arm (with its forearm and
--- claw), the head (with everything on it), each wing and the waist (with the abdomen and legs) come off whole,
--- and armour, spikes and bands stay on the torso. Each piece keeps the pose it was in and pops a little way
--- out from the middle (and away from the killer), tumbling, then drops and settles.
-function BossService:breakApart(boss: Model, killer: Player?)
-	local settings = self.Config.BreakApart
-	local root = boss:FindFirstChild("HumanoidRootPart")
-	local center = boss:GetBoundingBox().Position
-
-	local character = killer and killer.Character
-	local killerRoot = character and character:FindFirstChild("HumanoidRootPart")
-	local away = killerRoot and (center - killerRoot.Position) * Vector3.new(1, 0, 1)
-	away = if away and away.Magnitude > 0.1 then away.Unit else Vector3.zero
-
-	-- The torso is what the root joint holds; a joint off it comes apart if something more hangs off its part
-	-- (a limb) or it's a wing.
-	local torso
-	local hasChildren = {}
-	for _, motor in boss:GetDescendants() do
-		if motor:IsA("Motor6D") and motor.Part0 and motor.Part1 then
-			hasChildren[motor.Part0] = true
-			if motor.Part0 == root then
-				torso = motor.Part1
-			end
-		end
-	end
-	local pieces = { torso }
-	for _, motor in boss:GetDescendants() do
-		if not motor:IsA("Motor6D") or not motor.Part0 or not motor.Part1 then
-			continue
-		end
-		local comesOff = motor.Part0 == torso and (hasChildren[motor.Part1] or motor.Part1.Name:find("Wing") ~= nil)
-		if comesOff then
-			table.insert(pieces, motor.Part1)
-		elseif motor.Part0 ~= root then
-			-- Held where it is now (as animated), so the piece keeps its pose.
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0, weld.Part1 = motor.Part0, motor.Part1
-			weld.Parent = motor.Part1
-		end
-		motor.Enabled = false
-	end
-
-	for _, part in boss:GetDescendants() do
-		if part:IsA("BasePart") and part ~= root then
-			part.Anchored = false
-			part.CollisionGroup = "BossRagdoll"
-			part.CanCollide = true
-			pcall(part.SetNetworkOwner, part, nil)
-		end
-	end
-	if root then
-		-- Joined to nothing now: it stays put, invisible, where the boss was.
-		root.Anchored = true
-		root.Transparency = 1
-		root.CanCollide = false
-	end
-
-	for _, piece in pieces do
-		if not piece then
-			continue
-		end
-		local outward = (piece.AssemblyCenterOfMass - center) * Vector3.new(1, 0, 1)
-		outward = if outward.Magnitude > 0.05
-			then outward.Unit
-			else Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit
-		piece.AssemblyLinearVelocity = outward * settings.Burst
-			+ Vector3.new(0, settings.Pop * (0.7 + math.random() * 0.6), 0)
-			+ away * settings.Push
-		piece.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit
-			* settings.Spin
-			* (0.5 + math.random() * 0.5)
-	end
-end
-
--- The scattered pieces fade out one after another, then the boss is gone.
-function BossService:fadeAway(boss: Model)
-	local settings = self.Config.BreakApart
-	if not boss.Parent then
-		return
-	end
-	for _, part in boss:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
-			local fade = TweenInfo.new(settings.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, math.random() * settings.FadeStagger)
-			TweenService:Create(part, fade, { Transparency = 1 }):Play()
-			for _, decal in part:GetChildren() do
-				if decal:IsA("Decal") or decal:IsA("Texture") then
-					TweenService:Create(decal, fade, { Transparency = 1 }):Play()
-				end
-			end
-		end
-	end
-	task.delay(settings.FadeStagger + settings.FadeTime, function()
-		boss:Destroy()
-	end)
-end
-
 -- Launches an egg from the boss's body in an arc (trailing a tapered streak) to a random spot around it;
--- it can be picked up once it lands. Its size is rolled now (beesConfig.Size), and it looks that big.
-function BossService:layEgg(zone, zoneModel: Model, from: Vector3, eggId: string)
+-- it can be picked up once it lands. Its size is rolled now (animalsConfig.Size), and it looks that big.
+function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: string, mutation: string)
 	local flight = self.Config.EggFlight
 	local ground = zoneModel.Ground
-	local weight = beesConfig.RollWeight(eggId)
+	local eggId = self.EggService.Config.EggId(animalId, mutation)
+	local weight = animalsConfig.RollWeight(animalId)
 	local normal = self.EggService.Config.BaseSize(eggId)
 	local size = self.EggService.Config.ShownSize(eggId, weight) -- the same size it'll be in your hand and on your plot
 	local groundY = ground.Position.Y + ground.Size.Y / 2 + size.Y / 2
@@ -389,12 +450,17 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick Up"
-	prompt.ObjectText = eggConfig.Name
+	prompt.ObjectText = `{eggConfig.Name} Egg`
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = self.Config.PickupDistance + (size.X - normal.X) / 2 -- from its side
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
-	prompt.Parent = egg
+	-- Low on it (eggsConfig.PromptHeight), so it's in reach however big it is.
+	local spot = Instance.new("Attachment")
+	spot.Name = "PromptSpot"
+	spot.Position = self.EggService.Config.PromptOffset(size.Y)
+	spot.Parent = egg
+	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player: Player)
 		self:pickUpEgg(player, egg, eggId, weight)
 	end)

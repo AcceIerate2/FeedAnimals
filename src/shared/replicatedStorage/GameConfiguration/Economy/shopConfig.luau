@@ -23,7 +23,7 @@ ShopConfig.Packs = {
 			Type = "Bundle",
 			Items = {
 				{ Type = "Cash", Amount = 50_000 },
-				{ Type = "Pet", Pet = "Clown Mosquito" },
+				{ Type = "Animal", Animal = "Kitsune" }, -- an animalsConfig id (not granted yet, like the others)
 				{ Type = "Health", Amount = 2_000 },
 			},
 		},
@@ -36,7 +36,7 @@ ShopConfig.Packs = {
 		Grant = {
 			Type = "Bundle",
 			Items = {
-				{ Type = "Weapon", Weapon = "Slipper" },
+				{ Type = "Weapon", Weapon = "Axe" },
 				{ Type = "Health", Amount = 18_000 },
 			},
 		},
@@ -56,11 +56,11 @@ ShopConfig.Health = {
 }
 
 ShopConfig.Cash = {
-	{ Id = "Cash1", ProductId = 0, DisplayPrice = 19, Grant = { Type = "Cash", Amount = 20_000 } },
-	{ Id = "Cash2", ProductId = 0, DisplayPrice = 89, Grant = { Type = "Cash", Amount = 500_000 } },
-	{ Id = "Cash3", ProductId = 0, DisplayPrice = 229, Grant = { Type = "Cash", Amount = 10_000_000 } },
-	{ Id = "Cash4", ProductId = 0, DisplayPrice = 429, Grant = { Type = "Cash", Amount = 5_000_000_000 } },
-	{ Id = "Cash5", ProductId = 0, DisplayPrice = 659, Grant = { Type = "Cash", Amount = 1_000_000_000_000 } },
+	{ Id = "Cash1", ProductId = 0, DisplayPrice = 19, Grant = { Type = "Cash", Amount = 25_000 } },
+	{ Id = "Cash2", ProductId = 0, DisplayPrice = 89, Grant = { Type = "Cash", Amount = 1_000_000 } },
+	{ Id = "Cash3", ProductId = 0, DisplayPrice = 229, Grant = { Type = "Cash", Amount = 50_000_000 } },
+	{ Id = "Cash4", ProductId = 0, DisplayPrice = 429, Grant = { Type = "Cash", Amount = 1_000_000_000 } },
+	{ Id = "Cash5", ProductId = 0, DisplayPrice = 659, Grant = { Type = "Cash", Amount = 20_000_000_000 } },
 }
 
 -- Every product and pass by Id.

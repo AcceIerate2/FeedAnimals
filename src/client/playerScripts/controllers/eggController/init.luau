@@ -16,14 +16,12 @@ local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -- Config
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
-local beeAnimationConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beeAnimationConfig)
-local beesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.beesConfig)
+local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalAnimationsConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 
 -- Essentials
 local player = Players.LocalPlayer
-local beeAssets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Bees")
-local eggAssets = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Eggs")
 local font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 local readyColor = Color3.fromRGB(105, 255, 38)
 local robuxGlyph = utf8.char(0xE002)
@@ -64,7 +62,7 @@ local function colorHex(color: Color3): string
 end
 
 -->
--- Eggs growing on plots: their name and time left over them, the shake when they hatch, the bee reveal,
+-- Eggs growing on plots: their name and time left over them, the shake when they hatch, the animal reveal,
 -- and the Eggs side frame (each growing egg with its progress, Open once it's ready, and Grow All).
 local EggController = knit.CreateController({
 	Name = "EggController",
@@ -102,7 +100,7 @@ function EggController:setupWorldEgg(egg: Instance)
 	end
 	-- Only the owner can hatch it.
 	if egg:GetAttribute("OwnerUserId") ~= player.UserId then
-		local prompt = egg:FindFirstChildOfClass("ProximityPrompt")
+		local prompt = egg:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if prompt then
 			prompt:Destroy()
 		end
@@ -121,9 +119,10 @@ function EggController:setupWorldEgg(egg: Instance)
 	rarityLabel.Text = rarity
 	rarityLabel.TextColor3 = rarityColors[rarity] or rarityColors.Common
 	makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3)).Text = egg:GetAttribute("EggName") :: string? or "Egg"
-	-- Its weight (rolled when it was placed), which its bee will have too.
+	-- Its weight (rolled when it was dropped), which its animal will have too.
+	local eggConfig = eggsConfig.Eggs[egg:GetAttribute("EggId") or ""]
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
-		beesConfig.WeightText(egg:GetAttribute("EggId") :: string? or "", egg:GetAttribute("Weight") :: number?)
+		animalsConfig.WeightText(if eggConfig then eggConfig.Animal else "", egg:GetAttribute("Weight") :: number?)
 	self.WorldEggs[egg] = makeText("TimeLeft", gui, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25))
 	-- The server places it at its size; here it grows from that (eggsConfig.Grow), its bottom on the floor.
 	self.Growing[egg] = {
@@ -195,7 +194,7 @@ end
 
 -- Like ClimbForAnimals: Cracks shakes, each with the crack sound: a quick jiggle tipped one random way (side to
 -- side or front and back) on its base, harder and with one more jiggle each time, the pauses between them getting
--- shorter. Then it pops and the bee comes out. The server removes the egg once it's done (HatchTime).
+-- shorter. Then it pops and the animal comes out. The server removes the egg once it's done (HatchTime).
 function EggController:hatch(egg: BasePart)
 	local hatch = eggsConfig.Hatch
 	local shake = hatch.Shake
@@ -232,7 +231,8 @@ function EggController:hatch(egg: BasePart)
 		if not egg.Parent then
 			return
 		end
-		local position, eggId, ownerUserId = egg.Position, egg:GetAttribute("EggId"), egg:GetAttribute("OwnerUserId")
+		local position = egg.Position - Vector3.new(0, egg.Size.Y / 2, 0) -- its bottom, where the animal stands
+		local eggId, ownerUserId = egg:GetAttribute("EggId"), egg:GetAttribute("OwnerUserId")
 		local weight = egg:GetAttribute("Weight") :: number?
 		pop(egg)
 		task.wait(hatch.PopTime + hatch.RevealDelay)
@@ -240,33 +240,39 @@ function EggController:hatch(egg: BasePart)
 	end)
 end
 
--- The hatched bee rises out of where its egg was with spinning rays behind it, big, hovering and facing its
--- owner; then it flies to them, shrinking back and fading out (BeeService puts its tool in their backpack as it
--- arrives). For show only, on everyone's screen. weight: its egg's, so it's as big as it'll be on the plot.
+-- The hatched animal rises out of where its egg was with spinning rays behind it, big, playing its idle and facing
+-- its owner; then it flies to them, shrinking back and fading out (AnimalService puts its tool in their backpack as
+-- it arrives). For show only, on everyone's screen. weight: its egg's, so it's as big as it'll be on the plot.
 function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector3, weight: number?)
 	local reveal = eggsConfig.Reveal
-	local bee = eggId and beesConfig.Bees[eggId]
-	local template = bee and beeAssets:FindFirstChild(bee.Model)
+	local egg = eggId and eggsConfig.Eggs[eggId]
+	local template = egg and animalsConfig.Template(egg.Animal, egg.Mutation)
 	local owner = Players:GetPlayerByUserId(ownerUserId or 0)
 	if not template then
 		return
 	end
 
 	local model = template:Clone()
-	local normalScale = model:GetScale() * beesConfig.Plot.Scale * beesConfig.ShownScale(weight)
+	local normalScale = animalsConfig.PlotScale(egg.Animal, template, weight)
 	model:ScaleTo(normalScale * reveal.Scale)
 	local parts = {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
+			part.Anchored = true
 			part.CanCollide = false
 			part.CanQuery = false
 			part.CanTouch = false
 			table.insert(parts, part)
 		end
 	end
+	-- It starts standing where its egg stood (from: the egg's bottom), then lifts just a little.
+	model:PivotTo(CFrame.new())
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	from += Vector3.new(0, -(boxCFrame.Position.Y - boxSize.Y / 2), 0) -- its pivot's height above its feet
 	local top = from + Vector3.new(0, reveal.Rise, 0)
 	model:PivotTo(CFrame.new(from))
-	model:AddTag(beeAnimationConfig.Tag) -- flaps and hovers like the bees on plots
+	model:SetAttribute("AnimalId", egg.Animal)
+	model:AddTag(animalAnimationsConfig.Tag) -- plays its idle
 	model.Parent = workspace
 	local sound = Instance.new("Sound")
 	sound.SoundId = reveal.Sound
@@ -276,9 +282,11 @@ function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector
 
 	-- The spinning rays, kept behind it (pushed away from the camera).
 	local rays = reveal.Rays
+	local box = template:GetExtentsSize() -- its size at a normal weight
+	local raySize = rays.Size * math.max(math.max(box.X, box.Y, box.Z) / 4, 1) * animalsConfig.ShownScale(weight)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(rays.Size, rays.Size)
-	gui.StudsOffset = Vector3.new(0, 0, -rays.Size * 0.4)
+	gui.Size = UDim2.fromScale(raySize, raySize)
+	gui.StudsOffset = Vector3.new(0, 0, -raySize * 0.4)
 	gui.LightInfluence = 0
 	gui.Adornee = model.PrimaryPart
 	local image = Instance.new("ImageLabel")
@@ -348,6 +356,10 @@ function EggController:growEgg(egg: BasePart)
 
 	egg.Position = growing.Bottom + Vector3.new(0, egg.Size.Y / 2, 0)
 	growing.Gui.StudsOffsetWorldSpace = Vector3.new(0, egg.Size.Y / 2 + 2.7, 0)
+	local spot = egg:FindFirstChild("PromptSpot")
+	if spot then
+		spot.Position = eggsConfig.PromptOffset(egg.Size.Y) -- its Hatch prompt stays low as it grows
+	end
 
 	local grow = eggsConfig.Grow
 	local now = os.clock()
@@ -376,15 +388,15 @@ function EggController:updateWorldEggs()
 	end
 end
 
--- "You hatched a Rare Carpenter Bee!" in its rarity colour.
-function EggController:revealBee(beeId: string)
-	local bee = beesConfig.Bees[beeId]
-	if not bee then
+-- "You hatched a Rare Gold Bear!" in its rarity colour.
+function EggController:revealAnimal(eggId: string)
+	local egg = eggsConfig.Eggs[eggId]
+	if not egg then
 		return
 	end
-	local color = colorHex(rarityColors[bee.Rarity] or rarityColors.Common)
+	local color = colorHex(rarityColors[egg.Rarity] or rarityColors.Common)
 	self.NotificationController:Push({
-		Message = `You hatched a <font color="{color}">{bee.Rarity} {bee.Name}</font>!`,
+		Message = `You hatched a <font color="{color}">{egg.Rarity} {egg.Name}</font>!`,
 		Color = Color3.new(1, 1, 1),
 		Sound = SoundService.src.Sfx.NotificationSounds.Accept,
 	})
@@ -420,25 +432,24 @@ function EggController:setupFrame()
 	end
 end
 
--- Its bee's egg model (ReplicatedStorage.Assets.Eggs), turned so the baby inside faces the camera.
+-- Its egg model (eggsConfig.Template), front on to the camera.
 function EggController:makePreview(row: Frame, eggId: string)
 	local viewport = row.EggPreview
-	local template = eggAssets:FindFirstChild(eggId)
-	if template then
-		viewport.WorldModel:ClearAllChildren()
-		local egg = template:Clone()
-		egg:PivotTo(CFrame.Angles(0, math.pi, 0))
-		egg.Parent = viewport.WorldModel
+	local template = eggsConfig.Template(eggId)
+	if not template then
+		return
 	end
-	local model = viewport.WorldModel:FindFirstChildWhichIsA("Model")
-	if model then
-		local camera = Instance.new("Camera")
-		local boxCFrame, boxSize = model:GetBoundingBox()
-		camera.FieldOfView = 40
-		camera.CFrame = CFrame.lookAt(boxCFrame.Position + Vector3.new(0, boxSize.Y * 0.15, boxSize.Magnitude * 1.5), boxCFrame.Position)
-		camera.Parent = viewport
-		viewport.CurrentCamera = camera
-	end
+	viewport.WorldModel:ClearAllChildren()
+	local egg = template:Clone()
+	egg.Anchored = true
+	egg.CFrame = eggsConfig.Facing(template)
+	egg.Parent = viewport.WorldModel
+	local _, size = viewport.WorldModel:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, size.Y * 0.15, -size.Magnitude * 1.5), Vector3.zero)
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
 end
 
 function EggController:makeRow(uid: string, data, ready: boolean): Frame
@@ -528,8 +539,8 @@ function EggController:KnitStart()
 	CollectionService:GetInstanceAddedSignal("PlacedEgg"):Connect(function(egg)
 		self:setupWorldEgg(egg)
 	end)
-	self.EggService.Hatched:Connect(function(_, beeId: string)
-		self:revealBee(beeId)
+	self.EggService.Hatched:Connect(function(eggId: string)
+		self:revealAnimal(eggId)
 	end)
 	-- Growing eggs grow smoothly, every frame.
 	RunService.Heartbeat:Connect(function()

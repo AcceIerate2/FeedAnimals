@@ -45,7 +45,7 @@ local LeaderboardService = knit.CreateService({
 function LeaderboardService:score(player: Player, board): number?
 	local value
 	if board.Stat == "CashPerSecond" then
-		value = self.BeeService:GetCashPerSecond(player)
+		value = self.AnimalService:GetCashPerSecond(player)
 	elseif self.DataService:GetProfile(player) then
 		value = self.DataService:GetValue(player, board.Stat)
 	end
@@ -189,7 +189,7 @@ end
 -- LifeCycle
 function LeaderboardService:KnitInit()
 	self.DataService = knit.GetService("DataService")
-	self.BeeService = knit.GetService("BeeService")
+	self.AnimalService = knit.GetService("AnimalService")
 	local ok, map = pcall(MemoryStoreService.GetHashMap, MemoryStoreService, self.Config.MemoryStoreName)
 	self.Map = if ok then map else nil
 end

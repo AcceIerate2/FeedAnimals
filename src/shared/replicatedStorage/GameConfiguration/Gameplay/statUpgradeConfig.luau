@@ -1,39 +1,101 @@
 local StatUpgradeConfig = {}
 
 --[[
-	The stats in the Upgrade panel. Each one is a multiplier that grows by a fixed step every level.
+	The stats in the Upgrade panel (each has a row there, named after it, in StarterGui.Panels.Upgrade.Content).
 	DataKey: the player data value holding the stat's level (starts at 1).
 	MaxLevel: the last level it can reach.
-	MultiplierPerLevel: added to the multiplier every level (level 1 = x1).
 	BaseCost: cash to go from level 1 to level 2.
 	CostGrowth: each upgrade costs this many times the one before.
+	Kind:
+		"Multiplier" (Damage, Speed): x1 at level 1, MultiplierPerLevel more every level.
+		"Health": their max health, BaseHealth at level 1 and HealthPerLevel more every level. They can only buy
+			as many levels as their Max Health allows (CappedBy).
+		"HealthCap" (Max Health): how far Health can go: LevelsPerLevel more Health levels every level. Shown as
+			the max health that allows.
 ]]
 StatUpgradeConfig.Stats = {
 	Damage = {
+		Kind = "Multiplier",
 		DataKey = "DamageLevel",
 		MaxLevel = 50,
 		MultiplierPerLevel = 0.1,
 		BaseCost = 1_000,
-		CostGrowth = 1.6,
+		CostGrowth = 1.39,
 	},
 	Speed = {
+		Kind = "Multiplier",
 		DataKey = "SpeedLevel",
 		MaxLevel = 25,
 		MultiplierPerLevel = 0.04,
-		BaseCost = 2_500,
-		CostGrowth = 1.7,
+		BaseCost = 1_000,
+		CostGrowth = 1.65,
+	},
+	Health = {
+		Kind = "Health",
+		DisplayName = "Health",
+		DataKey = "HealthLevel",
+		MaxLevel = 101,
+		BaseHealth = 100,
+		HealthPerLevel = 20,
+		CappedBy = "MaxHealth",
+		BaseCost = 500,
+		CostGrowth = 1.18,
+	},
+	MaxHealth = {
+		Kind = "HealthCap",
+		DisplayName = "Max Health",
+		DataKey = "MaxHealthLevel",
+		MaxLevel = 20,
+		LevelsPerLevel = 5,
+		Caps = "Health",
+		BaseCost = 10_000,
+		CostGrowth = 2,
 	},
 }
 
 -- Public Methods
 function StatUpgradeConfig.GetMultiplier(statName: string, level: number): number
 	local stat = StatUpgradeConfig.Stats[statName]
-	return 1 + (math.clamp(level, 1, stat.MaxLevel) - 1) * stat.MultiplierPerLevel
+	return 1 + (math.clamp(level, 1, stat.MaxLevel) - 1) * (stat.MultiplierPerLevel or 0)
 end
 
 -- x1, x1.1, x1.25
 function StatUpgradeConfig.FormatMultiplier(multiplier: number): string
 	return "x" .. string.format("%.2f", multiplier):gsub("%.?0+$", "")
+end
+
+-- Max health at this Health level.
+function StatUpgradeConfig.GetHealth(level: number): number
+	local stat = StatUpgradeConfig.Stats.Health
+	return stat.BaseHealth + (math.clamp(level, 1, stat.MaxLevel) - 1) * stat.HealthPerLevel
+end
+
+-- The highest Health level this Max Health level lets them buy.
+function StatUpgradeConfig.GetHealthCap(maxHealthLevel: number): number
+	local stat = StatUpgradeConfig.Stats.MaxHealth
+	local level = math.clamp(maxHealthLevel, 1, stat.MaxLevel)
+	return math.min(1 + level * stat.LevelsPerLevel, StatUpgradeConfig.Stats.Health.MaxLevel)
+end
+
+-- What a stat is at a level, as shown in its row ("x1.2", "240", "300").
+function StatUpgradeConfig.FormatValue(statName: string, level: number): string
+	local stat = StatUpgradeConfig.Stats[statName]
+	if stat.Kind == "Health" then
+		return tostring(StatUpgradeConfig.GetHealth(level))
+	elseif stat.Kind == "HealthCap" then
+		return tostring(StatUpgradeConfig.GetHealth(StatUpgradeConfig.GetHealthCap(level)))
+	end
+	return StatUpgradeConfig.FormatMultiplier(StatUpgradeConfig.GetMultiplier(statName, level))
+end
+
+-- The highest level they can buy right now: its MaxLevel, or for Health, what their Max Health allows.
+-- levelOf(statName) gives their level of a stat.
+function StatUpgradeConfig.GetLevelLimit(statName: string, levelOf: (string) -> number): number
+	local stat = StatUpgradeConfig.Stats[statName]
+	if stat.CappedBy then
+		return math.min(stat.MaxLevel, StatUpgradeConfig.GetHealthCap(levelOf(stat.CappedBy)))
+	end
+	return stat.MaxLevel
 end
 
 -- Cash to upgrade from this level to the next.

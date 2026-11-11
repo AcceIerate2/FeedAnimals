@@ -132,10 +132,11 @@ function WeaponService:Hit(player: Player, boss: Model)
 	if not weapon then
 		return
 	end
-	-- In reach of the weapon, and inside the boss's own attack range (it can sting you back there).
-	local offset = (root.Position - boss:GetPivot().Position) * Vector3.new(1, 0, 1)
-	local bossReach = (boss:GetAttribute("AttackRange") or math.huge) + zonesConfig.HitLeeway
-	if offset.Magnitude > math.min(weapon.Range, bossReach) then
+	-- In reach of the weapon from its body. The server doesn't know which way it's facing on your screen, so it
+	-- allows the circle its body fits in (zonesConfig.BossRadius), plus HitLeeway; the client checks its real box.
+	local offset = (root.Position - self.BossService:Position(boss)) * Vector3.new(1, 0, 1)
+	local reach = zonesConfig.BossRadius(boss) + math.min(weapon.Range, zonesConfig.AttackPadding) + zonesConfig.HitLeeway
+	if offset.Magnitude > reach then
 		return
 	end
 
@@ -167,7 +168,7 @@ function WeaponService:HitPlayer(player: Player, target: Player)
 	self.LastSwing[player] = os.clock()
 	self:playHitSound(tool)
 	local damage = weapon.Damage * self.StatUpgradeService:GetMultiplier(player, "Damage") * zonesConfig.Pvp.DamageMultiplier
-	targetHumanoid:TakeDamage(damage)
+	targetHumanoid:TakeDamage(math.min(damage, targetHumanoid.MaxHealth * zonesConfig.Pvp.MaxHitShare))
 	self.BossService:Knockback(targetHumanoid)
 end
 

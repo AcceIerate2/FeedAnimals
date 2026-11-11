@@ -1,18 +1,18 @@
-local BeeEffectsConfig = {}
+local AnimalEffectsConfig = {}
 
--- The "+$5" rising off each bee on your plot as it earns.
-BeeEffectsConfig.EarnedPopup = {
+-- The "+$5" rising off each animal on your plot as it earns.
+AnimalEffectsConfig.EarnedPopup = {
 	Font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
 	Color = Color3.fromRGB(105, 255, 38),
 	Size = UDim2.fromScale(4, 1.5), -- studs
-	Rise = 0, -- studs above the bee it ends up
+	Rise = 0, -- studs above the animal it ends up
 	Duration = 0.9,
 	Outline = 0.06, -- scaled to the popup's size
 	MaxDistance = 40,
 }
 
--- Over each bee on a plot: its name, its rarity (in the rarity's colour) and its "$5/s", top to bottom.
-BeeEffectsConfig.InfoLabel = {
+-- Over each animal on a plot: its name, its rarity (in the rarity's colour) and its "$5/s", top to bottom.
+AnimalEffectsConfig.InfoLabel = {
 	Font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
 	Size = UDim2.fromScale(5, 2.6), -- studs, all three lines together
 	Lines = { Name = 0.4, Rarity = 0.3, Income = 0.3 }, -- each line's share of that height
@@ -22,17 +22,17 @@ BeeEffectsConfig.InfoLabel = {
 	MaxDistance = 60,
 }
 
--- Each bee flying on a plot loops this buzz, only heard up close: full volume within FullVolumeDistance studs,
--- fading out to silent at MaxDistance.
-BeeEffectsConfig.PlotBuzz = {
-	Id = "rbxassetid://75111984306795",
+-- Each animal on a plot loops this sound (an animal noise), only heard up close: full volume within
+-- FullVolumeDistance studs, fading out to silent at MaxDistance. An Id of "" is silent.
+AnimalEffectsConfig.PlotSound = {
+	Id = "",
 	Volume = 0.3,
 	FullVolumeDistance = 20,
 	MaxDistance = 100,
 }
 
 -- The "$1.2K / Collect" label over each plot's cash button.
-BeeEffectsConfig.CashButtonLabel = {
+AnimalEffectsConfig.CashButtonLabel = {
 	Font = Font.new("rbxassetid://12187373327", Enum.FontWeight.Heavy), -- same as the plot overhead
 	AmountColor = Color3.fromRGB(136, 255, 0),
 	Size = UDim2.fromScale(8, 4), -- studs
@@ -41,9 +41,9 @@ BeeEffectsConfig.CashButtonLabel = {
 }
 
 -- The cash button snapping to a darker shade of its colour when its cash is collected, then straight back.
-BeeEffectsConfig.CollectEffect = {
+AnimalEffectsConfig.CollectEffect = {
 	Darken = 0.35, -- how much darker (0 = same, 1 = black)
 	Time = 0.15, -- seconds it stays dark
 }
 
-return BeeEffectsConfig
+return AnimalEffectsConfig

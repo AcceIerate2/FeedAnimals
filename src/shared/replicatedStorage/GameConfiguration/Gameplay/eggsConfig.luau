@@ -2,30 +2,50 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Config
-local beesConfig = require(script.Parent.beesConfig)
+local animalsConfig = require(script.Parent.animalsConfig)
 local rarityColors = require(script.Parent.Parent.General.rarityColors)
 
 local EggsConfig = {}
 
 --[[
-	Every bee has its own egg, with the bee's id: named after the bee, coloured by its rarity, growing for the
-	bee's GrowTime (all set in beesConfig). Which eggs a boss drops is in zonesConfig (its Rarity and Egg.Odds).
+	Every animal has an egg for each mutation (animalsConfig.Mutations), named after the animal, growing for its
+	GrowTime (all set in animalsConfig). A Normal egg's id is the animal's id ("Bear"), a mutated one's adds its
+	mutation ("Bear:Gold"). Which animals a boss drops is in zonesConfig (Egg.Odds); the mutation is rolled.
+	Animal / Mutation: what it hatches into. Color: its shell pieces when it hatches (its mutation's colour,
+	or its rarity's for a Normal one).
 ]]
 EggsConfig.Eggs = {}
-for beeId, bee in beesConfig.Bees do
-	EggsConfig.Eggs[beeId] = {
-		Name = bee.Name,
-		Rarity = bee.Rarity,
-		Color = rarityColors[bee.Rarity] or rarityColors.Common,
-		GrowTime = bee.GrowTime,
-	}
+
+-- Public Methods
+-- The egg id for this animal with this mutation.
+function EggsConfig.EggId(animalId: string, mutation: string?): string
+	local key = animalsConfig.MutationOf(mutation)
+	return if key == "Normal" then animalId else `{animalId}:{key}`
 end
 
--- Like ClimbForAnimals, every egg shows at its own model's size (ReplicatedStorage.Assets.Eggs) times its rolled
--- size: a castle egg is bigger than a pumpkin one. The egg models are big, so they're drawn at ModelScale of it.
-EggsConfig.ModelScale = 0.45
--- A normal-sized egg, for eggs with no model yet. Plot spots are saved as where a normal one's middle sits.
-EggsConfig.Size = Vector3.new(2.2, 2.8, 2.2)
+for animalId, animal in animalsConfig.Animals do
+	for mutationKey, mutation in animalsConfig.Mutations do
+		EggsConfig.Eggs[EggsConfig.EggId(animalId, mutationKey)] = {
+			Animal = animalId,
+			Mutation = mutationKey,
+			Name = animalsConfig.DisplayName(animalId, mutationKey),
+			Rarity = animal.Rarity,
+			Color = if mutationKey == "Normal" then rarityColors[animal.Rarity] or rarityColors.Common else mutation.Color,
+			GrowTime = animal.GrowTime,
+		}
+	end
+end
+
+-- Like ClimbForAnimals, every egg shows at its own model's size (ReplicatedStorage.Assets.Eggs), times its rolled
+-- size. Size is a normal egg, for eggs with no model yet; plot spots are saved as where its middle sits.
+EggsConfig.Size = Vector3.new(2.7, 3, 2.7)
+-- Egg prompts (Pick Up, Hatch) sit this many studs above the egg's bottom (on its "PromptSpot" attachment), not at
+-- its middle, so they're in reach however big it is.
+EggsConfig.PromptHeight = 2
+-- Where its prompt goes, from its middle, for an egg this tall (never above its middle).
+function EggsConfig.PromptOffset(height: number): Vector3
+	return Vector3.new(0, -height / 2 + math.min(EggsConfig.PromptHeight, height / 2), 0)
+end
 EggsConfig.MaxPlaced = 8 -- eggs growing on your plot at once
 EggsConfig.Spacing = 1.8 -- studs kept clear between placed eggs' sides (bigger eggs need more room)
 EggsConfig.EdgeMargin = 2 -- studs eggs keep from the plot's fences
@@ -40,28 +60,17 @@ EggsConfig.Grow = {
 }
 EggsConfig.HeldScale = 1 -- an egg in your hand is this share of how big it looks on the ground (1 = the same)
 
---[[
-	How eggs look: every egg is drawn (on each player's screen) as its bee's egg model from
-	ReplicatedStorage.Assets.Eggs.<beeId>: its shell, the baby inside and its particles, as tall as the egg.
-	Animation: on the ground and on plots it rocks slowly side to side; the baby floats up and down inside,
-	swaying a little, its tail curling up and back. Eggs in hand just sit there.
-]]
+-- How eggs look: drawn (on each player's screen) as their egg model, rocking slowly side to side on the ground
+-- and on plots. Eggs in hand just sit there.
 EggsConfig.Animation = {
-	RockAngle = 6, -- degrees it tips each way
-	RockTime = 2.6, -- seconds for one rock there and back
-	Bob = 0.15, -- studs (at the model's own size) the baby floats up and down
-	BobTime = 2, -- seconds for one float up and down
-	Sway = 10, -- degrees the baby turns side to side
-	TailCurl = 22, -- degrees each tail segment curls up at the most
-	TailTime = 1.6, -- seconds for one curl up and back
-	Distance = 200, -- studs from your camera eggs animate within (further ones keep still)
+	Distance = 200, -- studs from your camera eggs are kept up to date within (growing, flying out)
 }
 EggsConfig.PlaceSound = { Id = "rbxassetid://139990035476921", Volume = 0.8 } -- plays when your egg is placed
 --[[
 	How an egg hatches (on everyone's screen), like ClimbForAnimals: it shakes Cracks times, each with the crack
 	sound: a quick jiggle tipped one random way (side to side or front and back) on its base, harder and with more
 	jiggles each time (the 1st once, the 2nd twice...), the pauses between them getting shorter. Then it pops
-	(puffs up and vanishes) as a few pieces of shell are knocked up and out, and the bee comes out.
+	(puffs up and vanishes) as a few pieces of shell are knocked up and out, and the animal comes out.
 ]]
 EggsConfig.Hatch = {
 	Cracks = 3,
@@ -82,7 +91,7 @@ EggsConfig.Hatch = {
 	PieceSpeed = { Min = 18, Max = 26 }, -- studs per second
 	PieceLife = 1.1, -- seconds before they're gone (the last FadeTime fading out)
 	PieceFadeTime = 0.25,
-	RevealDelay = 0.12, -- seconds after the pop until the bee comes out
+	RevealDelay = 0.12, -- seconds after the pop until the animal comes out
 }
 
 -- Seconds of shaking: every shake's jiggles plus the pauses after them.
@@ -98,26 +107,27 @@ end
 -- Seconds from tapping Hatch until the egg's gone (the server removes it then; a little slack for lag).
 EggsConfig.HatchTime = EggsConfig.ShakeDuration() + EggsConfig.Hatch.PopTime + 0.3
 
--- Then the bee comes out with spinning rays behind it, big, hovering and facing its owner; then it flies to
--- them, shrinking back and fading out; its tool shows up in their backpack as it arrives (it's saved straight away).
+-- Then the animal comes out with spinning rays behind it, big, playing its idle and facing its owner; then it
+-- flies to them, shrinking back and fading out; its tool shows up in their backpack as it arrives (it's saved
+-- straight away).
 EggsConfig.Reveal = {
-	Sound = "rbxassetid://80854650043151", -- plays from the bee as it comes out
+	Sound = "rbxassetid://80854650043151", -- plays from the animal as it comes out
 	SoundVolume = 1,
-	Scale = 1.5, -- times its normal size while it hovers (back to normal by the time it reaches them)
+	Scale = 1.5, -- times its plot size while it shows off (back to normal by the time it reaches them)
 	RiseTime = 0.35, -- seconds it takes to come up out of the egg
-	Rise = 3, -- studs it rises
-	FloatTime = 1.4, -- seconds it hovers facing its owner
-	Bob = 0.25, -- studs it bobs while hovering
+	Rise = 1, -- studs it lifts off the ground where its egg was
+	FloatTime = 1.4, -- seconds it floats facing its owner
+	Bob = 0.25, -- studs it bobs while floating
 	FlyTime = 0.6, -- seconds it takes to fly to its owner (fading out on the way)
 	Rays = {
 		Image = "rbxassetid://105723734263505", -- the rays behind the HUD's health boost button
-		Size = 7, -- studs
+		Size = 7, -- studs (times the animal's Size over 4, so big ones get bigger rays)
 		Transparency = 0.35,
 		Spin = 90, -- degrees per second
 	},
 }
 
--- Seconds from tapping Hatch until the bee's tool is in the backpack (the whole hatch and reveal).
+-- Seconds from tapping Hatch until the animal's tool is in the backpack (the whole hatch and reveal).
 function EggsConfig.RevealDuration(): number
 	local reveal = EggsConfig.Reveal
 	local hatch = EggsConfig.Hatch
@@ -126,8 +136,7 @@ end
 -- Developer Product that finishes every growing egg at once (the Eggs frame's Grow All). 0 = not set up yet.
 EggsConfig.GrowAllProductId = 0
 
--- Public Methods
--- Picks an egg (a bee id) from odds like { Bee1 = 50, Bee2 = 35 }. Weights don't need to add up to 100.
+-- Picks an animal id from odds like { Bunny = 35, Hamster = 25 }. Weights don't need to add up to 100.
 function EggsConfig.Roll(odds: { [string]: number }, random: Random?): string
 	local total = 0
 	for _, weight in odds do
@@ -135,49 +144,68 @@ function EggsConfig.Roll(odds: { [string]: number }, random: Random?): string
 	end
 	local pick = (random or Random.new()):NextNumber() * total
 	local last
-	for eggId, weight in odds do
-		last = eggId
+	for id, weight in odds do
+		last = id
 		pick -= weight
 		if pick <= 0 then
-			return eggId
+			return id
 		end
 	end
 	return last
 end
 
--- How long this egg takes to grow at its size (bigger ones longer, beesConfig.Size.HatchTime).
+-- How long this egg takes to grow at its size (bigger ones longer, animalsConfig.Size.HatchTime).
 function EggsConfig.GrowTimeFor(eggId: string, weight: number?): number
 	local egg = EggsConfig.Eggs[eggId]
-	return if egg then egg.GrowTime * beesConfig.HatchMultiplier(weight) else 0
+	return if egg then egg.GrowTime * animalsConfig.HatchMultiplier(weight) else 0
 end
 
--- How big this egg is at a normal size: its model's box at ModelScale (as wide as its widest side, so it can
--- turn without poking out). Eggs without a model are Size.
+-- Its egg model: ReplicatedStorage.Assets.Eggs.<mutation>.<animal>Egg, or the Normal one if that mutation has
+-- none yet.
+function EggsConfig.Template(eggId: string): BasePart?
+	local egg = EggsConfig.Eggs[eggId]
+	local folder = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Eggs")
+	if not egg or not folder then
+		return nil
+	end
+	local name = `{egg.Animal}Egg`
+	local mutated = folder:FindFirstChild(egg.Mutation)
+	local normal = folder:FindFirstChild("Normal")
+	return (mutated and mutated:FindFirstChild(name)) or (normal and normal:FindFirstChild(name)) or nil
+end
+
+-- Which way its model faces: the turn it has in ReplicatedStorage.Assets.Eggs (most are turned -90°, so their
+-- front looks forward). Put it on after the egg's own CFrame, or they come out side-on.
+function EggsConfig.Facing(template: BasePart): CFrame
+	return template.CFrame.Rotation
+end
+
+-- How big this egg is at a normal size: its model's own size (as wide as its widest side, so it can turn without
+-- poking out). Eggs without a model are Size.
 local baseSizes = {}
 function EggsConfig.BaseSize(eggId: string): Vector3
 	if baseSizes[eggId] then
 		return baseSizes[eggId]
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local template = assets and assets:FindFirstChild("Eggs") and assets.Eggs:FindFirstChild(eggId)
+	local template = EggsConfig.Template(eggId)
 	if not template then
 		return EggsConfig.Size -- not loaded yet: try again next time
 	end
-	local box = template:GetExtentsSize() * EggsConfig.ModelScale
+	local box = template.Size
 	local width = math.max(box.X, box.Z)
 	baseSizes[eggId] = Vector3.new(width, box.Y, width)
 	return baseSizes[eggId]
 end
 
 -- How big it looks everywhere (on the ground, on a plot as placed, in your hand): its own size times its rolled
--- one (beesConfig.ShownScale).
+-- one (animalsConfig.ShownScale).
 function EggsConfig.ShownSize(eggId: string, weight: number?): Vector3
-	return EggsConfig.BaseSize(eggId) * beesConfig.ShownScale(weight)
+	return EggsConfig.BaseSize(eggId) * animalsConfig.ShownScale(weight)
 end
 
--- The sizes (beesConfig.Size, saved as Weight) of the eggs of this kind they hold, lightest first, from their saved Eggs
--- (counts) and EggWeights ([eggId] = { weight, ... }). Eggs from before weights count as 1. The server and
--- the Sell panel both use this order, so an egg's place in it says which egg it is.
+-- The sizes (animalsConfig.Size, saved as Weight) of the eggs of this kind they hold, lightest first, from their
+-- saved Eggs (counts) and EggWeights ([eggId] = { weight, ... }). Eggs from before weights count as 1. The server
+-- and the Sell panel both use this order, so an egg's place in it says which egg it is.
 function EggsConfig.HeldWeights(eggs, eggWeights, eggId: string): { number }
 	local count = eggs and eggs[eggId] or 0
 	local weights = table.clone(eggWeights and eggWeights[eggId] or {})

@@ -20,7 +20,7 @@ UiFeelConfig.Panels = {
 	TouchPartSound = "Panel", -- Sfx.UI sound played when walking onto a stand opens its panel (nil = none)
 }
 
--- The Bees and Eggs side frames, and the HUD buttons that make way for them.
+-- The Animals and Eggs side frames, and the HUD buttons that make way for them.
 UiFeelConfig.SideFrames = {
 	Time = 0.3,
 	Sound = false, -- true plays the open/close whoosh (Sfx.UI.SideFrameOpen / SideFrameClose)

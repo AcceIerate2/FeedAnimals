@@ -25,7 +25,7 @@ local function notify(message: string, success: boolean)
 end
 
 -->
--- The Sell stand: sells the bees and eggs in a player's hotbar (bees that aren't out on their plot, eggs that
+-- The Sell stand: sells the animals and eggs in a player's hotbar (animals that aren't out on their plot, eggs that
 -- aren't planted) for cash. SellController picks them in the Sell panel.
 local SellService = knit.CreateService({
 	Name = "SellService",
@@ -34,7 +34,7 @@ local SellService = knit.CreateService({
 })
 
 -- Client Exposed Methods
--- selection: { Bees = { uid, ... }, Eggs = { [eggId] = count } }
+-- selection: { Animals = { uid, ... }, Eggs = { [eggId] = count } }
 function SellService.Client:Sell(player: Player, selection)
 	return self.Server:Sell(player, selection)
 end
@@ -48,15 +48,15 @@ function SellService:Sell(player: Player, selection)
 		return notify("Go to the Sell stand to sell!", false)
 	end
 
-	local bees = self.DataService:GetValue(player, "Bees")
-	local sellBees, sellEggs, total, count = {}, {}, 0, 0
+	local animals = self.DataService:GetValue(player, "Animals")
+	local sellAnimals, sellEggs, total, count = {}, {}, 0, 0
 
-	-- Only what's in their hotbar: bees not out on their plot, eggs they have.
-	for _, uid in if typeof(selection.Bees) == "table" then selection.Bees else {} do
-		local bee = typeof(uid) == "string" and bees[uid]
-		if bee and not bee.Active and not sellBees[uid] then
-			sellBees[uid] = true
-			total += self.Config.BeeValue(bee.Bee, bee.Weight)
+	-- Only what's in their hotbar: animals not out on their plot, eggs they have.
+	for _, uid in if typeof(selection.Animals) == "table" then selection.Animals else {} do
+		local animal = typeof(uid) == "string" and animals[uid]
+		if animal and not animal.Active and not sellAnimals[uid] then
+			sellAnimals[uid] = true
+			total += self.Config.AnimalValue(animal.Animal, animal.Weight, animal.Mutation, animal.BaseWeight)
 			count += 1
 		end
 	end
@@ -84,8 +84,8 @@ function SellService:Sell(player: Player, selection)
 		return notify("Pick something to sell!", false)
 	end
 
-	self.DataService:GetValueObject(player, "Bees"):Update(function(saved)
-		for uid in sellBees do
+	self.DataService:GetValueObject(player, "Animals"):Update(function(saved)
+		for uid in sellAnimals do
 			saved[uid] = nil
 		end
 	end)
