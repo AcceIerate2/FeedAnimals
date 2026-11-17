@@ -3,9 +3,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Packages
+local Signal = require(ReplicatedStorage.src.Packages.Signal)
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Config
+local carryConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.carryConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local bossEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.bossEffectsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
@@ -57,6 +59,9 @@ local BossService = knit.CreateService({
 	},
 	Config = zonesConfig,
 	Bosses = {}, -- [zoneName]: the zone's current boss model
+	LastHit = {}, -- [boss]: os.clock() it was last hit (its regen waits for a lull)
+	Hitters = {}, -- [boss]: { [player]: true } everyone who's hit it
+	BossKilled = Signal.new(), -- (zone, { players who hit it })
 })
 
 -- Public Methods
@@ -73,9 +78,36 @@ function BossService:DamageBoss(player: Player, boss: Model, damage: number)
 	local amount = damage * self.StatUpgradeService:GetMultiplier(player, "Damage")
 	self.Client.DamageDealt:Fire(player, boss, amount)
 	boss:SetAttribute("Health", math.max(boss:GetAttribute("Health") - amount, 0))
+	self.LastHit[boss] = os.clock() -- holds off its regen
+	self.Hitters[boss] = self.Hitters[boss] or {}
+	self.Hitters[boss][player] = true
 end
 
 -- Private Methods
+-- Damaged bosses nobody's hit for a while heal back up (Config.BossRegen), every Interval seconds.
+function BossService:regenerate(deltaTime: number)
+	local regen = self.Config.BossRegen
+	local now = os.clock()
+	for _, boss in self.Bosses do
+		local health, maxHealth = boss:GetAttribute("Health"), boss:GetAttribute("MaxHealth")
+		if
+			boss.Parent
+			and not boss:GetAttribute("Dead")
+			and health and maxHealth
+			and health > 0
+			and health < maxHealth
+			and now - (self.LastHit[boss] or 0) >= regen.Delay
+		then
+			boss:SetAttribute("Health", math.min(health + maxHealth * regen.PerSecond * deltaTime, maxHealth))
+		end
+	end
+	for boss in self.LastHit do
+		if not boss.Parent then
+			self.LastHit[boss] = nil
+		end
+	end
+end
+
 -- The living players' humanoids within the boss's AttackRange (along the ground).
 function BossService:targets(_zone, boss: Model): { Humanoid }
 	local origin = self:Position(boss)
@@ -381,8 +413,17 @@ function BossService:killBoss(zone, boss: Model)
 	local middle = self:Position(boss) + Vector3.new(0, boxSize.Y / 2, 0)
 	for _ = 1, zone.Egg.Amount or 1 do
 		local animalId = self.EggService.Config.Roll(self.Config.EggOdds(zone))
-		self:layEgg(zone, zoneModel, middle, animalId, animalsConfig.RollMutation())
+		local eggId = self.EggService.Config.EggId(animalId, animalsConfig.RollMutation())
+		self:LayEgg(zone, zoneModel, middle, eggId, animalsConfig.RollWeight(animalId))
 	end
+	local hitters = {}
+	for player in self.Hitters[boss] or {} do
+		if player.Parent then
+			table.insert(hitters, player)
+		end
+	end
+	self.Hitters[boss] = nil
+	self.BossKilled:Fire(zone, hitters)
 
 	-- Then it's gone (a moment later, so every screen gets its last hit: the flash and the defeat sound).
 	task.delay(self.Config.DisappearDelay, function()
@@ -396,13 +437,36 @@ function BossService:killBoss(zone, boss: Model)
 	end)
 end
 
--- Launches an egg from the boss's body in an arc (trailing a tapered streak) to a random spot around it;
--- it can be picked up once it lands. Its size is rolled now (animalsConfig.Size), and it looks that big.
-function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: string, mutation: string)
+-- Launches an egg (this egg id, at this weight: its size, animalsConfig.Size) from a spot in an arc (trailing a
+-- tapered streak) to a random spot around it; it can be picked up (carried, CarryService) once it lands.
+-- Boss drops come from its body; eggs dropped by a dying carrier from where they died (lifetime: theirs).
+-- The turn (radians about up) that faces a dropped egg forwards: from the first zone towards the last, the way
+-- players run through them. Worked out once from the zones' Grounds in workspace.Zones.
+function BossService:eggFacing(): number
+	if self.EggFacing then
+		return self.EggFacing
+	end
+	local zones = workspace:FindFirstChild("Zones")
+	local first = self.Config.Zones[1]
+	local last = self.Config.Zones[#self.Config.Zones]
+	local firstGround = zones and zones:FindFirstChild(first.Zone) and zones[first.Zone]:FindFirstChild("Ground")
+	local lastGround = zones and zones:FindFirstChild(last.Zone) and zones[last.Zone]:FindFirstChild("Ground")
+	local direction = Vector3.new(1, 0, 0)
+	if firstGround and lastGround then
+		local flat = (lastGround.Position - firstGround.Position) * Vector3.new(1, 0, 1)
+		if flat.Magnitude > 0 then
+			direction = flat.Unit
+		end
+	end
+	-- An egg's front is its -Z (LookVector), so turn that onto the direction.
+	self.EggFacing = math.atan2(-direction.X, -direction.Z)
+	return self.EggFacing
+end
+
+function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string, weight: number, lifetime: number?)
 	local flight = self.Config.EggFlight
 	local ground = zoneModel.Ground
-	local eggId = self.EggService.Config.EggId(animalId, mutation)
-	local weight = animalsConfig.RollWeight(animalId)
+	lifetime = lifetime or zone.Egg.Lifetime
 	local normal = self.EggService.Config.BaseSize(eggId)
 	local size = self.EggService.Config.ShownSize(eggId, weight) -- the same size it'll be in your hand and on your plot
 	local groundY = ground.Position.Y + ground.Size.Y / 2 + size.Y / 2
@@ -421,7 +485,7 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: str
 	egg:SetAttribute("EggId", eggId)
 	egg:SetAttribute("EggName", eggConfig.Name)
 	egg:SetAttribute("Zone", zone.Zone)
-	egg:SetAttribute("ExpiresAt", workspace:GetServerTimeNow() + flight.Time + zone.Egg.Lifetime)
+	egg:SetAttribute("ExpiresAt", workspace:GetServerTimeNow() + flight.Time + lifetime)
 
 	-- Trail between two points across the egg, thin at both ends of the streak.
 	local top = Instance.new("Attachment")
@@ -451,7 +515,7 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: str
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick Up"
 	prompt.ObjectText = `{eggConfig.Name} Egg`
-	prompt.HoldDuration = 0.25
+	prompt.HoldDuration = carryConfig.PickupTime
 	prompt.MaxActivationDistance = self.Config.PickupDistance + (size.X - normal.X) / 2 -- from its side
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
@@ -462,7 +526,7 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: str
 	spot.Parent = egg
 	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player: Player)
-		self:pickUpEgg(player, egg, eggId, weight)
+		self.CarryService:PickUp(player, egg, eggId, weight)
 	end)
 
 	egg:AddTag("BossEgg")
@@ -471,6 +535,8 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: str
 	-- Flies up and over, tumbling whole turns so it lands upright. Each player's screen plays the flight from
 	-- these (EggVisualController), so it's smooth; here it just lands when it's over.
 	local spin = Vector3.new(math.random(-2, 2), math.random(1, 2), math.random(-1, 1)) * math.pi * 2
+	local facing = self:eggFacing()
+	egg:SetAttribute("FlightFacing", facing)
 	egg:SetAttribute("FlightFrom", from)
 	egg:SetAttribute("FlightTo", landing)
 	egg:SetAttribute("FlightSpin", spin)
@@ -479,25 +545,17 @@ function BossService:layEgg(zone, zoneModel: Model, from: Vector3, animalId: str
 	egg:SetAttribute("FlightStart", workspace:GetServerTimeNow())
 	task.delay(flight.Time, function()
 		if egg.Parent then
-			egg.CFrame = CFrame.new(landing)
+			egg.CFrame = CFrame.new(landing) * CFrame.Angles(0, facing, 0)
 			trail.Enabled = false
 			prompt.Enabled = true
 		end
 	end)
 
-	task.delay(flight.Time + zone.Egg.Lifetime, function()
+	task.delay(flight.Time + lifetime, function()
 		if egg.Parent then
 			egg:Destroy()
 		end
 	end)
-end
-
-function BossService:pickUpEgg(player: Player, egg: Part, eggId: string, weight: number)
-	if not egg.Parent or not self.DataService:GetProfile(player) then
-		return
-	end
-	egg:Destroy() -- first, so a second prompt trigger finds it gone
-	self.EggService:GiveEgg(player, eggId, 1, weight) -- it keeps its weight
 end
 
 -- LifeCycle
@@ -505,6 +563,7 @@ function BossService:KnitInit()
 	self.StatUpgradeService = knit.GetService("StatUpgradeService")
 	self.EggService = knit.GetService("EggService")
 	self.DataService = knit.GetService("DataService")
+	self.CarryService = knit.GetService("CarryService")
 	self.Zones = workspace:WaitForChild("Zones")
 end
 
@@ -512,6 +571,12 @@ function BossService:KnitStart()
 	for _, zone in self.Config.Zones do
 		self:spawnBoss(zone)
 	end
+	task.spawn(function()
+		local interval = self.Config.BossRegen.Interval
+		while true do
+			self:regenerate(task.wait(interval))
+		end
+	end)
 end
 
 return BossService

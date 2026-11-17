@@ -2,7 +2,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -13,14 +12,15 @@ local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 -- Config
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
+local treesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.treesConfig)
 
 -- Helper Functions
-local function notification(message: string, sound: string)
-	return {
-		Message = message,
-		Color = Color3.fromRGB(255, 255, 255),
-		Sound = SoundService.src.Sfx.NotificationSounds[sound],
-	}
+local notification = notificationConfig.Make
+
+local function rarityOf(saved): string?
+	local animal = animalsConfig.Animals[saved.Animal]
+	return animal and animal.Rarity
 end
 
 -->
@@ -86,13 +86,13 @@ end
 -- Why it can't eat (a notification), or nil if it can.
 function FeedingService:problem(player: Player, saved)
 	if self.TreeService:GetFruits(player) <= 0 then
-		return notification("You're out of Fruits! Walk into your tree to claim the ones growing on it.", "Decline")
+		return notification(`{notificationConfig.Bad("Out")} Of {treesConfig.Currency.Name}!`, "Decline")
 	end
 	if feedingConfig.Fullness(saved) >= 1 then
-		return notification(`{animalsConfig.DisplayName(saved.Animal, saved.Mutation)} is fully fed!`, "Decline")
+		return notification(`Already {notificationConfig.Good("Fully Fed")}!`, "Decline")
 	end
 	if not self:onPlot(player) then
-		return notification("Stand on your plot to feed your animals.", "Decline")
+		return notification(`Stand On {notificationConfig.Highlight("Your Plot")}!`, "Decline")
 	end
 	return nil
 end
@@ -122,25 +122,32 @@ function FeedingService:bite(player: Player, session)
 	local maxFruits = feedingConfig.MaxFruits(saved.Animal, base, saved.Mutation)
 	local fed = saved.Fed or 0
 	local fruits = self.TreeService:GetFruits(player)
-	local eaten = math.min(feedingConfig.EatPerBite(saved.Animal, saved.Mutation), fruits, maxFruits - fed)
+	-- On the tutorial's feed step, its FillWith Fruits fill any animal right up: each one counts for more.
+	local fillWith = self.TutorialService:FeedFill(player)
+	local perFruit = if fillWith then maxFruits / fillWith else 1
+	local room = math.ceil((maxFruits - fed) / perFruit - 1e-6) -- Fruits it still has room for
+	local eaten = math.min(feedingConfig.EatPerBite(saved.Animal, saved.Mutation), fruits, room)
 	if eaten <= 0 then
 		self:Stop(player)
 		return
 	end
+	local newFed = if eaten >= room then maxFruits else math.min(fed + eaten * perFruit, maxFruits)
 	self.DataService:GetValueObject(player, "Fruits"):Set(fruits - eaten)
 	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
-		animals[session.Uid].Fed = fed + eaten
+		animals[session.Uid].Fed = newFed
 		animals[session.Uid].BaseWeight = base
 	end)
 	session.Model:SetAttribute("BaseWeight", base) -- first, so its new $/s counts from it
-	self.AnimalService:SetWeight(player, session.Uid, feedingConfig.WeightAt(base, fed + eaten, maxFruits))
+	self.AnimalService:SetWeight(player, session.Uid, feedingConfig.WeightAt(base, newFed, maxFruits))
 
 	local model = session.Model
-	model:SetAttribute("Fullness", (fed + eaten) / maxFruits)
+	model:SetAttribute("Fullness", newFed / maxFruits)
 	model:SetAttribute("Bites", (model:GetAttribute("Bites") or 0) + 1)
-	if fed + eaten >= maxFruits then
-		local name = animalsConfig.DisplayName(saved.Animal, saved.Mutation)
-		self:Stop(player, notification(`{name} is fully fed! It's grown as big as feeding can make it.`, feedingConfig.FullSound))
+	if newFed >= maxFruits then
+		self:Stop(player, notification(
+			`{notificationConfig.Rarity(animalsConfig.DisplayName(saved.Animal, saved.Mutation), rarityOf(saved))} {notificationConfig.Good("Fully Fed")}!`,
+			feedingConfig.FullSound
+		))
 	end
 end
 
@@ -150,6 +157,7 @@ function FeedingService:KnitInit()
 	self.AnimalService = knit.GetService("AnimalService")
 	self.PlotService = knit.GetService("PlotService")
 	self.TreeService = knit.GetService("TreeService")
+	self.TutorialService = knit.GetService("TutorialService")
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		self.Sessions[player] = nil
@@ -162,7 +170,7 @@ function FeedingService:KnitStart()
 			if not session.Model.Parent then
 				self:Stop(player)
 			elseif not self:onPlot(player) then
-				self:Stop(player, notification("You left your plot, so feeding stopped.", "Generic"))
+				self:Stop(player, notification(`Feeding {notificationConfig.Bad("Stopped")}!`, "Generic"))
 			else
 				session.Elapsed += deltaTime
 				if session.Elapsed >= feedingConfig.Interval then

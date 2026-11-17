@@ -7,8 +7,15 @@ CounterEffectsConfig.Sparkles = 8 -- symbols that burst out of the counter after
 
 -- A gain plays its sound, pops and glows the number, bursts sparkles and floats "+1.5K", all straight away.
 CounterEffectsConfig.Gain = {
-	Cooldown = 0.6, -- earned gains closer together than this just count up (passive income always does)
+	Cooldown = 0.6, -- earned gains closer together than this just count up and play the sound (passive income only counts up)
 	CountTime = 0.6, -- seconds the number counts up over
+}
+
+-- Each earned gain also bursts this many particles out of your character: a copy of the counter's Burst
+-- (ParticleEmitter in ReplicatedStorage.Assets.Vfx, made in Studio), removed after Life seconds.
+CounterEffectsConfig.Burst = {
+	Count = 15,
+	Life = 3,
 }
 
 --[[
@@ -29,6 +36,7 @@ CounterEffectsConfig.Counters = {
 		GainColor = Color3.fromRGB(89, 255, 31),
 		LossColor = Color3.fromRGB(255, 63, 69),
 		GainSound = "Cash/Gain",
+		Burst = "CashBurst", -- ReplicatedStorage.Assets.Vfx.CashBurst
 		LossSound = "Cash/Spend",
 	},
 }

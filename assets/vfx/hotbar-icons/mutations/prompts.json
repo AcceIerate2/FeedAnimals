@@ -1,0 +1,25 @@
+{
+  "method": "Built-in image generation, transparent PNG",
+  "assets": [
+    {
+      "name": "Gold",
+      "prompt": "Create a single Gold mutation badge for a Roblox inventory slot. Subject: one bright yellow gold ingot, simple chunky trapezoidal bar in three-quarter perspective, yellow top face, amber side face, pale yellow small flat highlight. Match a simple flat vector game icon pack: thick uniform charcoal-black outer outline with slightly rounded joins, clean polygonal shapes, solid saturated colors, no gradients, no texture, no 3D rendering, no shadow, no glow, no text, no extra decorations. Square canvas, single centered icon filling 85 percent of canvas with even clear padding. Truly transparent background. Must read at 20 pixels.",
+      "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-6390c89b-3101-4bb4-854b-4567c331de0d.png"
+    },
+    {
+      "name": "Toxic",
+      "prompt": "Create a single Toxic mutation badge for a Roblox inventory slot. Subject: one lime green toxic slime droplet with a simple black radiation trefoil centered inside it, chunky readable silhouette. Match a simple flat vector game icon pack: thick uniform charcoal-black outer outline with slightly rounded joins, clean polygonal shapes, solid saturated colors, no gradients, no texture, no 3D rendering, no shadow, no glow, no text, no extra decorations. Square canvas, single centered icon filling 85 percent of canvas with even clear padding. Truly transparent background. Must read at 20 pixels.",
+      "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-4f135909-090d-43ae-a336-c9925cdd1da2.png"
+    },
+    {
+      "name": "Ruby",
+      "prompt": "Create a single Ruby mutation badge for a Roblox inventory slot. Subject: one red ruby gemstone, broad hexagonal crown with triangular pointed bottom, flat coral highlight facets, bright red central facets and dark crimson lower facet. Match a simple flat vector game icon pack: thick uniform charcoal-black outer outline with slightly rounded joins, clean polygonal shapes, solid saturated colors, no gradients, no texture, no 3D rendering, no shadow, no glow, no text, no extra decorations. Square canvas, single centered icon filling 85 percent of canvas with even clear padding. Truly transparent background. Must read at 20 pixels.",
+      "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-47f48cfe-a3ed-46fe-b5b1-54c9be8a531e.png"
+    },
+    {
+      "name": "Diamond",
+      "prompt": "Create a single Diamond mutation badge for a Roblox inventory slot. Subject: one cyan blue diamond gemstone, broad hexagonal crown with triangular pointed bottom, flat pale cyan upper-left facet, turquoise central facets, vivid blue right facet, dark blue lower-right facet. Match a simple flat vector game icon pack: thick uniform charcoal-black outer outline with slightly rounded joins, clean polygonal shapes, solid saturated colors, no gradients, no texture, no 3D rendering, no shadow, no glow, no text, no extra decorations. Square canvas, single centered icon filling 85 percent of canvas with even clear padding. Truly transparent background. Must read at 20 pixels.",
+      "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-fba73149-a8da-466c-a931-ae2ea566072b.png"
+    }
+  ]
+}

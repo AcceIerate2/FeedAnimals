@@ -42,8 +42,11 @@ function UIHighlighter:calculateProportions(
 
 	local screenSize = ui.AbsoluteSize
 
-	local x = absolutePosition.X - padding
-	local y = absolutePosition.Y + 56 - padding
+	-- AbsolutePositions are screen space; the frames are placed from this ScreenGui's own corner (above the screen's
+	-- top by the top bar's height when it ignores the inset), so measure from there.
+	local origin = ui.AbsolutePosition
+	local x = absolutePosition.X - origin.X - padding
+	local y = absolutePosition.Y - origin.Y - padding
 	local width = absoluteSize.X + (padding * 2)
 	local height = absoluteSize.Y + (padding * 2)
 

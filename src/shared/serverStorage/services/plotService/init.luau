@@ -7,29 +7,20 @@ local SoundService = game:GetService("SoundService")
 local Signal = require(ReplicatedStorage.src.Packages.Signal)
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
--- Utility
-local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
-
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local plotConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 
 -- Helper Functions
-local function failed(message: string)
-	return {
-		Status = false,
-		NotificationData = {
-			Message = message,
-			Color = Color3.fromRGB(255, 0, 0),
-			Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-		},
-	}
-end
+local failed = notificationConfig.Failed
 
 -->
 local PlotService = knit.CreateService({
 	Name = "PlotService",
-	Client = {},
+	Client = {
+		Notify = knit.CreateSignal(), -- (notificationData): their plot grew from a Robux purchase
+	},
 	PlayerPlots = {},
 	PlotOwners = {},
 	UpgradeConfig = plotUpgradeConfig,
@@ -69,25 +60,26 @@ function PlotService:UpgradePlot(player: Player)
 
 	local nextLevel = self:GetPlotLevel(player) + 1
 	if nextLevel > self.UpgradeConfig.MaxLevel then
-		return failed("Your plot is already max level!")
+		return failed(`Plot {notificationConfig.Highlight("Maxed")}!`)
 	end
 
 	local cost = self.UpgradeConfig.Levels[nextLevel].Cost
 	if not self.CashService:CanAfford(player, cost) then
-		return failed(`You need ${NumberShortner(cost)} to upgrade your plot!`)
+		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
 
 	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
 	self:setLevel(player, plot, nextLevel)
+	return { Status = true, NotificationData = self:upgraded(nextLevel) }
+end
 
-	return {
-		Status = true,
-		NotificationData = {
-			Message = `Plot upgraded! You can now keep <font color="rgb(120, 235, 80)">{self.UpgradeConfig.Levels[nextLevel].MaxAnimals}</font> animals.`,
-			Color = Color3.fromRGB(255, 255, 255),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		},
-	}
+-- What they're told when their plot reaches this level, bought with cash or Robux.
+function PlotService:upgraded(level: number)
+	return notificationConfig.Make(
+		`Plot {notificationConfig.Good("Upgraded")}! Max {notificationConfig.Good(self.UpgradeConfig.Levels[level].MaxAnimals)}`,
+		"Generic",
+		{ Layer = SoundService.src.Sfx.Upgrade.Plot }
+	)
 end
 
 function PlotService:LoadPlot(player: Player): Model?
@@ -181,6 +173,7 @@ function PlotService:registerProducts()
 				error("Plot level no longer matches this product") -- leaves the receipt unprocessed
 			end
 			self:setLevel(player, plot, level)
+			self.Client.Notify:Fire(player, self:upgraded(level))
 			return true
 		end
 	end

@@ -3,7 +3,7 @@ local zonesConfig = require(script.Parent.Parent.GameConfiguration.Gameplay.zone
 
 -->
 -- Where players can fight: over the Ground of zonesConfig.Pvp.FromZone or any zone listed after it. Used by
--- the server to allow hits and by the client for the Safe Zone / PVP Zone sign.
+-- the server to allow hits (and the client, so it only swings at players it could hurt).
 local PvpArea = {}
 
 -- The zone names that are PvP, from FromZone on.

@@ -1,9 +1,8 @@
 -- Roblox Services
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -13,14 +12,16 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Utility
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local treesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.treesConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
-local robuxGlyph = utf8.char(0xE002)
 local random = Random.new()
+local robuxGlyph = utf8.char(0xE002)
 local red = {
 	Gradient = ColorSequence.new(Color3.fromRGB(255, 92, 92), Color3.fromRGB(214, 30, 40)),
 	Depth = Color3.fromRGB(140, 10, 20),
@@ -33,21 +34,16 @@ local function colorButton(button: GuiButton, gradient: ColorSequence, depth: Co
 	button.Depth3D.SquareTop.BackgroundColor3 = depth
 end
 
-local function colorText(color: Color3, text: string): string
-	return `<font color="rgb({math.floor(color.R * 255)}, {math.floor(color.G * 255)}, {math.floor(color.B * 255)})">{text}</font>`
-end
-
 -->
 -- The fruit tree's upgrade sign (StarterGui.TreeSignTemplate, a copy of the plot sign made in Studio) on each
 -- plot's TreeUpgradeSign: your own shows the next tree and its cash / Robux buttons, other players' just their
--- tree's level. Also shows what you claim from your tree (TreeService).
+-- tree's level. Also shows what you get from watering your tree (TreeService).
 local TreeController = knit.CreateController({
 	Name = "TreeController",
 	Config = treesConfig,
 	Signs = {}, -- [plot]: { Gui, Green, Connection }
 	SignCount = 0,
 	RobuxPrices = {}, -- [productId]: PriceInRobux, fetched once
-	TreeCounters = {}, -- [FruitCounter gui]: { Gui, Shown, From, To, Started, BaseSize, Popping }
 })
 
 -- Public Methods
@@ -70,11 +66,7 @@ function TreeController:RequestRobuxUpgrade()
 		return
 	end
 	if not nextLevel.ProductId or nextLevel.ProductId == 0 then
-		self.NotificationController:Push({
-			Message = "Robux upgrades are coming soon!",
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Robux Upgrades {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
 	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId)
@@ -87,30 +79,12 @@ function TreeController:fruits(): number
 	return if typeof(saved) == "number" then saved else 0
 end
 
--- Your tree's level (your plot says, once it's loaded) and so how many Fruits you can hold.
-function TreeController:capacity(): number
-	local plot = self.PlotController:GetPlot()
-	local level = plot and plot:GetAttribute("TreeLevel") or self.DataController:GetValue("TreeLevel") or 1
-	return self.Config.GetLevel(level).Capacity
-end
-
--- Each time you claim from your tree: an apple pops up and flies into the HUD's Fruits bar, with a little
--- sound. When your basket's full, a notification says so (once in a while, not every harvest).
-function TreeController:onHarvested(amount: number)
-	local currency = self.Config.Currency
+-- Each lot you get from watering your tree: an apple pops up and flies into the HUD's Fruits bar, with a little sound.
+function TreeController:onHarvested(amount: number, boosted: boolean?)
 	if amount <= 0 then
-		local now = os.clock()
-		if now - (self.LastFullWarning or -math.huge) >= 10 then
-			self.LastFullWarning = now
-			self.NotificationController:Push({
-				Message = `Your {colorText(currency.Color, currency.Name)} are full! Feed your animals or upgrade your tree to hold more.`,
-				Color = Color3.fromRGB(255, 255, 255),
-				Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-			})
-		end
 		return
 	end
-	self:popup(amount)
+	self:popup(amount, boosted)
 	local settings = self.Config.CollectSound
 	if settings.Id ~= "" then
 		local sound = Instance.new("Sound")
@@ -124,14 +98,56 @@ function TreeController:onHarvested(amount: number)
 	end
 end
 
+-- Fruits claimed as a reward (treesConfig.Reward), like collecting cash: "+120 Fruits" big in the middle of the
+-- screen, apples bursting out of you, the Fruits bar popping, and a sound.
+function TreeController:onRewarded(amount: number)
+	local settings = self.Config.Reward
+	local currency = self.Config.Currency
+	knit.GetController("CelebrationController"):CenterPopup(
+		`+{NumberShortner(amount)} {currency.Name}`,
+		currency.Color,
+		settings.PopupLane
+	)
+
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local vfx = assets and assets:FindFirstChild("Vfx")
+	local template = vfx and vfx:FindFirstChild(settings.Burst)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if template and template:IsA("ParticleEmitter") and root then
+		local emitter = template:Clone()
+		emitter.Parent = root
+		emitter:Emit(settings.BurstCount)
+		Debris:AddItem(emitter, settings.BurstLife)
+	end
+
+	local counter = self.Counter
+	if counter then
+		counter.Scale.Scale = settings.Bump
+		TweenService:Create(counter.Scale, TweenInfo.new(settings.BumpTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+
+	local sound = SoundService.src.Sfx
+	for _, name in string.split(settings.Sound, "/") do
+		sound = sound and sound:FindFirstChild(name)
+	end
+	if sound and sound:IsA("Sound") then
+		soundHandler:play(sound, { PlayOver = true, Parent = SoundService })
+	end
+end
+
 -- The HUD's Fruits bar (StarterGui.Hud.Stats.Fruits, a copy of the health bar with the apple as its Icon):
--- "412/600", filled that far. It fills as you harvest and drains as you feed.
+-- "412/600", filled that far: its top is the most Fruits you've ever held (saved as FruitBarGoal), so it's full at
+-- your record, drains as you feed, and a new record raises the top with it.
 function TreeController:showCount(count: number)
 	local counter = self.Counter
-	local capacity = self:capacity()
+	local saved = self.DataController:GetValue("FruitBarGoal")
+	local goal = self.Config.BarGoal(count, math.max(if typeof(saved) == "number" then saved else 0, counter.Top or 0))
+	counter.Top = goal
 	counter.Shown = count
-	counter.Value.Text = `{NumberShortner(count)}/{NumberShortner(capacity)}`
-	local size = UDim2.fromScale(math.clamp(count / math.max(capacity, 1), 0, 1), 1)
+	-- No record yet (a new player): just "0", not "0/0".
+	counter.Value.Text = if goal > 0 then `{NumberShortner(count)}/{NumberShortner(goal)}` else NumberShortner(count)
+	local size = UDim2.fromScale(if goal > 0 then math.clamp(count / goal, 0, 1) else 0, 1)
 	TweenService:Create(counter.Fill, TweenInfo.new(self.Config.Popup.FillTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = size }):Play()
 end
 
@@ -152,6 +168,11 @@ function TreeController:setupCounter()
 		warn("[TreeController] StarterGui.Hud.Stats.Fruits (with its Bar) is missing")
 		return
 	end
+	-- Pop from its middle (a UIScale grows from the anchor), staying exactly where it was put in Studio.
+	local anchor = frame.AnchorPoint
+	local shift = Vector2.new(0.5, 0.5) - anchor
+	frame.Position += UDim2.new(frame.Size.X.Scale * shift.X, frame.Size.X.Offset * shift.X, frame.Size.Y.Scale * shift.Y, frame.Size.Y.Offset * shift.Y)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	local scale = frame:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	scale.Parent = frame
 	self.Counter = {
@@ -171,7 +192,8 @@ function TreeController:setupCounter()
 end
 
 -- The apple and "+2" pop up over your head, wait a moment, then fly into the HUD counter, which bumps and counts up.
-function TreeController:popup(amount: number)
+-- Lots earned during x2 use a golden apple and gold text (treesConfig.Boost.Popup).
+function TreeController:popup(amount: number, boosted: boolean?)
 	local counter = self.Counter
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -182,11 +204,14 @@ function TreeController:popup(amount: number)
 	end
 	local look = self.Config.Popup
 	local currency = self.Config.Currency
+	local gold = if boosted then self.Config.Boost.Popup else nil
 	local hud = counter.Hud
+	-- Sized from the screen (so it's not huge on a phone), within MinHeight..MaxHeight pixels.
+	local height = math.clamp(hud.AbsoluteSize.Y * look.Height, look.MinHeight, look.MaxHeight)
 	local inset = if hud.IgnoreGuiInset then Vector2.zero else GuiService:GetGuiInset()
 	local screen, visible = camera:WorldToViewportPoint(head.Position + Vector3.new(0, look.HeadHeight, 0))
 	local start = if visible then Vector2.new(screen.X, screen.Y) - inset else hud.AbsoluteSize / 2
-	start += Vector2.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1)) * look.Spread
+	start += Vector2.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1)) * look.Spread * height
 	local target = counter.Icon.AbsolutePosition + counter.Icon.AbsoluteSize / 2
 
 	-- One row, centred where it pops up: the apple, then "+5", both the same height, lined up on their middles.
@@ -195,35 +220,35 @@ function TreeController:popup(amount: number)
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.AutomaticSize = Enum.AutomaticSize.X
-	holder.Size = UDim2.fromOffset(0, look.Height)
+	holder.Size = UDim2.fromOffset(0, height)
 	holder.Position = UDim2.fromOffset(start.X, start.Y)
 	holder.ZIndex = 50
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, look.Gap)
+	layout.Padding = UDim.new(0, height * look.Gap)
 	layout.Parent = holder
 	local icon = Instance.new("ImageLabel")
 	icon.BackgroundTransparency = 1
-	icon.Image = currency.Icon
+	icon.Image = if gold then gold.Icon else currency.Icon
 	icon.ScaleType = Enum.ScaleType.Fit
-	icon.Size = UDim2.fromOffset(look.Height, look.Height)
+	icon.Size = UDim2.fromOffset(height, height)
 	icon.LayoutOrder = 1
 	icon.ZIndex = 50
 	icon.Parent = holder
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, look.Height)
+	label.Size = UDim2.fromOffset(0, height)
 	label.FontFace = look.Font
-	label.TextSize = look.TextSize
-	label.TextColor3 = currency.Color
+	label.TextSize = math.round(height * look.TextSize)
+	label.TextColor3 = if gold then gold.Color else currency.Color
 	label.Text = `+{NumberShortner(amount)}`
 	label.LayoutOrder = 2
 	label.ZIndex = 51
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = look.Outline
+	stroke.Thickness = math.max(height * look.Outline, 1.5)
 	stroke.LineJoinMode = Enum.LineJoinMode.Round
 	stroke.Parent = label
 	label.Parent = holder
@@ -252,71 +277,6 @@ function TreeController:popup(amount: number)
 	end)
 end
 
--- The count in the middle of each tree (TreeService's FruitCounter, tagged Counter.Tag): it counts up (or down)
--- to its Count attribute whenever that changes, popping a little as it goes up; gold while it's Full, hidden at 0.
-function TreeController:bindCounter(gui: Instance)
-	if not gui:IsA("BillboardGui") or self.TreeCounters[gui] then
-		return
-	end
-	local count = gui:GetAttribute("Count") or 0
-	local record = { Gui = gui, Shown = count, From = count, To = count, Started = 0, BaseSize = gui.Size }
-	self.TreeCounters[gui] = record
-	self:drawCounter(record)
-	gui:GetAttributeChangedSignal("Count"):Connect(function()
-		record.From = record.Shown
-		record.To = gui:GetAttribute("Count") or 0
-		record.Started = os.clock()
-		record.Popping = record.To > record.From
-	end)
-	gui:GetAttributeChangedSignal("Full"):Connect(function()
-		self:drawCounter(record)
-	end)
-	gui.AncestryChanged:Connect(function()
-		if not gui:IsDescendantOf(game) then
-			self.TreeCounters[gui] = nil
-		end
-	end)
-end
-
-function TreeController:drawCounter(record)
-	local gui = record.Gui
-	local label = gui:FindFirstChild("Count")
-	if not label then
-		return
-	end
-	local look = self.Config.Label
-	local text = NumberShortner(record.Shown)
-	label.Text = text
-	label.TextColor3 = if gui:GetAttribute("Full") then look.FullColor else look.CountColor
-	-- Wide enough for its characters (scaled text can't size itself), so the apple sits right beside it.
-	local size = record.BaseSize
-	local perCharacter = 0.6 * size.Y.Scale / size.X.Scale
-	label.Size = UDim2.fromScale(math.min(#text * perCharacter, 0.65), 1)
-	gui.Enabled = record.Shown > 0 or record.To > 0
-end
-
-function TreeController:stepCounters()
-	local now = os.clock()
-	local settings = self.Config.Counter
-	for gui, record in self.TreeCounters do
-		if record.Shown == record.To and not record.Popping then
-			continue
-		end
-		local t = math.clamp((now - record.Started) / settings.CountTime, 0, 1)
-		local eased = 1 - (1 - t) ^ 3
-		local value = if t >= 1 then record.To else math.round(record.From + (record.To - record.From) * eased)
-		if value ~= record.Shown then
-			record.Shown = value
-			self:drawCounter(record)
-		end
-		if record.Popping then
-			local pop = if t >= 1 then 1 else 1 + (settings.Pop - 1) * math.sin(math.pi * t)
-			gui.Size = UDim2.fromScale(record.BaseSize.X.Scale * pop, record.BaseSize.Y.Scale * pop)
-			record.Popping = t < 1
-		end
-	end
-end
-
 function TreeController:refreshSign(plot: Model)
 	local sign = self.Signs[plot]
 	local gui = sign.Gui
@@ -338,12 +298,16 @@ function TreeController:refreshSign(plot: Model)
 		return
 	end
 	gui.Title.Text = if nextLevel then `Tree Lvl {level} ▶ {level + 1}` else `Tree Lvl {level}`
+	-- A free upgrade (Cost 0) says FREE and has no Robux button.
+	local free = nextLevel ~= nil and nextLevel.Cost <= 0
 	gui.Upgrade.Visible = nextLevel ~= nil
-	gui.Robux.Visible = nextLevel ~= nil
+	gui.Robux.Visible = nextLevel ~= nil and not free
 	gui.MaxLevel.Visible = nextLevel == nil
 	if nextLevel then
-		gui.Upgrade.Label.Text = `${NumberShortner(nextLevel.Cost)}`
-		self:setRobuxPrice(gui, nextLevel)
+		gui.Upgrade.Label.Text = if free then "FREE" else `${NumberShortner(nextLevel.Cost)}`
+		if not free then
+			self:setRobuxPrice(gui, nextLevel)
+		end
 	end
 	self:refreshMine()
 end
@@ -401,7 +365,6 @@ function TreeController:createSign(plot: Model, template: SurfaceGui)
 		Green = { Gradient = gui.Upgrade.Gradient.Color, Depth = gui.Upgrade.Depth3D.BackgroundColor3 },
 		Connection = plot:GetAttributeChangedSignal("TreeLevel"):Connect(function()
 			self:refreshSign(plot)
-			self:refreshCounter() -- an upgrade holds more
 		end),
 	}
 	self.ButtonsController:Link(gui.Upgrade)
@@ -454,17 +417,16 @@ function TreeController:KnitInit()
 end
 
 function TreeController:KnitStart()
-	self.TreeService.Harvested:Connect(function(amount: number)
-		self:onHarvested(amount)
+	self.TreeService.Notify:Connect(function(notificationData)
+		if TypeCheck.table(notificationData) then
+			self.NotificationController:Push(notificationData)
+		end
 	end)
-	for _, gui in CollectionService:GetTagged(self.Config.Counter.Tag) do
-		self:bindCounter(gui)
-	end
-	CollectionService:GetInstanceAddedSignal(self.Config.Counter.Tag):Connect(function(gui)
-		self:bindCounter(gui)
+	self.TreeService.Harvested:Connect(function(amount: number, boosted: boolean?)
+		self:onHarvested(amount, boosted)
 	end)
-	RunService.RenderStepped:Connect(function()
-		self:stepCounters()
+	self.TreeService.FruitsRewarded:Connect(function(amount: number)
+		self:onRewarded(amount)
 	end)
 	task.spawn(function()
 		self:setupCounter()

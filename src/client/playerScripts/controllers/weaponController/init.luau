@@ -3,7 +3,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -15,6 +14,7 @@ local ViewportFraming = require(ReplicatedStorage.src.utility.viewportFraming)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
@@ -77,11 +77,7 @@ function WeaponController:BuyWithRobux(weaponId: string)
 		return
 	end
 	if weapon.ProductId == 0 then
-		self.NotificationController:Push({
-			Message = "This weapon is coming soon for Robux!",
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Weapon {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
 	self.MonetizationController:promptPurchase("Product", weapon.ProductId)
@@ -409,11 +405,7 @@ function WeaponController:KnitStart()
 		self:watchCharacter(character)
 	end)
 	self.WeaponService.WeaponGiven:Connect(function(weaponName: string)
-		self.NotificationController:Push({
-			Message = `You got the {weaponName}!`,
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Accept,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Got {notificationConfig.Good(weaponName)}!`, "Accept"))
 	end)
 	if player.Character then
 		self:watchCharacter(player.Character)

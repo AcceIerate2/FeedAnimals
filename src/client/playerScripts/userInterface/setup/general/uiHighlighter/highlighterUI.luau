@@ -40,7 +40,6 @@ return function(player: Player, id: string)
 	local container = InstanceCreator("ScreenGui", "Highlighter", player.PlayerGui, {
 		SafeAreaCompatibility = Enum.SafeAreaCompatibility.None,
 		ScreenInsets = Enum.ScreenInsets.None,
-		ClipToDeviceArea = false,
 	}) :: ScreenGui
 
 	local tutorialGui = player.PlayerGui:WaitForChild("Tutorial") :: ScreenGui
@@ -64,7 +63,7 @@ return function(player: Player, id: string)
 			})
 
 			InstanceCreator("UICorner", "UICorner", frame, {
-				CornerRadius = 0.05,
+				CornerRadius = UDim.new(0.05, 0),
 			})
 		end
 	end

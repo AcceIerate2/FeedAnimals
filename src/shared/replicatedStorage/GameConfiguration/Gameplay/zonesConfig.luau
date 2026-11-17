@@ -22,20 +22,19 @@ local ZonesConfig = {}
 		RespawnTime: seconds from its death until the next one spawns.
 		It plays its animal's idle and attack animations (animalAnimationsConfig, BossAnimationController).
 
-	Egg: the eggs it drops when it dies. Players pick them up with a prompt into their (saved) egg inventory.
+	Egg: the eggs it drops when it dies. Players pick them up with a prompt and carry them (carryConfig, the Max Carry
+	upgrade); they go into their (saved) egg inventory once they carry them out of the zones.
 		Odds: the animals its eggs can hatch into (animalsConfig ids, picked to suit the zone), each weighted by how
 		likely it is. Every egg rolls on its own, and rolls its own mutation and size too.
 		Amount: how many eggs burst out of it.
 		Lifetime: seconds it waits on the ground before it disappears.
 ]]
 --[[
-	Balance (checked with a simulated solo player who buys the cheapest upgrade they can afford): the whole game
-	lasts about 3 hours for a player who plays well, 3-4 hours for most. Each zone takes a bit longer than the last:
-	reached at about 2, 8, 15, 32, 50, 70, 100 and 133 minutes, everything maxed at about 190.
-	Each boss is sized for the weapon (weaponsConfig) and Damage upgrade a player has when they get there, to die
-	in under ~45 seconds solo: Zone 2 Bone Club, 3 Pitchfork, 4 Machete, 5 Axe, 6 Sword, 7 Ice Sword, 8 Firebrand,
-	9 Trident. Boss Damage is about a 15th of the max health players have bought by then (statUpgradeConfig).
-	The overall pace is animalsConfig.IncomeMultiplier; prices of weapons, plot and tree upgrades set each step.
+	Progression tuning (2026-11-14): health is paired with the entry weapon; damage leaves room for
+	slower attacks when Health is upgraded. Snow is reachable with the Spear, before the Axe.
+	The offline model and its assumptions are in tools/progression_check.py and docs/economy-balance.md.
+	Its estimates describe several solo strategies, not guaranteed unlock times or measured retention.
+	Zone lengths in Studio: Zone1 is 100 studs, each subsequent zone is 15 studs longer.
 ]]
 ZonesConfig.Zones = {
 	{
@@ -51,7 +50,7 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Bunny = 35, Hamster = 25, GuineaPig = 17, Frog = 11, Snail = 7, Turtle = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bunny = 28, Hamster = 20, GuineaPig = 14, Frog = 11, Quokka = 9, Snail = 8, MuscovyDuck = 6, Turtle = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone2", -- Farm
@@ -60,14 +59,14 @@ ZonesConfig.Zones = {
 			Size = 16,
 			Attack = "Headbutt",
 			Name = "Raging Bull",
-			Health = 2_500,
-			Damage = 15,
+			Health = 2_000,
+			Damage = 12,
 			FaceRadius = 75,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Chicken = 35, Cat = 25, GoldenRetriever = 17, Goat = 11, Cow = 7, Horse = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Chicken = 28, Cat = 20, GoldenRetriever = 14, Goat = 11, Yak = 9, Cow = 8, AustralianCattleDog = 6, Horse = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone3", -- Nuclear Waste Pipe
@@ -76,13 +75,13 @@ ZonesConfig.Zones = {
 			Size = 22,
 			Name = "Mutant Triple Cobra",
 			Health = 15_000,
-			Damage = 30,
+			Damage = 22,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Pigeon = 35, Bat = 25, Lizard = 17, Snake = 11, Crocodile = 7, TripleCobra = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Pigeon = 28, Bat = 20, Lizard = 14, Snake = 11, Hyena = 9, Crocodile = 8, Chupacabra = 6, TripleCobra = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	-- Every zone has its own boss, each one bigger than the zone before's.
 	{
@@ -92,14 +91,14 @@ ZonesConfig.Zones = {
 			Size = 26,
 			Attack = "Claw",
 			Name = "Desert King",
-			Health = 100_000,
-			Damage = 50,
+			Health = 70_000,
+			Damage = 35,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Llama = 35, Ostrich = 25, Kangaroo = 17, Cobra = 11, Zebra = 7, Lion = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Llama = 28, Ostrich = 20, Kangaroo = 14, Cobra = 11, Jackal = 9, Zebra = 8, Caracal = 6, Lion = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone5", -- Snow
@@ -108,14 +107,14 @@ ZonesConfig.Zones = {
 			Size = 26,
 			Attack = "Headbutt",
 			Name = "Ice Mammoth",
-			Health = 350_000,
-			Damage = 75,
+			Health = 170_000,
+			Damage = 50,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Owl = 35, Seal = 25, Wolf = 17, Bear = 11, PolarBear = 7, Mammoth = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Owl = 28, Seal = 20, Wolf = 14, Bear = 11, Akita = 9, PolarBear = 8, Fenrir = 6, Mammoth = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone6", -- Candy
@@ -124,14 +123,14 @@ ZonesConfig.Zones = {
 			Size = 26,
 			Attack = "Headbutt",
 			Name = "Sugar Unicorn",
-			Health = 1_200_000,
-			Damage = 95,
+			Health = 1_100_000,
+			Damage = 70,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Parrot = 35, Koala = 25, Capybara = 17, Pony = 11, Kitsune = 7, Unicorn = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Parrot = 28, Koala = 20, Capybara = 14, Pony = 11, BichonFrise = 9, Kitsune = 8, Jackalope = 6, Unicorn = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone7", -- Lava
@@ -139,14 +138,14 @@ ZonesConfig.Zones = {
 			Animal = "TRex",
 			Size = 38,
 			Name = "Magma Rex",
-			Health = 3_000_000,
-			Damage = 115,
+			Health = 3_200_000,
+			Damage = 85,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Gallimimus = 35, Velociraptor = 25, Ankylosaurus = 17, Triceratops = 11, Spinosaurus = 7, TRex = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Gallimimus = 28, Velociraptor = 20, Ankylosaurus = 14, Triceratops = 11, Lindworm = 9, Spinosaurus = 8, Amphiptere = 6, TRex = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone8", -- Ocean
@@ -155,13 +154,13 @@ ZonesConfig.Zones = {
 			Size = 42,
 			Name = "Mega Shark",
 			Health = 8_000_000,
-			Damage = 130,
+			Damage = 95,
 			FaceRadius = 80,
 			HoverHeight = 3,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
-		Egg = { Odds = { Goldfish = 35, Crab = 25, Jellyfish = 17, Swordfish = 11, Shark = 7, Whale = 5 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Goldfish = 28, Crab = 20, Jellyfish = 14, Swordfish = 11, Blobfish = 9, Shark = 8, Anglerfish = 6, Whale = 4 }, Amount = 5, Lifetime = 15 },
 	},
 	{
 		Zone = "Zone9", -- Space
@@ -170,14 +169,14 @@ ZonesConfig.Zones = {
 			Size = 48,
 			Name = "Galaxy Spinosaurus",
 			Health = 20_000_000,
-			Damage = 150,
+			Damage = 100,
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
 			RespawnTime = 10,
 		},
 		Egg = {
-			Odds = { Tiger = 35, Gorilla = 25, Bull = 17, Giraffe = 11, Elephant = 7, Brachiosaurus = 5, Mosasaurus = 3 },
+			Odds = { Tiger = 28, Gorilla = 20, Bull = 14, Giraffe = 11, Raiju = 9, Elephant = 8, Brachiosaurus = 6, Mosasaurus = 4 },
 			Amount = 5,
 			Lifetime = 15,
 		},
@@ -185,9 +184,9 @@ ZonesConfig.Zones = {
 }
 
 -- Players can hit each other with their weapons while both stand over the Ground of FromZone or any zone after it
--- (in the order above). Everywhere else (the spawn, plots, earlier zones) is safe.
+-- (in the order above): from Zone1, so every zone is PvP. The spawn and the plots are safe.
 ZonesConfig.Pvp = {
-	FromZone = "Zone2",
+	FromZone = "Zone1", -- every zone
 	Range = 10, -- studs (along the ground) a swing reaches another player; bosses use the weapon's own Range
 	DamageMultiplier = 1, -- times the weapon's damage (after the attacker's Damage upgrade)
 	MaxHitShare = 0.2, -- but a hit takes at most this share of their max health (weapons go far past player health)
@@ -212,6 +211,10 @@ ZonesConfig.AttackPadding = 12
 -- The server checks hits the same lenient way (a circle round the body) with this many extra studs, for lag and
 -- for where it's got to on its walk on your screen.
 ZonesConfig.HitLeeway = 4
+-- A damaged boss heals back up, like a Roblox character does: once nobody's hit it for Delay seconds it regains
+-- PerSecond of its max health every second (0.01 = 1%, Roblox's own rate) until it's full again. So you can't
+-- chip at it, leave, and come back to finish it.
+ZonesConfig.BossRegen = { Delay = 3, PerSecond = 0.01, Interval = 0.5 }
 -- Boss moves, timed off the server clock so every player sees them together and the server deals the damage
 -- on the hit. Its attack animation plays from the start of the attack (BossAnimationController).
 ZonesConfig.BossMoves = {

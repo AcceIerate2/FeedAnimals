@@ -5,24 +5,15 @@ local SoundService = game:GetService("SoundService")
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
--- Utility
-local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
-
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local sellConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.sellConfig)
 
 -- Helper Functions
 local function notify(message: string, success: boolean)
-	local sounds = SoundService.src.Sfx.NotificationSounds
-	return {
-		Status = success,
-		NotificationData = {
-			Message = message,
-			Color = if success then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 0, 0),
-			Sound = if success then sounds.Accept else sounds.Decline,
-		},
-	}
+	return if success then notificationConfig.Succeeded(message) else notificationConfig.Failed(message)
 end
+
 
 -->
 -- The Sell stand: sells the animals and eggs in a player's hotbar (animals that aren't out on their plot, eggs that
@@ -45,7 +36,7 @@ function SellService:Sell(player: Player, selection)
 		return { Status = false }
 	end
 	if not self:nearStand(player) then
-		return notify("Go to the Sell stand to sell!", false)
+		return notify(`Go To The {notificationConfig.Highlight("Sell Stand")}!`, false)
 	end
 
 	local animals = self.DataService:GetValue(player, "Animals")
@@ -81,7 +72,7 @@ function SellService:Sell(player: Player, selection)
 		end
 	end
 	if count == 0 then
-		return notify("Pick something to sell!", false)
+		return notify(`Pick Something To {notificationConfig.Highlight("Sell")}!`, false)
 	end
 
 	self.DataService:GetValueObject(player, "Animals"):Update(function(saved)
@@ -93,7 +84,10 @@ function SellService:Sell(player: Player, selection)
 		self.EggService:TakeEggs(player, eggId, weights)
 	end
 	self.CashService:ManipulatePlayerCash(player, total, "Addition")
-	return notify(`Sold {count} for <font color="rgb(136, 255, 0)">${NumberShortner(total)}</font>!`, true)
+	-- A cash register ka-ching on top of the Accept (SoundService.src.Sfx.Cash.Register).
+	return notificationConfig.Succeeded(`Sold For {notificationConfig.Cash(total)}!`, "Accept", {
+		Layer = SoundService.src.Sfx.Cash:FindFirstChild("Register") :: Sound?,
+	})
 end
 
 -- Private Methods

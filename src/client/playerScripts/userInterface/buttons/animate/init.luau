@@ -85,8 +85,34 @@ local function centeredPosition(button: GuiButton, defaultSize: UDim2, scale: Ve
 	return target
 end
 
+-- A grid sizes its cells itself (the index's animal cards), so a Size tween does nothing there: those grow and
+-- shrink with a UIScale instead (around their centre, and without nudging the cells beside them).
+local function pressScale(button: GuiButton): UIScale?
+	local existing = button:FindFirstChild("PressScale")
+	if existing and existing:IsA("UIScale") then
+		return existing
+	end
+	if not (button.Parent and button.Parent:FindFirstChildOfClass("UIGridLayout")) then
+		return nil
+	end
+	local uiScale = Instance.new("UIScale")
+	uiScale.Name = "PressScale"
+	uiScale.Parent = button
+	return uiScale
+end
+
 local function tween(button: GuiButton, scale: Vector2)
 	if button:HasTag("StaticBtn") then
+		return
+	end
+
+	local uiScale = pressScale(button)
+	if uiScale then
+		if feel.Time <= 0 then
+			uiScale.Scale = scale.X
+		else
+			TweenService:Create(uiScale, _TweenInfo, { Scale = scale.X }):Play()
+		end
 		return
 	end
 

@@ -65,7 +65,9 @@ EggsConfig.HeldScale = 1 -- an egg in your hand is this share of how big it look
 EggsConfig.Animation = {
 	Distance = 200, -- studs from your camera eggs are kept up to date within (growing, flying out)
 }
-EggsConfig.PlaceSound = { Id = "rbxassetid://139990035476921", Volume = 0.8 } -- plays when your egg is placed
+-- The red clock beside a growing egg's countdown (VectorPacks "Clock Outline 256", the red gamepass one).
+EggsConfig.TimerIcon = "rbxassetid://119426088994532"
+EggsConfig.PlaceSound ={ Id = "rbxassetid://139990035476921", Volume = 0.8 } -- plays when your egg is placed
 --[[
 	How an egg hatches (on everyone's screen), like ClimbForAnimals: it shakes Cracks times, each with the crack
 	sound: a quick jiggle tipped one random way (side to side or front and back) on its base, harder and with more
@@ -108,30 +110,37 @@ end
 EggsConfig.HatchTime = EggsConfig.ShakeDuration() + EggsConfig.Hatch.PopTime + 0.3
 
 -- Then the animal comes out with spinning rays behind it, big, playing its idle and facing its owner; then it
--- flies to them, shrinking back and fading out; its tool shows up in their backpack as it arrives (it's saved
--- straight away).
+-- comes back down onto the ground where its egg was, shrinking back to its plot size, and goes out on their plot
+-- there (AnimalService; it's saved straight away, and goes in their backpack instead if the plot's full).
 EggsConfig.Reveal = {
 	Sound = "rbxassetid://80854650043151", -- plays from the animal as it comes out
 	SoundVolume = 1,
-	Scale = 1.5, -- times its plot size while it shows off (back to normal by the time it reaches them)
+	Scale = 1.5, -- times its plot size while it shows off (back to normal by the time it lands)
 	RiseTime = 0.35, -- seconds it takes to come up out of the egg
 	Rise = 1, -- studs it lifts off the ground where its egg was
 	FloatTime = 1.4, -- seconds it floats facing its owner
 	Bob = 0.25, -- studs it bobs while floating
-	FlyTime = 0.6, -- seconds it takes to fly to its owner (fading out on the way)
-	Rays = {
-		Image = "rbxassetid://105723734263505", -- the rays behind the HUD's health boost button
-		Size = 7, -- studs (times the animal's Size over 4, so big ones get bigger rays)
-		Transparency = 0.35,
-		Spin = 90, -- degrees per second
+	LandTime = 0.45, -- seconds it takes to come back down onto the plot (the shine dying away as it does)
+	-- The shine round it while it shows off: light streaks shooting up, big four-point twinkles, little orbs and
+	-- a soft glow. Built in Studio as ReplicatedStorage.Assets.Vfx[Template] (an invisible part of ParticleEmitters;
+	-- tweak their looks there; EmitCount gives a burst, EmitDelay staggers its start in seconds). The part is put on the
+	-- animal's middle at Spread times its size, and every particle is sized for an animal BaseSize studs across
+	-- (bigger ones get bigger particles).
+	Vfx = {
+		Template = "HatchReveal",
+		BaseSize = 4,
+		Spread = 1.25,
+		-- Start replenishing the layers only once the animal reaches its floating pose.
+		-- Keep the opening burst unchanged; stop replenishing when landing begins.
+		SustainRates = { Twinkle = 7, Orbs = 8, Streaks = 5, Rays = 3 },
 	},
 }
 
--- Seconds from tapping Hatch until the animal's tool is in the backpack (the whole hatch and reveal).
+-- Seconds from tapping Hatch until the animal is out on the plot (the whole hatch and reveal).
 function EggsConfig.RevealDuration(): number
 	local reveal = EggsConfig.Reveal
 	local hatch = EggsConfig.Hatch
-	return EggsConfig.ShakeDuration() + hatch.PopTime + hatch.RevealDelay + reveal.RiseTime + reveal.FloatTime + reveal.FlyTime
+	return EggsConfig.ShakeDuration() + hatch.PopTime + hatch.RevealDelay + reveal.RiseTime + reveal.FloatTime + reveal.LandTime
 end
 -- Developer Product that finishes every growing egg at once (the Eggs frame's Grow All). 0 = not set up yet.
 EggsConfig.GrowAllProductId = 0

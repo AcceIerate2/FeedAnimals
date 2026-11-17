@@ -2,7 +2,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -11,21 +11,16 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
+local testingConfig = require(ReplicatedStorage.src.GameConfiguration.General.testingConfig)
 
 -- Helper Functions
 local function notify(message: string, success: boolean)
-	local sounds = SoundService.src.Sfx.NotificationSounds
-	return {
-		Status = success,
-		NotificationData = {
-			Message = message,
-			Color = if success then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 0, 0),
-			Sound = if success then sounds.Accept else sounds.Decline,
-		},
-	}
+	return if success then notificationConfig.Succeeded(message) else notificationConfig.Failed(message)
 end
+
 
 local function offsetToVector(offset): Vector3
 	return Vector3.new(offset[1], offset[2], offset[3])
@@ -135,7 +130,7 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		weight = held[#held]
 	end
 	if not weight then
-		return notify("You don't have that egg anymore!", false)
+		return notify(`Egg {notificationConfig.Bad("Not Found")}!`, false)
 	end
 	-- The room it needs: as big as it grows.
 	local size = self.Config.ShownSize(eggId, weight) * self.Config.Grow.Multiplier
@@ -146,20 +141,20 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		count += 1
 	end
 	if count >= self.Config.MaxPlaced then
-		return notify(`You can only grow {self.Config.MaxPlaced} eggs at once!`, false)
+		return notify(`Max {notificationConfig.Highlight(`{self.Config.MaxPlaced} Eggs`)} Growing!`, false)
 	end
 
 	-- On the floor, all of it inside the fences, and clear of the other eggs (by their sizes).
 	local spot = Vector3.new(position.X, area.Center.Y + self.Config.Size.Y / 2, position.Z)
 	if not PlotArea.Contains(area, spot, self.Config.EdgeMargin + size.X / 2) then
 		return notify(if size.X / 2 >= math.min(area.Half.X, area.Half.Y) - self.Config.EdgeMargin
-			then "This egg is too big to fit!"
-			else "Place your egg inside your plot!", false)
+			then `Egg {notificationConfig.Bad("Too Big")}!`
+			else `Place It On {notificationConfig.Highlight("Your Plot")}!`, false)
 	end
 	for _, part in self.PlacedParts[player] or {} do
 		local apart = ((part.Position - spot) * Vector3.new(1, 0, 1)).Magnitude
 		if apart < (part.Size.X * self.Config.Grow.Multiplier + size.X) / 2 + self.Config.Spacing then
-			return notify("Too close to another egg!", false)
+			return notify(`{notificationConfig.Bad("Too Close")} To Another Egg!`, false)
 		end
 	end
 
@@ -172,6 +167,11 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		PlacedAt = os.time(),
 		Weight = weight,
 	}
+	-- Their tutorial egg grows in moments (tutorialConfig.TutorialGrowTime).
+	if self.TutorialService:GetGoal(player) == "PlaceEgg" then
+		local growTime = self.Config.GrowTimeFor(eggId, weight)
+		data.PlacedAt -= math.max(growTime - self.TutorialService.Config.TutorialGrowTime, 0)
+	end
 	self:TakeEggs(player, eggId, { weight })
 	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
 		eggs[uid] = data
@@ -187,7 +187,7 @@ function EggService:Hatch(player: Player, uid: string)
 		return { Status = false }
 	end
 	if os.time() < data.PlacedAt + self.Config.GrowTimeFor(data.Egg, data.Weight) then
-		return notify("This egg isn't ready yet!", false)
+		return notify(`Egg Not {notificationConfig.Highlight("Ready")} Yet!`, false)
 	end
 
 	-- The animal is theirs straight away (saved even if they leave mid-hatch); the clients rock the egg, burst
@@ -197,7 +197,8 @@ function EggService:Hatch(player: Player, uid: string)
 		eggs[uid] = nil
 	end)
 	local egg = self.Config.Eggs[data.Egg]
-	self.AnimalService:GiveAnimal(player, egg.Animal, self.Config.RevealDuration(), data.Weight, egg.Mutation)
+	-- Once the reveal's over it lands where its egg was, out on their plot (in their backpack if the plot's full).
+	self.AnimalService:GiveAnimal(player, egg.Animal, self.Config.RevealDuration(), data.Weight, egg.Mutation, part.Position)
 	task.delay(self.Config.HatchTime, function()
 		local parts = self.PlacedParts[player]
 		if parts then
@@ -385,12 +386,27 @@ function EggService:registerProducts()
 end
 
 -- LifeCycle
+-- Testing (testingConfig.EggOnJoin): an egg every time they join.
+function EggService:giveTestEgg(player: Player)
+	local settings = testingConfig.EggOnJoin
+	if not settings.Enabled or (settings.StudioOnly and not RunService:IsStudio()) then
+		return
+	end
+	if not self.Config.Eggs[settings.Egg] then
+		warn(`[EggService] testingConfig.EggOnJoin: no egg "{settings.Egg}"`)
+		return
+	end
+	self:GiveEgg(player, settings.Egg, settings.Amount or 1, settings.Weight)
+	self:syncTools(player)
+end
+
 function EggService:KnitInit()
 	self.DataService = knit.GetService("DataService")
 	self.PlotService = knit.GetService("PlotService")
 	self.PlayerService = knit.GetService("PlayerService")
 	self.AnimalService = knit.GetService("AnimalService")
 	self.MonetizationService = knit.GetService("MonetizationService")
+	self.TutorialService = knit.GetService("TutorialService")
 	self:registerProducts()
 
 	self.PlotService.PlotLoaded:Connect(function(player: Player, plot: Model)
@@ -398,6 +414,7 @@ function EggService:KnitInit()
 		self.DataService:GetValueObject(player, "Eggs").Changed:Connect(function()
 			self:syncTools(player)
 		end)
+		self:giveTestEgg(player)
 	end)
 	self.PlotService.PlotUnloaded:Connect(function(player: Player)
 		self:unloadPlot(player)

@@ -1,0 +1,152 @@
+[
+  {
+    "zone": "meadow-a",
+    "names": [
+      "Bunny",
+      "Frog",
+      "GuineaPig",
+      "Hamster"
+    ],
+    "columns": 2,
+    "source": "C:\\Users\\Accel\\Downloads\\Projects\\FeedAnimals\\assets\\vfx\\hotbar-icons\\eggs\\meadow-a-vibrant.png"
+  },
+  {
+    "zone": "meadow-b",
+    "names": [
+      "MuscovyDuck",
+      "Quokka",
+      "Snail",
+      "Turtle"
+    ],
+    "columns": 2,
+    "source": "C:\\Users\\Accel\\Downloads\\Projects\\FeedAnimals\\assets\\vfx\\hotbar-icons\\eggs\\meadow-b-vibrant.png"
+  },
+  {
+    "zone": "farm",
+    "names": [
+      "AustralianCattleDog",
+      "Cat",
+      "Chicken",
+      "Cow",
+      "Goat",
+      "GoldenRetriever",
+      "Horse",
+      "Yak"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-93c57af5-e41a-4440-9b35-c5f195d9f321.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: AustralianCattleDog,Cat,Chicken,Cow,Goat,GoldenRetriever,Horse,Yak. Dog navy/tan egg pointed ears and tail no invented eyes; Cat navy egg triangular ears long tail no eyes; Chicken white egg yellow flat beak/red wattle no eyes; Cow white/black egg pink muzzle and square eyes; Goat white egg backward curved horns beard; Retriever warm golden brown egg drooping ears square muzzle black nose; Horse reddish egg large dark mane; Yak navy charcoal egg broad ivory horns and jagged beard. Preserve absence of eyes where model has none."
+  },
+  {
+    "zone": "nuclear",
+    "names": [
+      "Bat",
+      "Chupacabra",
+      "Crocodile",
+      "Hyena",
+      "Lizard",
+      "Pigeon",
+      "Snake",
+      "TripleCobra"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-e2d72dff-e43d-49cf-bdf8-5ac3bad33ad1.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. These five images are actual Studio models; ignore the empty sky screenshot. The other four images show: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Bat,Chupacabra,Crocodile,Hyena,Lizard,Pigeon,Snake,TripleCobra. Bat purple egg with magenta bat wings square purple glasses-like eyes; Chupacabra teal egg dark snout pointed ears WHITE back spikes and RED mottled spots; Crocodile emerald egg projecting horizontal toothy jaw; Hyena ochre egg dark small ears and nose long tail; Lizard green egg side eyes and upcurved tail; Pigeon white top navy lower pink tail yellow beak; Snake GREEN egg small yellow slit eyes tiny forked tongue (NOT brown); TripleCobra navy blue cluster of THREE small connected egg-shaped sections with broad pale blue mottled flat hood tops as pictured, NOT three upright snake heads. Strong bright saturated polished highlights like approved Meadow."
+  },
+  {
+    "zone": "desert",
+    "names": [
+      "Caracal",
+      "Cobra",
+      "Jackal",
+      "Kangaroo",
+      "Lion",
+      "Llama",
+      "Ostrich",
+      "Zebra"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-7918bf97-3efe-4cd4-a20e-9c890e00983b.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Caracal,Cobra,Jackal,Kangaroo,Lion,Llama,Ostrich,Zebra. Caracal brown/cream egg long dark ear tufts small muzzle and tail; Cobra navy egg broad pale mottled blue hood draping top/sides, yellow slit eye and tiny tongue; Jackal ochre egg dark back pointed ears tail; Kangaroo reddish egg broad ears white square eyes pink rectangular muzzle; Lion golden egg square eyes pale double muzzle thick blocky brown mane ring; Llama white egg tall ears little forelock tail NO invented eyes; Ostrich pink upper/black lower egg pink beak black wings, no long neck; Zebra black-white striped egg tall black mane and ears, NO invented square eyes. Do not add full animal bodies."
+  },
+  {
+    "zone": "snow",
+    "names": [
+      "Akita",
+      "Bear",
+      "Fenrir",
+      "Mammoth",
+      "Owl",
+      "PolarBear",
+      "Seal",
+      "Wolf"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-474c606e-7bdd-452e-850c-792c6722e399.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Akita,Bear,Fenrir,Mammoth,Owl,PolarBear,Seal,Wolf. Akita golden white egg pointed ears HUGE curled gold tail white tip; Bear dark reddish egg rectangular ears square eyes heavy brows broad muzzle; Fenrir slate blue egg with SILVER CHAIN LINKS draped around it pointed ears long tail (do not omit chains or add fluffy wolf head); Mammoth reddish brown egg large ears ivory curved tusks short layered trunk; Owl brown egg square framed eyes feather ear tufts side wings; PolarBear icy pale blue egg square eyes dark muzzle and broad ears; Seal saturated blue egg pale belly flippers, broad double muzzle NO invented eyes; Wolf blue egg square eyes with large PALE LILAC block collar/mane around back sides. Capture unique details, no full animal limbs."
+  },
+  {
+    "zone": "candy",
+    "names": [
+      "BichonFrise",
+      "Capybara",
+      "Jackalope",
+      "Kitsune",
+      "Koala",
+      "Parrot",
+      "Pony",
+      "Unicorn"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-e5f54914-42e9-4b98-a5c9-8c580fb535a6.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: BichonFrise,Capybara,Jackalope,Kitsune,Koala,Parrot,Pony,Unicorn. Bichon white egg small folded ears black nose upcurved tail; Capybara reddish brown egg tiny side-facing rectangular eyes dark muzzle square ears; Jackalope brown/pale pink lower egg long ears and fine branched antlers, no face; Kitsune mostly WHITE egg with red patches and multiple long WHITE tails with RED TIPS, not red fox body; Koala blue egg square eyes pink cheeks rectangular black nose small ears; Parrot RED upper GREEN lower egg yellow beak green wings tail no eyes; Pony reddish egg dark swept mane no eyes; Unicorn pink-white egg long pink/white ribbon mane and pale pink segmented horn, no eyes, no golden horn. Preserve actual colors and shapes."
+  },
+  {
+    "zone": "lava",
+    "names": [
+      "Amphiptere",
+      "Ankylosaurus",
+      "Gallimimus",
+      "Lindworm",
+      "Spinosaurus",
+      "TRex",
+      "Triceratops",
+      "Velociraptor"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-f813759e-3541-4e67-9098-fb6823652b7b.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Amphiptere,Ankylosaurus,Gallimimus,Lindworm,Spinosaurus,TRex,Triceratops,Velociraptor. Amphiptere cream egg with large GOLD membranous wings and dark branched horns dark nose; Ankylosaurus brown egg dark brown angular armor spikes no eyes; Gallimimus dusty rose egg white side eyes heavy brows flat nostril snout; Lindworm RED white-bottom egg FOUR swept black horns and dark nose plus subtle blue spots; Spinosaurus BLUE egg white front orange side eyes orange back sail long blue tail; TRex brown/tan egg side slit eyes WHITE back spikes and light chin, NOT a huge open jaw; Triceratops GREEN egg huge pale green frill and three horns no eyes; Velociraptor BLUE egg with white projecting OPEN TOOTHY JAW side eyes crest spines. Carefully preserve these distinctive features."
+  },
+  {
+    "zone": "ocean",
+    "names": [
+      "Anglerfish",
+      "Blobfish",
+      "Crab",
+      "Goldfish",
+      "Jellyfish",
+      "Shark",
+      "Swordfish",
+      "Whale"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-5f1edcdb-9c13-4173-ac69-119bdd01fad8.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Anglerfish,Blobfish,Crab,Goldfish,Jellyfish,Shark,Swordfish,Whale. Anglerfish dark navy egg huge triangular teeth black lure pale yellow bulb and fins no invented eyes; Blobfish pink egg broad bulb nose thin lip fins no eyes; Crab red upper pink lower egg stalk square eyes two claws and short legs; Goldfish gold egg big white square eyes orange square open mouth yellow fins/tail; Jellyfish magenta egg pale magenta horizontal panels and short straight hanging tentacles NO eyes; Shark blue egg side white slit eyes gills fins big tail NO open toothy jaw; Swordfish purple egg long thin pointed sword snout pale violet fins and white side eye; Whale blue egg broad projecting flat snout separated mouth white side slit eyes long flippers and flat tail. Preserve egg shells, no full fish bodies."
+  },
+  {
+    "zone": "space",
+    "names": [
+      "Brachiosaurus",
+      "Bull",
+      "Elephant",
+      "Giraffe",
+      "Gorilla",
+      "Mosasaurus",
+      "Raiju",
+      "Tiger"
+    ],
+    "columns": 4,
+    "source": "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-8fea8851-b5d4-42d9-a327-d144a5f8c9d7.png",
+    "prompt": "Create exactly EIGHT faithful egg inventory icons. Reference image 1 is APPROVED VIBRANT EGG RENDER STYLE only. Images 2-5 are actual Studio models: each screenshot has TWO animals, one per row, FOUR views of each model across that row (front, side, back, other side). Produce ONE egg icon per row, not four copies. Output a 4-column 2-row atlas in the stated order. Carefully reproduce actual model shapes, appendages, color boundaries, face features or absence of face, and surface textures visible across the views. These are egg-shaped layered voxel shells, not full animals or generic smooth eggs. Preserve stepped vertical lobes, subtle square stud details, and actual shell silhouette. Choose slightly elevated front three-quarter view that shows identifying details. Match image1's vibrant saturated colors, bright neutral studio lighting, crisp shiny bevel highlights, clean whites and strong contrast; avoid dull gray haze. Keep model colors identifiable. NO added eyes/faces or limbs absent from model. Genuine transparent alpha background, no floor, shadows, drop shadow, glow, halo, text, labels, tile borders or scenery. 2:1 canvas, equal square cells, full icons centered with 12% padding, no cropping or crossing cells. Output order: Brachiosaurus,Bull,Elephant,Giraffe,Gorilla,Mosasaurus,Raiju,Tiger. Brachiosaurus RED egg pale chin dark blotches black back spines, no long neck; Bull dark brown egg square eyes broad nostril muzzle upright ivory horns; Elephant BLUE egg large flat ears short layered trunk small white tusks, no added eyes; Giraffe gold egg brown spotted texture ears two short brown-tipped ossicones no long neck and no eyes; Gorilla dark BLUE egg square framed eyes thick brow broad flat muzzle; Mosasaurus BLUE egg projecting toothy snout white side slit eyes four finlike appendages and ridges; Raiju GOLD egg white front patches BLUE lightning-shaped side accents and long thin zigzag BLUE tail, pointed ears no eyes; Tiger orange striped egg square eyes broad snout white sharp cheek tufts and white lower jaw. Model fidelity first; vibrant bright glossy lighting same as style reference."
+  }
+]

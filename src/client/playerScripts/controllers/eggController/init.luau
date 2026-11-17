@@ -4,7 +4,6 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 -- Packages
@@ -13,12 +12,15 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Utility
 local Spring = require(ReplicatedStorage.src.utility.Spring)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalAnimationsConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local eggIcons = require(ReplicatedStorage.src.GameConfiguration.General.eggIconsConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
@@ -57,10 +59,6 @@ local function makeText(name: string, parent: Instance, position: UDim2, size: U
 	return label
 end
 
-local function colorHex(color: Color3): string
-	return string.format("#%02X%02X%02X", color.R * 255, color.G * 255, color.B * 255)
-end
-
 -->
 -- Eggs growing on plots: their name and time left over them, the shake when they hatch, the animal reveal,
 -- and the Eggs side frame (each growing egg with its progress, Open once it's ready, and Grow All).
@@ -83,11 +81,7 @@ end
 function EggController:GrowAll()
 	local productId = eggsConfig.GrowAllProductId
 	if not productId or productId == 0 then
-		self.NotificationController:Push({
-			Message = "Grow All is coming soon!",
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Grow All {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
 	self.MonetizationController:promptPurchase("Product", productId)
@@ -124,6 +118,18 @@ function EggController:setupWorldEgg(egg: Instance)
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
 		animalsConfig.WeightText(if eggConfig then eggConfig.Animal else "", egg:GetAttribute("Weight") :: number?)
 	self.WorldEggs[egg] = makeText("TimeLeft", gui, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25))
+	-- The clock just left of the countdown (updateWorldEggs keeps it beside the text).
+	local clock = Instance.new("ImageLabel")
+	clock.Name = "Clock"
+	clock.BackgroundTransparency = 1
+	clock.Image = eggsConfig.TimerIcon
+	clock.AnchorPoint = Vector2.new(1, 0)
+	clock.Size = UDim2.fromScale(1, 0.25)
+	clock.Position = UDim2.fromScale(0, 0.75)
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.AspectRatio = 1
+	square.Parent = clock
+	clock.Parent = gui
 	-- The server places it at its size; here it grows from that (eggsConfig.Grow), its bottom on the floor.
 	self.Growing[egg] = {
 		Placed = egg.Size,
@@ -240,9 +246,76 @@ function EggController:hatch(egg: BasePart)
 	end)
 end
 
--- The hatched animal rises out of where its egg was with spinning rays behind it, big, playing its idle and facing
--- its owner; then it flies to them, shrinking back and fading out (AnimalService puts its tool in their backpack as
--- it arrives). For show only, on everyone's screen. weight: its egg's, so it's as big as it'll be on the plot.
+-- The reveal's shine for this animal (eggsConfig.Reveal.Vfx): the template part sized to its box, every
+-- particle's size and speed scaled to how big it is. nil if the template's missing.
+function EggController:makeRevealShine(model: Model): BasePart?
+	local settings = eggsConfig.Reveal.Vfx
+	local vfx = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Vfx")
+	local template = vfx and vfx:FindFirstChild(settings.Template)
+	if not template or not template:IsA("BasePart") then
+		warn(`[EggController] Missing ReplicatedStorage.Assets.Vfx.{settings.Template}`)
+		return nil
+	end
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	local scale = math.max(boxSize.X, boxSize.Y, boxSize.Z) / settings.BaseSize
+	local shine = template:Clone()
+	local activeEmitters = {}
+	shine.Size = boxSize * settings.Spread
+	shine.CFrame = boxCFrame
+	for _, emitter in shine:GetDescendants() do
+		if emitter:IsA("ParticleEmitter") then
+			activeEmitters[emitter] = emitter.Enabled
+			emitter.Enabled = false
+			local points = {}
+			for _, point in emitter.Size.Keypoints do
+				table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale))
+			end
+			emitter.Size = NumberSequence.new(points)
+			emitter.Speed = NumberRange.new(emitter.Speed.Min * scale, emitter.Speed.Max * scale)
+			emitter.Acceleration *= scale
+		end
+	end
+	shine.Parent = workspace
+	for _, emitter in shine:GetDescendants() do
+		if emitter:IsA("ParticleEmitter") then
+			local function startEmitter()
+				if not shine.Parent or shine:GetAttribute("Stopping") then
+					return
+				end
+				emitter.Enabled = activeEmitters[emitter]
+				emitter:Emit(emitter:GetAttribute("EmitCount") or 0)
+			end
+			local delay = emitter:GetAttribute("EmitDelay") or 0
+			if delay > 0 then
+				task.delay(delay, startEmitter)
+			else
+				startEmitter()
+			end
+		end
+	end
+	-- The opening is still a single burst. Replenish its softer layers at the peak
+	-- so the floating animal stays surrounded until the landing fade starts.
+	task.delay(eggsConfig.Reveal.RiseTime, function()
+		if not shine.Parent or shine:GetAttribute("Stopping") then
+			return
+		end
+		for _, emitter in shine:GetDescendants() do
+			if emitter:IsA("ParticleEmitter") then
+				local rate = settings.SustainRates and settings.SustainRates[emitter.Name]
+				if rate and rate > 0 then
+					emitter.Rate = rate
+					emitter.Enabled = true
+				end
+			end
+		end
+	end)
+	return shine
+end
+
+-- The hatched animal rises out of where its egg was with its shine round it, big, playing its idle and facing
+-- its owner; then it comes back down onto that spot, shrinking back to its plot size, just as AnimalService puts
+-- the real one out on their plot there (then this one fades away). For show only, on everyone's screen.
+-- weight: its egg's, so it's as big as it'll be on the plot.
 function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector3, weight: number?)
 	local reveal = eggsConfig.Reveal
 	local egg = eggId and eggsConfig.Eggs[eggId]
@@ -265,11 +338,15 @@ function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector
 			table.insert(parts, part)
 		end
 	end
-	-- It starts standing where its egg stood (from: the egg's bottom), then lifts just a little.
+	-- It starts standing where its egg stood (ground: the egg's bottom), then lifts just a little. lift: its
+	-- pivot's height above its feet at the big size (less as it shrinks back).
+	local ground = from
 	model:PivotTo(CFrame.new())
 	local boxCFrame, boxSize = model:GetBoundingBox()
-	from += Vector3.new(0, -(boxCFrame.Position.Y - boxSize.Y / 2), 0) -- its pivot's height above its feet
+	local lift = -(boxCFrame.Position.Y - boxSize.Y / 2)
+	from = ground + Vector3.new(0, lift, 0)
 	local top = from + Vector3.new(0, reveal.Rise, 0)
+	local landed = ground + Vector3.new(0, lift / reveal.Scale, 0) -- standing on the floor at its plot size
 	model:PivotTo(CFrame.new(from))
 	model:SetAttribute("AnimalId", egg.Animal)
 	model:AddTag(animalAnimationsConfig.Tag) -- plays its idle
@@ -280,61 +357,102 @@ function EggController:reveal(eggId: string?, ownerUserId: number?, from: Vector
 	sound.Parent = model.PrimaryPart
 	sound:Play()
 
-	-- The spinning rays, kept behind it (pushed away from the camera).
-	local rays = reveal.Rays
-	local box = template:GetExtentsSize() -- its size at a normal weight
-	local raySize = rays.Size * math.max(math.max(box.X, box.Y, box.Z) / 4, 1) * animalsConfig.ShownScale(weight)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(raySize, raySize)
-	gui.StudsOffset = Vector3.new(0, 0, -raySize * 0.4)
-	gui.LightInfluence = 0
-	gui.Adornee = model.PrimaryPart
-	local image = Instance.new("ImageLabel")
-	image.BackgroundTransparency = 1
-	image.Size = UDim2.fromScale(1, 1)
-	image.Image = rays.Image
-	image.ImageTransparency = rays.Transparency
-	image.Parent = gui
-	gui.Parent = model
+	-- The shine round it (light streaks, twinkles, orbs, a glow): ReplicatedStorage.Assets.Vfx[reveal.Vfx.Template],
+	-- an invisible part kept on its middle at its size, its particles scaled to how big it is.
+	local shine = self:makeRevealShine(model)
 
-	local flyStart = reveal.RiseTime + reveal.FloatTime
-	local finish = flyStart + reveal.FlyTime
+	local landStart = reveal.RiseTime + reveal.FloatTime
+	local landEnd = landStart + reveal.LandTime
+	local fadeTime = 0.25 -- only if the real one never shows up (their plot was full): it fades away instead
+	local waitForReal = 1.5 -- seconds after landing it waits for the real one before fading
 	local start = os.clock()
-	local flyFrom
+	local landFrom
+
+	-- The real animal AnimalService puts out on their plot where it lands (same animal, on that spot). Kept hidden
+	-- if it turns up before this one's landed; once it has, this one's swapped out for it in a single frame, so
+	-- the animal that came out of the egg is the one that walks off.
+	local real: Model? = nil
+	local function setHidden(target: Model, hidden: boolean)
+		for _, part in target:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = if hidden then 1 else 0
+			end
+		end
+	end
+	local function claim(instance: Instance)
+		if real or not instance:IsA("Model") or instance:GetAttribute("AnimalId") ~= egg.Animal then
+			return
+		end
+		local offset = (instance:GetPivot().Position - landed) * Vector3.new(1, 0, 1)
+		if offset.Magnitude > 3 then
+			return
+		end
+		real = instance
+		if os.clock() - start < landEnd then
+			setHidden(instance, true)
+		end
+	end
+	local watch = CollectionService:GetInstanceAddedSignal("PlotAnimal"):Connect(claim)
+
 	local connection
-	connection = RunService.RenderStepped:Connect(function(deltaTime: number)
+	local function finish()
+		connection:Disconnect()
+		watch:Disconnect()
+		model:Destroy()
+	end
+	connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - start
 		local character = owner and owner.Character
 		local target = character and character:FindFirstChild("HumanoidRootPart")
-		image.Rotation = (image.Rotation + rays.Spin * deltaTime) % 360
 
 		local position
 		if t < reveal.RiseTime then
 			local alpha = TweenService:GetValue(t / reveal.RiseTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			position = from:Lerp(top, alpha)
-		elseif t < flyStart or not target then
+		elseif t < landStart then
 			position = top + Vector3.new(0, math.sin((t - reveal.RiseTime) * 4) * reveal.Bob, 0)
 		else
-			-- Off to its owner, wherever they've moved to, shrinking back and fading as it goes.
-			flyFrom = flyFrom or model:GetPivot().Position
-			local alpha = math.clamp((t - flyStart) / reveal.FlyTime, 0, 1)
-			local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			position = flyFrom:Lerp(target.Position, eased)
-			model:ScaleTo(normalScale * (reveal.Scale + (1 - reveal.Scale) * eased))
-			for _, part in parts do
-				part.LocalTransparencyModifier = eased
+			-- Down onto the plot where its egg was, shrinking back to its plot size, the shine dying away.
+			if not landFrom and shine then
+				shine:SetAttribute("Stopping", true)
+				for _, emitter in shine:GetDescendants() do
+					if emitter:IsA("ParticleEmitter") then
+						emitter.Enabled = false
+					end
+				end
+				Debris:AddItem(shine, reveal.LandTime + fadeTime + 2)
 			end
-			image.ImageTransparency = rays.Transparency + (1 - rays.Transparency) * eased
+			landFrom = landFrom or model:GetPivot().Position
+			local alpha = math.clamp((t - landStart) / reveal.LandTime, 0, 1)
+			local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			position = landFrom:Lerp(landed, eased)
+			model:ScaleTo(normalScale * (reveal.Scale + (1 - reveal.Scale) * eased))
+			if t >= landEnd and real then
+				-- Landed and the real one's here: it takes over.
+				if real.Parent then
+					setHidden(real, false)
+				end
+				finish()
+				return
+			end
+			if t > landEnd + waitForReal then
+				local fade = math.clamp((t - landEnd - waitForReal) / fadeTime, 0, 1)
+				for _, part in parts do
+					part.LocalTransparencyModifier = fade
+				end
+			end
 		end
 
 		-- Always facing its owner (level, so it doesn't tip over).
 		local look = if target then (target.Position - position) * Vector3.new(1, 0, 1) else Vector3.zero
 		local facing = if look.Magnitude > 0.05 then CFrame.lookAt(position, position + look) else CFrame.new(position)
 		model:PivotTo(facing)
+		if shine and shine.Parent then
+			shine.CFrame = model:GetBoundingBox()
+		end
 
-		if t >= finish or (t >= flyStart and not target) then
-			connection:Disconnect()
-			model:Destroy()
+		if t >= landEnd + waitForReal + fadeTime then
+			finish()
 		end
 	end)
 end
@@ -385,21 +503,27 @@ function EggController:updateWorldEggs()
 		local left = secondsLeft(egg:GetAttribute("ReadyAt") or 0)
 		label.Text = if egg:GetAttribute("Hatching") then "Hatching!" elseif left > 0 then formatTime(left) else "Ready!"
 		label.TextColor3 = if left > 0 then Color3.new(1, 1, 1) else readyColor
+		local clock = label.Parent and label.Parent:FindFirstChild("Clock")
+		if clock then
+			-- The clock and the time centred together: the text moves right by half the clock (and its gap).
+			local shown = left > 0 and not egg:GetAttribute("Hatching")
+			clock.Visible = shown
+			local gap = clock.AbsoluteSize.X * 0.15
+			local shift = if shown then (clock.AbsoluteSize.X + gap) / 2 else 0
+			label.Position = UDim2.new(0, shift, 0.75, 0)
+			clock.Position = UDim2.new(0.5, shift - label.TextBounds.X / 2 - gap, 0.75, 0)
+		end
 	end
 end
 
--- "You hatched a Rare Gold Bear!" in its rarity colour.
+-- "Hatched Rare Bear!" in its rarity colour, with confetti.
 function EggController:revealAnimal(eggId: string)
 	local egg = eggsConfig.Eggs[eggId]
 	if not egg then
 		return
 	end
-	local color = colorHex(rarityColors[egg.Rarity] or rarityColors.Common)
-	self.NotificationController:Push({
-		Message = `You hatched a <font color="{color}">{egg.Rarity} {egg.Name}</font>!`,
-		Color = Color3.new(1, 1, 1),
-		Sound = SoundService.src.Sfx.NotificationSounds.Accept,
-	})
+	self.NotificationController:Push(notificationConfig.Make(`Hatched {notificationConfig.Rarity(`{egg.Rarity} {egg.Name}`, egg.Rarity)}!`, "Accept"))
+	knit.GetController("CelebrationController"):Confetti()
 end
 
 -- Eggs frame ---------------------------------------------------------------------------------------------
@@ -433,23 +557,14 @@ function EggController:setupFrame()
 end
 
 -- Its egg model (eggsConfig.Template), front on to the camera.
+-- Its card's icon (eggIconsConfig, by its animal) with its mutation's badge in the corner (mutationBadge).
 function EggController:makePreview(row: Frame, eggId: string)
-	local viewport = row.EggPreview
-	local template = eggsConfig.Template(eggId)
-	if not template then
+	local egg = eggsConfig.Eggs[eggId]
+	if not egg then
 		return
 	end
-	viewport.WorldModel:ClearAllChildren()
-	local egg = template:Clone()
-	egg.Anchored = true
-	egg.CFrame = eggsConfig.Facing(template)
-	egg.Parent = viewport.WorldModel
-	local _, size = viewport.WorldModel:GetBoundingBox()
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, size.Y * 0.15, -size.Magnitude * 1.5), Vector3.zero)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
+	row.Icon.Image = eggIcons[egg.Animal] or ""
+	mutationBadge.Set(row.Icon, egg.Mutation)
 end
 
 function EggController:makeRow(uid: string, data, ready: boolean): Frame

@@ -29,7 +29,7 @@ function UIHighlighterController:Draw(
 
 	return {
 		Disconnect = function()
-			UIHighlighterController:destroy()
+			UIHighlighterController:Destroy()
 		end,
 	}
 end

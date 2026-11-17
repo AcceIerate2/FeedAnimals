@@ -46,11 +46,16 @@ function NotificationController:Push(notificationData)
 
 	self.Notifications[id] = notificationData
 
-	if notificationData.Sound then
-		soundHandler:play(notificationData.Sound, {
-			PlayOver = true,
-			Parent = SoundService,
-		})
+	-- Every notification makes a sound (notificationConfig): Generic when it didn't say which.
+	local sound = notificationData.Sound
+	if not (typeof(sound) == "Instance" and sound:IsA("Sound")) then
+		sound = SoundService.src.Sfx.NotificationSounds.Generic
+	end
+	soundHandler:play(sound, { PlayOver = true, Parent = SoundService })
+	-- The action's own sound on top (an upgrade's chime), if it has one.
+	local layer = notificationData.Layer
+	if typeof(layer) == "Instance" and layer:IsA("Sound") then
+		soundHandler:play(layer, { PlayOver = true, Parent = SoundService })
 	end
 
 	self.showNotification:Fire(notificationData, id)

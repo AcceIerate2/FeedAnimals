@@ -1,16 +1,17 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
+local fitCanvas = require(ReplicatedStorage.src.utility.fitCanvas)
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local shopConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.shopConfig)
 local scrollTweenInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local tabTweenInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -47,11 +48,7 @@ function ShopController:Buy(offerId: string)
 	local isPass = offer.PassId ~= nil
 	local id = if isPass then offer.PassId else offer.ProductId
 	if id == 0 then
-		self.NotificationController:Push({
-			Message = "This item is coming soon!",
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Item {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
 	self.MonetizationController:promptPurchase(if isPass then "GamePass" else "Product", id)
@@ -162,14 +159,7 @@ end
 
 -- Rows are aspect-locked, so the canvas follows the layout instead of a size baked at build time.
 function ShopController:fitCanvas(offers: ScrollingFrame)
-	local layout = offers:FindFirstChildOfClass("UIListLayout")
-	local padding = offers:FindFirstChildOfClass("UIPadding")
-	local function fit()
-		local extra = if padding then padding.PaddingTop.Offset + padding.PaddingBottom.Offset else 0
-		offers.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y + extra)
-	end
-	fit()
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	fitCanvas(offers)
 end
 
 -- Shows the real Robux price once the product/pass is set up, otherwise the config's DisplayPrice.

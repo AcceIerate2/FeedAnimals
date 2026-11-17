@@ -16,14 +16,16 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
+local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
 
 -- Config
-local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalAnimationsConfig)
 local animalEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.animalEffectsConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local animalIcons = require(ReplicatedStorage.src.GameConfiguration.General.animalIconsConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
@@ -97,12 +99,10 @@ function AnimalController:SetActive(uid: string, active: boolean, spot: Vector3?
 	local animal = saved and animalsConfig.Animals[saved.Animal]
 	self.AnimalService:SetActive(uid, active, spot):andThen(function(response)
 		if respond(self.NotificationController, response) and active and animal then
-			local color = colorHex(rarityColors[animal.Rarity] or rarityColors.Common)
-			self.NotificationController:Push({
-				Message = `<font color="{color}">{animalsConfig.DisplayName(saved.Animal, saved.Mutation)}</font> Placed!`,
-				Color = Color3.new(1, 1, 1),
-				Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-			})
+			self.NotificationController:Push(notificationConfig.Make(
+				`{notificationConfig.Rarity(animalsConfig.DisplayName(saved.Animal, saved.Mutation), animal.Rarity)} Placed!`,
+				"Generic"
+			))
 		end
 	end):catch(warn)
 end
@@ -425,13 +425,13 @@ function AnimalController:showEarned(animal: Model, amount: number)
 
 	-- Rises from the middle of the animal to just over it, fading out on the way.
 	local top = root.CFrame:PointToObjectSpace(boxCFrame.Position + Vector3.new(0, boxSize.Y / 2 + popup.Rise, 0))
-	TweenService:Create(attachment, TweenInfo.new(popup.Duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	TweenService:Create(attachment, TweenInfo.new(popup.RiseTime, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		Position = top,
 	}):Play()
-	local fade = TweenInfo.new(popup.Duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local fade = TweenInfo.new(popup.Duration, popup.FadeStyle, popup.FadeDirection)
 	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
 	TweenService:Create(outline, fade, { Transparency = 1 }):Play()
-	Debris:AddItem(attachment, popup.Duration + 0.1)
+	Debris:AddItem(attachment, math.max(popup.Duration, popup.RiseTime) + 0.1)
 end
 
 function AnimalController:onEarned(earned: { [string]: number })
@@ -471,31 +471,10 @@ function AnimalController:setupFrame()
 	end
 end
 
+-- Its card's icon (animalIconsConfig) with its mutation's badge in the corner (mutationBadge).
 function AnimalController:makePreview(row: Frame, animalId: string, mutation: string?)
-	local viewport = row.AnimalPreview
-	viewport.WorldModel:ClearAllChildren()
-	local template = animalsConfig.Template(animalId, mutation)
-	if not template then
-		return
-	end
-	local model = template:Clone()
-	model:PivotTo(CFrame.new())
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-		end
-	end
-	model:SetAttribute("AnimalId", animalId)
-	model:AddTag(animalAnimationsConfig.Tag) -- plays its idle in the card
-	model.Parent = viewport.WorldModel
-	local boxCFrame, boxSize = model:GetBoundingBox()
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	-- Three quarters from the front, a little above.
-	local direction = (Vector3.new(0.6, 0.35, -1)).Unit
-	camera.CFrame = CFrame.lookAt(boxCFrame.Position + direction * boxSize.Magnitude * 1.35, boxCFrame.Position)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
+	row.Icon.Image = animalIcons[animalId] or ""
+	mutationBadge.Set(row.Icon, mutation)
 end
 
 function AnimalController:makeRow(uid: string, saved): Frame
@@ -696,6 +675,11 @@ function AnimalController:KnitInit()
 end
 
 function AnimalController:KnitStart()
+	self.AnimalService.Notify:Connect(function(notificationData)
+		if TypeCheck.table(notificationData) then
+			self.NotificationController:Push(notificationData)
+		end
+	end)
 	for _, animal in CollectionService:GetTagged("PlotAnimal") do
 		self:addAnimal(animal)
 	end

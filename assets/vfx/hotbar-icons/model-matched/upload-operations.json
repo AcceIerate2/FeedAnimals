@@ -1,0 +1,938 @@
+[
+  {
+    "name": "Bunny",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ccfae672-79f6-42a6-b464-16c4d3fb9fee\",\"operationId\":\"ccfae672-79f6-42a6-b464-16c4d3fb9fee\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Frog",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/3c60fbd7-64a4-468d-87b6-c4f0ed33100d\",\"operationId\":\"3c60fbd7-64a4-468d-87b6-c4f0ed33100d\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "GuineaPig",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/3fe4e795-3a9f-45e3-bd1b-a25cb6bdfb16\",\"operationId\":\"3fe4e795-3a9f-45e3-bd1b-a25cb6bdfb16\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Hamster",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/357de07f-72dd-405c-aeba-8603d23a3917\",\"operationId\":\"357de07f-72dd-405c-aeba-8603d23a3917\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "MuscovyDuck",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/f16aa768-d06d-407b-9af5-46003c430ab5\",\"operationId\":\"f16aa768-d06d-407b-9af5-46003c430ab5\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Quokka",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/082778ce-6862-4d5b-9a27-647aecd14e11\",\"operationId\":\"082778ce-6862-4d5b-9a27-647aecd14e11\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Snail",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/affe766c-3179-414c-92a1-398f41369ef0\",\"operationId\":\"affe766c-3179-414c-92a1-398f41369ef0\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Turtle",
+    "zone": "meadow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/6a95e495-cc8d-4ef6-9d3d-bfd73cfa712d\",\"operationId\":\"6a95e495-cc8d-4ef6-9d3d-bfd73cfa712d\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "AustralianCattleDog",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/f147e5cf-fd4e-4f6f-af0f-c14141af9100\",\"operationId\":\"f147e5cf-fd4e-4f6f-af0f-c14141af9100\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Cat",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/6b94794a-ce1a-4c52-bb1a-9521752040a2\",\"operationId\":\"6b94794a-ce1a-4c52-bb1a-9521752040a2\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Chicken",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/9ec35450-e682-4e28-96cd-b3a24f1ece2b\",\"operationId\":\"9ec35450-e682-4e28-96cd-b3a24f1ece2b\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Cow",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ba572670-b259-440a-8321-604e2a2073c6\",\"operationId\":\"ba572670-b259-440a-8321-604e2a2073c6\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Goat",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/25cba5b3-9448-4a89-9446-730f6b183c83\",\"operationId\":\"25cba5b3-9448-4a89-9446-730f6b183c83\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "GoldenRetriever",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/89e993c9-8435-4a80-a432-8f78c91b2d97\",\"operationId\":\"89e993c9-8435-4a80-a432-8f78c91b2d97\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Horse",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/b749fd1e-6802-49f3-9244-663a37d05f85\",\"operationId\":\"b749fd1e-6802-49f3-9244-663a37d05f85\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Yak",
+    "zone": "farm",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/e9d34fd2-0811-4228-9852-e72ffd8a235e\",\"operationId\":\"e9d34fd2-0811-4228-9852-e72ffd8a235e\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Bat",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/9aba9621-837c-4099-849f-a949581eb2ea\",\"operationId\":\"9aba9621-837c-4099-849f-a949581eb2ea\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Chupacabra",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/c21c088f-0df1-453b-bedf-20c975cdc43d\",\"operationId\":\"c21c088f-0df1-453b-bedf-20c975cdc43d\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Crocodile",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/78cc7023-a945-4b21-9157-eb02cf408c7c\",\"operationId\":\"78cc7023-a945-4b21-9157-eb02cf408c7c\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Hyena",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/2d1b3dc6-3280-4402-aebc-47063caf4248\",\"operationId\":\"2d1b3dc6-3280-4402-aebc-47063caf4248\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Lizard",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/6111fb20-4afc-4c08-8008-4a015da07faa\",\"operationId\":\"6111fb20-4afc-4c08-8008-4a015da07faa\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Pigeon",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ee094df2-f2cc-4dca-a083-afe0e507478b\",\"operationId\":\"ee094df2-f2cc-4dca-a083-afe0e507478b\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Snake",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/5d99aa38-3fa1-4b77-aa7a-8033585439d1\",\"operationId\":\"5d99aa38-3fa1-4b77-aa7a-8033585439d1\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "TripleCobra",
+    "zone": "nuclear",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/86a9afc0-cea4-4374-929e-2c1c094e43d6\",\"operationId\":\"86a9afc0-cea4-4374-929e-2c1c094e43d6\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Caracal",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/4f5a1877-7020-4ea3-8512-1558e4e88539\",\"operationId\":\"4f5a1877-7020-4ea3-8512-1558e4e88539\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Cobra",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/3ab23c90-a9f2-41d0-a07c-696a839625b2\",\"operationId\":\"3ab23c90-a9f2-41d0-a07c-696a839625b2\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Jackal",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/9cbdc235-705d-445e-aaad-ad06b14d0ceb\",\"operationId\":\"9cbdc235-705d-445e-aaad-ad06b14d0ceb\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Kangaroo",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ec1d4d4d-4476-4a39-b342-71e8019ef58c\",\"operationId\":\"ec1d4d4d-4476-4a39-b342-71e8019ef58c\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Lion",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/2c0d58ad-105d-4058-b03f-ac16e47c37a0\",\"operationId\":\"2c0d58ad-105d-4058-b03f-ac16e47c37a0\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Llama",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/16ec77a4-ebaa-4369-87c4-57119c292fdd\",\"operationId\":\"16ec77a4-ebaa-4369-87c4-57119c292fdd\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Ostrich",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/d05d54a4-3b76-407c-992e-705c5c7494cf\",\"operationId\":\"d05d54a4-3b76-407c-992e-705c5c7494cf\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Zebra",
+    "zone": "desert",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/7a0ac5fa-01e4-48f9-86cf-bff534c43e07\",\"operationId\":\"7a0ac5fa-01e4-48f9-86cf-bff534c43e07\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Akita",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/4ce7109f-f287-4035-bdea-d81f01d005f3\",\"operationId\":\"4ce7109f-f287-4035-bdea-d81f01d005f3\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Bear",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/c60d973d-fa1d-4dcf-839c-f205171e7e87\",\"operationId\":\"c60d973d-fa1d-4dcf-839c-f205171e7e87\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Fenrir",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/6a3f1f82-f2c2-431e-8ef3-85c395fd12b3\",\"operationId\":\"6a3f1f82-f2c2-431e-8ef3-85c395fd12b3\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Mammoth",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/c4ad17e3-c95e-4719-86a6-4405be0172db\",\"operationId\":\"c4ad17e3-c95e-4719-86a6-4405be0172db\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Owl",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/88ab5c71-b73a-4bce-bc6e-8a69438645a5\",\"operationId\":\"88ab5c71-b73a-4bce-bc6e-8a69438645a5\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "PolarBear",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/bc2cfea8-4088-412d-82d3-c06fe957eb71\",\"operationId\":\"bc2cfea8-4088-412d-82d3-c06fe957eb71\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Seal",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ed029e80-9421-473a-bac2-79e5e564b9a9\",\"operationId\":\"ed029e80-9421-473a-bac2-79e5e564b9a9\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Wolf",
+    "zone": "snow",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/81f20d7a-43b0-4363-8565-0287053ab020\",\"operationId\":\"81f20d7a-43b0-4363-8565-0287053ab020\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "BichonFrise",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/358dc252-26ad-4c1d-8933-80517838fb1a\",\"operationId\":\"358dc252-26ad-4c1d-8933-80517838fb1a\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Capybara",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/9831ae71-6b00-49f7-852f-9f3d2496c917\",\"operationId\":\"9831ae71-6b00-49f7-852f-9f3d2496c917\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Jackalope",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/27721e62-da8a-4761-8252-d03184c55e31\",\"operationId\":\"27721e62-da8a-4761-8252-d03184c55e31\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Kitsune",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/4561ad0b-6468-4b4d-8776-cd94b13c7563\",\"operationId\":\"4561ad0b-6468-4b4d-8776-cd94b13c7563\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Koala",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/8b8d8155-9a8a-4702-bdee-ef977d12c56a\",\"operationId\":\"8b8d8155-9a8a-4702-bdee-ef977d12c56a\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Parrot",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ef59f808-2e18-4876-952a-2f7297320fc8\",\"operationId\":\"ef59f808-2e18-4876-952a-2f7297320fc8\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Pony",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/e50a2ae4-5db4-4efe-889b-c6c7ab729d2c\",\"operationId\":\"e50a2ae4-5db4-4efe-889b-c6c7ab729d2c\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Unicorn",
+    "zone": "candy",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/021663c7-e671-45bb-8675-d4941226e635\",\"operationId\":\"021663c7-e671-45bb-8675-d4941226e635\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Amphiptere",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/a08d0029-bbb2-4eef-824e-f5da5be6d62b\",\"operationId\":\"a08d0029-bbb2-4eef-824e-f5da5be6d62b\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Ankylosaurus",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/ec00c9e2-0a04-4d98-841b-e82b914b810e\",\"operationId\":\"ec00c9e2-0a04-4d98-841b-e82b914b810e\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Gallimimus",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/de93fd05-6328-4404-87e4-4e044040c28e\",\"operationId\":\"de93fd05-6328-4404-87e4-4e044040c28e\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Lindworm",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/8d683a1b-50fd-4c06-8317-e4bc7da4956d\",\"operationId\":\"8d683a1b-50fd-4c06-8317-e4bc7da4956d\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Spinosaurus",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/59cb4386-4a9e-40a5-a84f-877120b11418\",\"operationId\":\"59cb4386-4a9e-40a5-a84f-877120b11418\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "TRex",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/7ddb2806-d2e6-45c3-85b4-b702fb48234f\",\"operationId\":\"7ddb2806-d2e6-45c3-85b4-b702fb48234f\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Triceratops",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/54595e97-43ef-4c30-80fb-58e3a250c2d0\",\"operationId\":\"54595e97-43ef-4c30-80fb-58e3a250c2d0\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Velociraptor",
+    "zone": "lava",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/f4726b22-7bb2-414d-8547-2670d3ea5949\",\"operationId\":\"f4726b22-7bb2-414d-8547-2670d3ea5949\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Anglerfish",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/6999b8ca-9b77-4d92-8281-dc0cac30ee96\",\"operationId\":\"6999b8ca-9b77-4d92-8281-dc0cac30ee96\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Blobfish",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/97336c95-5092-4d32-82c5-dd224cc62dcd\",\"operationId\":\"97336c95-5092-4d32-82c5-dd224cc62dcd\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Crab",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/2c897834-7818-4039-9ff0-9ebf5507149c\",\"operationId\":\"2c897834-7818-4039-9ff0-9ebf5507149c\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Goldfish",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/c5ae9586-6a8b-475a-a927-03196f1f451b\",\"operationId\":\"c5ae9586-6a8b-475a-a927-03196f1f451b\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Jellyfish",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/937d0be3-c48d-41f3-a8fe-8c4a846dd0af\",\"operationId\":\"937d0be3-c48d-41f3-a8fe-8c4a846dd0af\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Shark",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/69966e2e-b272-43d2-9df5-896bff2a04c5\",\"operationId\":\"69966e2e-b272-43d2-9df5-896bff2a04c5\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Swordfish",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/f52e2c31-2ccf-498f-a282-2cf9c8236a7e\",\"operationId\":\"f52e2c31-2ccf-498f-a282-2cf9c8236a7e\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Whale",
+    "zone": "ocean",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/2558c941-b659-4cc2-a686-9a40b1e56615\",\"operationId\":\"2558c941-b659-4cc2-a686-9a40b1e56615\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Brachiosaurus",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/66b88464-6195-4246-88ad-42b9e6f212b9\",\"operationId\":\"66b88464-6195-4246-88ad-42b9e6f212b9\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Bull",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/a524ae14-ec21-4db9-8ee5-4dac3759a296\",\"operationId\":\"a524ae14-ec21-4db9-8ee5-4dac3759a296\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Elephant",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/30acf580-ba94-4c26-aa47-582d15cec847\",\"operationId\":\"30acf580-ba94-4c26-aa47-582d15cec847\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Giraffe",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/1efb9f40-b78a-493a-90ad-a0a0f5a01fc2\",\"operationId\":\"1efb9f40-b78a-493a-90ad-a0a0f5a01fc2\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Gorilla",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/3889f9bd-f584-4b5a-9427-3a04edb7936a\",\"operationId\":\"3889f9bd-f584-4b5a-9427-3a04edb7936a\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Mosasaurus",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/cb7e24f8-c84c-4099-9b75-b565094ca880\",\"operationId\":\"cb7e24f8-c84c-4099-9b75-b565094ca880\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Raiju",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/d399072c-63cf-4c9d-ac1c-1d3507fd0a9e\",\"operationId\":\"d399072c-63cf-4c9d-ac1c-1d3507fd0a9e\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "Tiger",
+    "zone": "space",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "POST https://apis.roblox.com/assets/v1/assets -> 200 OK\n\n{\"path\":\"operations/72dba74a-ee3a-4741-b74b-8755c28a9cd0\",\"operationId\":\"72dba74a-ee3a-4741-b74b-8755c28a9cd0\",\"done\":false}"
+        }
+      ],
+      "isError": false
+    }
+  }
+]

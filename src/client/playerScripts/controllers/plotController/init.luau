@@ -1,7 +1,6 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -13,6 +12,7 @@ local localHide = require(ReplicatedStorage.src.utility.localHide)
 local AffordBadge = require(ReplicatedStorage.src.utility.affordBadge)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local plotConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 
@@ -66,11 +66,7 @@ function PlotController:RequestRobuxUpgrade()
 		return
 	end
 	if not nextLevel.ProductId or nextLevel.ProductId == 0 then
-		self.NotificationController:Push({
-			Message = "Robux upgrades are coming soon!",
-			Color = Color3.new(1, 1, 1),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`Robux Upgrades {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
 	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId)
@@ -333,6 +329,11 @@ function PlotController:KnitInit()
 end
 
 function PlotController:KnitStart()
+	self.PlotService.Notify:Connect(function(notificationData)
+		if TypeCheck.table(notificationData) then
+			self.NotificationController:Push(notificationData)
+		end
+	end)
 	task.spawn(function()
 		-- The button system is listening once the UI is ready.
 		player:WaitForChild("ClientReady")

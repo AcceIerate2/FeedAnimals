@@ -1,0 +1,578 @@
+[
+  {
+    "name": "Bunny",
+    "zone": "meadow",
+    "file": "individual/BunnyEgg.png",
+    "decalAssetId": "120834538239036",
+    "image": "rbxassetid://94247767288801",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Frog",
+    "zone": "meadow",
+    "file": "individual/FrogEgg.png",
+    "decalAssetId": "136055226120361",
+    "image": "rbxassetid://109922720662210",
+    "moderation": "Approved"
+  },
+  {
+    "name": "GuineaPig",
+    "zone": "meadow",
+    "file": "individual/GuineaPigEgg.png",
+    "decalAssetId": "120798112032250",
+    "image": "rbxassetid://122892089730026",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Hamster",
+    "zone": "meadow",
+    "file": "individual/HamsterEgg.png",
+    "decalAssetId": "116363807035332",
+    "image": "rbxassetid://118248562780389",
+    "moderation": "Approved"
+  },
+  {
+    "name": "MuscovyDuck",
+    "zone": "meadow",
+    "file": "individual/MuscovyDuckEgg.png",
+    "decalAssetId": "106925974474082",
+    "image": "rbxassetid://92926399359986",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Quokka",
+    "zone": "meadow",
+    "file": "individual/QuokkaEgg.png",
+    "decalAssetId": "110848381268199",
+    "image": "rbxassetid://111138073627712",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Snail",
+    "zone": "meadow",
+    "file": "individual/SnailEgg.png",
+    "decalAssetId": "78008715097872",
+    "image": "rbxassetid://80996016113665",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Turtle",
+    "zone": "meadow",
+    "file": "individual/TurtleEgg.png",
+    "decalAssetId": "76630714951896",
+    "image": "rbxassetid://76790295200773",
+    "moderation": "Approved"
+  },
+  {
+    "name": "AustralianCattleDog",
+    "zone": "farm",
+    "file": "individual/AustralianCattleDogEgg.png",
+    "decalAssetId": "112288933193432",
+    "image": "rbxassetid://94228189445809",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Cat",
+    "zone": "farm",
+    "file": "individual/CatEgg.png",
+    "decalAssetId": "83192838414117",
+    "image": "rbxassetid://113048163754072",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Chicken",
+    "zone": "farm",
+    "file": "individual/ChickenEgg.png",
+    "decalAssetId": "118373203946703",
+    "image": "rbxassetid://100444558855484",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Cow",
+    "zone": "farm",
+    "file": "individual/CowEgg.png",
+    "decalAssetId": "108802781493425",
+    "image": "rbxassetid://137855142984697",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Goat",
+    "zone": "farm",
+    "file": "individual/GoatEgg.png",
+    "decalAssetId": "130798201011330",
+    "image": "rbxassetid://85269804117022",
+    "moderation": "Approved"
+  },
+  {
+    "name": "GoldenRetriever",
+    "zone": "farm",
+    "file": "individual/GoldenRetrieverEgg.png",
+    "decalAssetId": "116796978687593",
+    "image": "rbxassetid://126776735448741",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Horse",
+    "zone": "farm",
+    "file": "individual/HorseEgg.png",
+    "decalAssetId": "106148940989760",
+    "image": "rbxassetid://115286682650747",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Yak",
+    "zone": "farm",
+    "file": "individual/YakEgg.png",
+    "decalAssetId": "120648324853765",
+    "image": "rbxassetid://99840482786417",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Bat",
+    "zone": "nuclear",
+    "file": "individual/BatEgg.png",
+    "decalAssetId": "111197466602634",
+    "image": "rbxassetid://82257473064920",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Chupacabra",
+    "zone": "nuclear",
+    "file": "individual/ChupacabraEgg.png",
+    "decalAssetId": "111261431215869",
+    "image": "rbxassetid://80662928459984",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Crocodile",
+    "zone": "nuclear",
+    "file": "individual/CrocodileEgg.png",
+    "decalAssetId": "127059536803482",
+    "image": "rbxassetid://139977792910131",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Hyena",
+    "zone": "nuclear",
+    "file": "individual/HyenaEgg.png",
+    "decalAssetId": "105678641676405",
+    "image": "rbxassetid://91606345097027",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Lizard",
+    "zone": "nuclear",
+    "file": "individual/LizardEgg.png",
+    "decalAssetId": "71025547846002",
+    "image": "rbxassetid://125350022466812",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Pigeon",
+    "zone": "nuclear",
+    "file": "individual/PigeonEgg.png",
+    "decalAssetId": "125437052648617",
+    "image": "rbxassetid://81152160286813",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Snake",
+    "zone": "nuclear",
+    "file": "individual/SnakeEgg.png",
+    "decalAssetId": "113412975881723",
+    "image": "rbxassetid://123948167593004",
+    "moderation": "Approved"
+  },
+  {
+    "name": "TripleCobra",
+    "zone": "nuclear",
+    "file": "individual/TripleCobraEgg.png",
+    "decalAssetId": "120923576136106",
+    "image": "rbxassetid://100263819603399",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Caracal",
+    "zone": "desert",
+    "file": "individual/CaracalEgg.png",
+    "decalAssetId": "84115397224455",
+    "image": "rbxassetid://128197561515011",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Cobra",
+    "zone": "desert",
+    "file": "individual/CobraEgg.png",
+    "decalAssetId": "81593507481900",
+    "image": "rbxassetid://72534609371329",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Jackal",
+    "zone": "desert",
+    "file": "individual/JackalEgg.png",
+    "decalAssetId": "109218961012074",
+    "image": "rbxassetid://92523897434552",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Kangaroo",
+    "zone": "desert",
+    "file": "individual/KangarooEgg.png",
+    "decalAssetId": "84412166878640",
+    "image": "rbxassetid://92924747772383",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Lion",
+    "zone": "desert",
+    "file": "individual/LionEgg.png",
+    "decalAssetId": "105978030538504",
+    "image": "rbxassetid://131028923503756",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Llama",
+    "zone": "desert",
+    "file": "individual/LlamaEgg.png",
+    "decalAssetId": "111448791686376",
+    "image": "rbxassetid://80987789952458",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Ostrich",
+    "zone": "desert",
+    "file": "individual/OstrichEgg.png",
+    "decalAssetId": "90675422782779",
+    "image": "rbxassetid://75165038868925",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Zebra",
+    "zone": "desert",
+    "file": "individual/ZebraEgg.png",
+    "decalAssetId": "105829527403652",
+    "image": "rbxassetid://88028116943670",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Akita",
+    "zone": "snow",
+    "file": "individual/AkitaEgg.png",
+    "decalAssetId": "120997568159408",
+    "image": "rbxassetid://117731006968584",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Bear",
+    "zone": "snow",
+    "file": "individual/BearEgg.png",
+    "decalAssetId": "133655472452099",
+    "image": "rbxassetid://77986928922072",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Fenrir",
+    "zone": "snow",
+    "file": "individual/FenrirEgg.png",
+    "decalAssetId": "110822044939514",
+    "image": "rbxassetid://137968295074937",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Mammoth",
+    "zone": "snow",
+    "file": "individual/MammothEgg.png",
+    "decalAssetId": "97131124360672",
+    "image": "rbxassetid://90103407088332",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Owl",
+    "zone": "snow",
+    "file": "individual/OwlEgg.png",
+    "decalAssetId": "114262592996504",
+    "image": "rbxassetid://84070910966911",
+    "moderation": "Approved"
+  },
+  {
+    "name": "PolarBear",
+    "zone": "snow",
+    "file": "individual/PolarBearEgg.png",
+    "decalAssetId": "136046933690163",
+    "image": "rbxassetid://91378780236693",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Seal",
+    "zone": "snow",
+    "file": "individual/SealEgg.png",
+    "decalAssetId": "115702490956465",
+    "image": "rbxassetid://70612637454907",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Wolf",
+    "zone": "snow",
+    "file": "individual/WolfEgg.png",
+    "decalAssetId": "129478116458343",
+    "image": "rbxassetid://84288930750858",
+    "moderation": "Approved"
+  },
+  {
+    "name": "BichonFrise",
+    "zone": "candy",
+    "file": "individual/BichonFriseEgg.png",
+    "decalAssetId": "105385084440530",
+    "image": "rbxassetid://77402807602473",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Capybara",
+    "zone": "candy",
+    "file": "individual/CapybaraEgg.png",
+    "decalAssetId": "99815434545028",
+    "image": "rbxassetid://127835507570952",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Jackalope",
+    "zone": "candy",
+    "file": "individual/JackalopeEgg.png",
+    "decalAssetId": "136223655577027",
+    "image": "rbxassetid://84102462842328",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Kitsune",
+    "zone": "candy",
+    "file": "individual/KitsuneEgg.png",
+    "decalAssetId": "79307297649250",
+    "image": "rbxassetid://126200491417726",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Koala",
+    "zone": "candy",
+    "file": "individual/KoalaEgg.png",
+    "decalAssetId": "111058794027063",
+    "image": "rbxassetid://119947484928693",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Parrot",
+    "zone": "candy",
+    "file": "individual/ParrotEgg.png",
+    "decalAssetId": "76388508230705",
+    "image": "rbxassetid://115623267914250",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Pony",
+    "zone": "candy",
+    "file": "individual/PonyEgg.png",
+    "decalAssetId": "131044480319478",
+    "image": "rbxassetid://125047153223743",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Unicorn",
+    "zone": "candy",
+    "file": "individual/UnicornEgg.png",
+    "decalAssetId": "119056142891680",
+    "image": "rbxassetid://132463945886366",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Amphiptere",
+    "zone": "lava",
+    "file": "individual/AmphiptereEgg.png",
+    "decalAssetId": "78481556857045",
+    "image": "rbxassetid://108842222105851",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Ankylosaurus",
+    "zone": "lava",
+    "file": "individual/AnkylosaurusEgg.png",
+    "decalAssetId": "138856275352812",
+    "image": "rbxassetid://100653643627076",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Gallimimus",
+    "zone": "lava",
+    "file": "individual/GallimimusEgg.png",
+    "decalAssetId": "123977306720330",
+    "image": "rbxassetid://76948735255467",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Lindworm",
+    "zone": "lava",
+    "file": "individual/LindwormEgg.png",
+    "decalAssetId": "89549811415725",
+    "image": "rbxassetid://114378863143438",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Spinosaurus",
+    "zone": "lava",
+    "file": "individual/SpinosaurusEgg.png",
+    "decalAssetId": "126354848601635",
+    "image": "rbxassetid://99813386243552",
+    "moderation": "Approved"
+  },
+  {
+    "name": "TRex",
+    "zone": "lava",
+    "file": "individual/TRexEgg.png",
+    "decalAssetId": "75630698723574",
+    "image": "rbxassetid://132686365378143",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Triceratops",
+    "zone": "lava",
+    "file": "individual/TriceratopsEgg.png",
+    "decalAssetId": "137277089119202",
+    "image": "rbxassetid://79406699357162",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Velociraptor",
+    "zone": "lava",
+    "file": "individual/VelociraptorEgg.png",
+    "decalAssetId": "80061754362422",
+    "image": "rbxassetid://73900569849046",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Anglerfish",
+    "zone": "ocean",
+    "file": "individual/AnglerfishEgg.png",
+    "decalAssetId": "73126737080148",
+    "image": "rbxassetid://111912035406937",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Blobfish",
+    "zone": "ocean",
+    "file": "individual/BlobfishEgg.png",
+    "decalAssetId": "112762488744875",
+    "image": "rbxassetid://104791564498703",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Crab",
+    "zone": "ocean",
+    "file": "individual/CrabEgg.png",
+    "decalAssetId": "99335498256775",
+    "image": "rbxassetid://76732913828184",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Goldfish",
+    "zone": "ocean",
+    "file": "individual/GoldfishEgg.png",
+    "decalAssetId": "79470142232526",
+    "image": "rbxassetid://97167742392627",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Jellyfish",
+    "zone": "ocean",
+    "file": "individual/JellyfishEgg.png",
+    "decalAssetId": "136603203251090",
+    "image": "rbxassetid://123304181963251",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Shark",
+    "zone": "ocean",
+    "file": "individual/SharkEgg.png",
+    "decalAssetId": "81458370395884",
+    "image": "rbxassetid://71262292080620",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Swordfish",
+    "zone": "ocean",
+    "file": "individual/SwordfishEgg.png",
+    "decalAssetId": "105347651008941",
+    "image": "rbxassetid://107168328425963",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Whale",
+    "zone": "ocean",
+    "file": "individual/WhaleEgg.png",
+    "decalAssetId": "93013103131730",
+    "image": "rbxassetid://74796106247329",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Brachiosaurus",
+    "zone": "space",
+    "file": "individual/BrachiosaurusEgg.png",
+    "decalAssetId": "122320382194431",
+    "image": "rbxassetid://91536820557546",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Bull",
+    "zone": "space",
+    "file": "individual/BullEgg.png",
+    "decalAssetId": "136863868837950",
+    "image": "rbxassetid://119753047374682",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Elephant",
+    "zone": "space",
+    "file": "individual/ElephantEgg.png",
+    "decalAssetId": "105700157480927",
+    "image": "rbxassetid://83345674933783",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Giraffe",
+    "zone": "space",
+    "file": "individual/GiraffeEgg.png",
+    "decalAssetId": "97542277621872",
+    "image": "rbxassetid://92188465855295",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Gorilla",
+    "zone": "space",
+    "file": "individual/GorillaEgg.png",
+    "decalAssetId": "105354816365977",
+    "image": "rbxassetid://81271595732236",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Mosasaurus",
+    "zone": "space",
+    "file": "individual/MosasaurusEgg.png",
+    "decalAssetId": "114439343807160",
+    "image": "rbxassetid://137840176312459",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Raiju",
+    "zone": "space",
+    "file": "individual/RaijuEgg.png",
+    "decalAssetId": "101177311497366",
+    "image": "rbxassetid://128270584047182",
+    "moderation": "Approved"
+  },
+  {
+    "name": "Tiger",
+    "zone": "space",
+    "file": "individual/TigerEgg.png",
+    "decalAssetId": "102482923024676",
+    "image": "rbxassetid://128281135596265",
+    "moderation": "Approved"
+  }
+]

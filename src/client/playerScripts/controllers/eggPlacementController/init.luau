@@ -13,6 +13,7 @@ local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 
 -- Essentials
@@ -131,11 +132,7 @@ function EggPlacementController:place()
 		return
 	end
 	if not self.Spot then
-		self.NotificationController:Push({
-			Message = "Can't place your egg there!",
-			Color = Color3.fromRGB(255, 90, 90),
-			Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-		})
+		self.NotificationController:Push(notificationConfig.Make(`{notificationConfig.Bad("Can't")} Place Egg There!`, "Decline"))
 		return
 	end
 	-- This egg (its size says which of that kind it is).

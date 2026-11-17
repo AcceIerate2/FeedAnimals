@@ -6,7 +6,11 @@ AnimalEffectsConfig.EarnedPopup = {
 	Color = Color3.fromRGB(105, 255, 38),
 	Size = UDim2.fromScale(4, 1.5), -- studs
 	Rise = 0, -- studs above the animal it ends up
-	Duration = 0.9,
+	Duration = 0.9, -- seconds it takes to fade out
+	RiseTime = 1.6, -- seconds it takes to rise (slower than the fade, so it's still drifting up as it goes)
+	-- How it fades over Duration: Out = fading from the moment it appears (In would hold it solid till the end).
+	FadeStyle = Enum.EasingStyle.Quad,
+	FadeDirection = Enum.EasingDirection.Out,
 	Outline = 0.06, -- scaled to the popup's size
 	MaxDistance = 40,
 }

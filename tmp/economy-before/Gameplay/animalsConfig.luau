@@ -1,0 +1,341 @@
+-- Roblox Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Utility
+local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
+
+local AnimalsConfig = {}
+
+--[[
+	Every animal, by id (saved in player data; zonesConfig's egg odds use these ids).
+	Rarity: Common, Uncommon, Rare, Epic or Legendary (its colour and size odds). Which zone drops it is in
+	zonesConfig (each zone's Egg.Odds).
+	Each animal has its own egg (ReplicatedStorage.Assets.Eggs.<Mutation>.<id>Egg), and it always hatches into it.
+	Name / Rarity: shown in the Animals frame, on its egg and its tools (Rarity colours come from rarityColors).
+	Model: the animal's model in ReplicatedStorage.Assets.Animals.<Mutation> (one folder per mutation, below).
+	Size on your plot is its model's own (the models are made to scale with each other), times its rolled size.
+	CashPerSecond: what it earns while it's active on your plot.
+	GrowTime: seconds its egg grows on your plot before it can be hatched (keeps growing while you're offline).
+	SellValue: cash it sells for at the Sell stand (its egg sells for a share of this, set in sellConfig).
+	Incomes grow about 19% from one animal to the next; an animal sells for 60 seconds of base income.
+	Later zones' first three eggs hatch sooner than their chase animals, so a new zone pays off during the session.
+]]
+AnimalsConfig.Animals = {
+	-- Grouped by the zone whose boss drops them (zonesConfig), weakest first; each zone's last animal is its rare chase.
+	-- Zone 1 (Meadow)
+	Bunny = { Name = "Bunny", Rarity = "Common", Model = "Bunny", CashPerSecond = 5, GrowTime = 10, SellValue = 300 },
+	Hamster = { Name = "Hamster", Rarity = "Common", Model = "Hamster", CashPerSecond = 6, GrowTime = 12, SellValue = 360 },
+	GuineaPig = { Name = "Guinea Pig", Rarity = "Common", Model = "GuineaPig", CashPerSecond = 7, GrowTime = 14, SellValue = 420 },
+	Frog = { Name = "Frog", Rarity = "Common", Model = "Frog", CashPerSecond = 8, GrowTime = 16, SellValue = 480 },
+	Snail = { Name = "Snail", Rarity = "Common", Model = "Snail", CashPerSecond = 10, GrowTime = 18, SellValue = 600 },
+	Turtle = { Name = "Turtle", Rarity = "Uncommon", Model = "Turtle", CashPerSecond = 12, GrowTime = 20, SellValue = 720 },
+	-- Zone 2 (Farm)
+	Chicken = { Name = "Chicken", Rarity = "Common", Model = "Chicken", CashPerSecond = 14, GrowTime = 25, SellValue = 840 },
+	Cat = { Name = "Cat", Rarity = "Common", Model = "Cat", CashPerSecond = 17, GrowTime = 28, SellValue = 1_020 },
+	GoldenRetriever = { Name = "Golden Retriever", Rarity = "Common", Model = "GoldenRetriever", CashPerSecond = 20, GrowTime = 32, SellValue = 1_200 },
+	Goat = { Name = "Goat", Rarity = "Common", Model = "Goat", CashPerSecond = 24, GrowTime = 36, SellValue = 1_440 },
+	Cow = { Name = "Cow", Rarity = "Common", Model = "Cow", CashPerSecond = 28, GrowTime = 40, SellValue = 1_680 },
+	Horse = { Name = "Horse", Rarity = "Uncommon", Model = "Horse", CashPerSecond = 34, GrowTime = 45, SellValue = 2_040 },
+	-- Zone 3 (Nuclear Waste Pipe)
+	Pigeon = { Name = "Pigeon", Rarity = "Uncommon", Model = "Pigeon", CashPerSecond = 40, GrowTime = 50, SellValue = 2_400 },
+	Bat = { Name = "Bat", Rarity = "Uncommon", Model = "Bat", CashPerSecond = 48, GrowTime = 55, SellValue = 2_880 },
+	Lizard = { Name = "Lizard", Rarity = "Uncommon", Model = "Lizard", CashPerSecond = 58, GrowTime = 60, SellValue = 3_480 },
+	Snake = { Name = "Snake", Rarity = "Uncommon", Model = "Snake", CashPerSecond = 68, GrowTime = 65, SellValue = 4_080 },
+	Crocodile = { Name = "Crocodile", Rarity = "Uncommon", Model = "Crocodile", CashPerSecond = 80, GrowTime = 70, SellValue = 4_800 },
+	TripleCobra = { Name = "Triple Cobra", Rarity = "Rare", Model = "TripleCobra", CashPerSecond = 96, GrowTime = 75, SellValue = 5_760 },
+	-- Zone 4 (Desert)
+	Llama = { Name = "Llama", Rarity = "Uncommon", Model = "Llama", CashPerSecond = 114, GrowTime = 95, SellValue = 6_840 },
+	Ostrich = { Name = "Ostrich", Rarity = "Uncommon", Model = "Ostrich", CashPerSecond = 136, GrowTime = 105, SellValue = 8_160 },
+	Kangaroo = { Name = "Kangaroo", Rarity = "Uncommon", Model = "Kangaroo", CashPerSecond = 162, GrowTime = 110, SellValue = 9_720 },
+	Cobra = { Name = "Cobra", Rarity = "Uncommon", Model = "Cobra", CashPerSecond = 192, GrowTime = 115, SellValue = 11_520 },
+	Zebra = { Name = "Zebra", Rarity = "Uncommon", Model = "Zebra", CashPerSecond = 230, GrowTime = 125, SellValue = 13_800 },
+	Lion = { Name = "Lion", Rarity = "Rare", Model = "Lion", CashPerSecond = 270, GrowTime = 135, SellValue = 16_200 },
+	-- Zone 5 (Snow)
+	Owl = { Name = "Owl", Rarity = "Rare", Model = "Owl", CashPerSecond = 330, GrowTime = 110, SellValue = 19_800 },
+	Seal = { Name = "Seal", Rarity = "Rare", Model = "Seal", CashPerSecond = 390, GrowTime = 120, SellValue = 23_400 },
+	Wolf = { Name = "Wolf", Rarity = "Rare", Model = "Wolf", CashPerSecond = 460, GrowTime = 135, SellValue = 27_600 },
+	Bear = { Name = "Bear", Rarity = "Rare", Model = "Bear", CashPerSecond = 550, GrowTime = 175, SellValue = 33_000 },
+	PolarBear = { Name = "Polar Bear", Rarity = "Rare", Model = "PolarBear", CashPerSecond = 650, GrowTime = 185, SellValue = 39_000 },
+	Mammoth = { Name = "Mammoth", Rarity = "Epic", Model = "Mammoth", CashPerSecond = 780, GrowTime = 195, SellValue = 46_800 },
+	-- Zone 6 (Candy)
+	Parrot = { Name = "Parrot", Rarity = "Rare", Model = "Parrot", CashPerSecond = 920, GrowTime = 150, SellValue = 55_200 },
+	Koala = { Name = "Koala", Rarity = "Rare", Model = "Koala", CashPerSecond = 1_100, GrowTime = 165, SellValue = 66_000 },
+	Capybara = { Name = "Capybara", Rarity = "Rare", Model = "Capybara", CashPerSecond = 1_300, GrowTime = 180, SellValue = 78_000 },
+	Pony = { Name = "Pony", Rarity = "Rare", Model = "Pony", CashPerSecond = 1_600, GrowTime = 255, SellValue = 96_000 },
+	Kitsune = { Name = "Kitsune", Rarity = "Epic", Model = "Kitsune", CashPerSecond = 1_900, GrowTime = 270, SellValue = 114_000 },
+	Unicorn = { Name = "Unicorn", Rarity = "Epic", Model = "Unicorn", CashPerSecond = 2_200, GrowTime = 290, SellValue = 132_000 },
+	-- Zone 7 (Lava)
+	Gallimimus = { Name = "Gallimimus", Rarity = "Epic", Model = "Gallimimus", CashPerSecond = 2_600, GrowTime = 210, SellValue = 156_000 },
+	Velociraptor = { Name = "Velociraptor", Rarity = "Epic", Model = "Velociraptor", CashPerSecond = 3_100, GrowTime = 225, SellValue = 186_000 },
+	Ankylosaurus = { Name = "Ankylosaurus", Rarity = "Epic", Model = "Ankylosaurus", CashPerSecond = 3_700, GrowTime = 240, SellValue = 222_000 },
+	Triceratops = { Name = "Triceratops", Rarity = "Epic", Model = "Triceratops", CashPerSecond = 4_400, GrowTime = 375, SellValue = 264_000 },
+	Spinosaurus = { Name = "Spinosaurus", Rarity = "Epic", Model = "Spinosaurus", CashPerSecond = 5_300, GrowTime = 400, SellValue = 318_000 },
+	TRex = { Name = "T-Rex", Rarity = "Legendary", Model = "TRex", CashPerSecond = 6_300, GrowTime = 430, SellValue = 378_000 },
+	-- Zone 8 (Ocean)
+	Goldfish = { Name = "Goldfish", Rarity = "Epic", Model = "Goldfish", CashPerSecond = 7_400, GrowTime = 285, SellValue = 444_000 },
+	Crab = { Name = "Crab", Rarity = "Epic", Model = "Crab", CashPerSecond = 8_900, GrowTime = 310, SellValue = 534_000 },
+	Jellyfish = { Name = "Jellyfish", Rarity = "Epic", Model = "Jellyfish", CashPerSecond = 11_000, GrowTime = 335, SellValue = 660_000 },
+	Swordfish = { Name = "Swordfish", Rarity = "Epic", Model = "Swordfish", CashPerSecond = 13_000, GrowTime = 555, SellValue = 780_000 },
+	Shark = { Name = "Shark", Rarity = "Epic", Model = "Shark", CashPerSecond = 15_000, GrowTime = 590, SellValue = 900_000 },
+	Whale = { Name = "Whale", Rarity = "Legendary", Model = "Whale", CashPerSecond = 18_000, GrowTime = 630, SellValue = 1_080_000 },
+	-- Zone 9 (Space)
+	Tiger = { Name = "Tiger", Rarity = "Legendary", Model = "Tiger", CashPerSecond = 21_000, GrowTime = 420, SellValue = 1_260_000 },
+	Gorilla = { Name = "Gorilla", Rarity = "Legendary", Model = "Gorilla", CashPerSecond = 25_000, GrowTime = 450, SellValue = 1_500_000 },
+	Bull = { Name = "Bull", Rarity = "Legendary", Model = "Bull", CashPerSecond = 30_000, GrowTime = 480, SellValue = 1_800_000 },
+	Giraffe = { Name = "Giraffe", Rarity = "Legendary", Model = "Giraffe", CashPerSecond = 36_000, GrowTime = 820, SellValue = 2_160_000 },
+	Elephant = { Name = "Elephant", Rarity = "Legendary", Model = "Elephant", CashPerSecond = 42_000, GrowTime = 875, SellValue = 2_520_000 },
+	Brachiosaurus = { Name = "Brachiosaurus", Rarity = "Legendary", Model = "Brachiosaurus", CashPerSecond = 50_000, GrowTime = 935, SellValue = 3_000_000 },
+	Mosasaurus = { Name = "Mosasaurus", Rarity = "Legendary", Model = "Mosasaurus", CashPerSecond = 60_000, GrowTime = 995, SellValue = 3_600_000 },
+}
+
+-- Lowest to highest; the Index lists animals in this order.
+-- Every animal earns this many times its CashPerSecond. Keep income stable while tuning specific bottlenecks;
+-- docs/progression-balance.md records the offline model's assumptions and results, not measured player times.
+AnimalsConfig.IncomeMultiplier = 1.5
+
+AnimalsConfig.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+
+--[[
+	Mutations, on top of size: every egg rolls one when the boss drops it (like its size) and hatches into an
+	animal with the same one. Each has its own models: ReplicatedStorage.Assets.Animals.<key> and Assets.Eggs.<key>
+	(an animal or egg missing from a mutation's folder uses its Normal one).
+	Name: put in front of the animal's name ("Gold Bear"); Normal has none.
+	Chance: how likely it is (relative to the others).
+	Multiplier: times its income and sell value (stacks with its size's).
+	Color: its name's colour where it's shown.
+]]
+AnimalsConfig.Mutations = {
+	Normal = { Name = "", Chance = 1000, Multiplier = 1, Color = Color3.fromRGB(255, 255, 255) },
+	Gold = { Name = "Gold", Chance = 60, Multiplier = 2, Color = Color3.fromRGB(255, 200, 40) },
+	Toxic = { Name = "Toxic", Chance = 25, Multiplier = 3, Color = Color3.fromRGB(120, 255, 60) },
+	Ruby = { Name = "Ruby", Chance = 10, Multiplier = 5, Color = Color3.fromRGB(255, 40, 80) },
+	Diamond = { Name = "Diamond", Chance = 4, Multiplier = 8, Color = Color3.fromRGB(110, 230, 255) },
+}
+AnimalsConfig.MutationOrder = { "Normal", "Gold", "Toxic", "Ruby", "Diamond" } -- lowest to highest
+
+-- How active animals wander around your plot.
+AnimalsConfig.Plot = {
+	FloorGap = 0.05, -- studs between the floor and an animal's feet
+	Speed = 5, -- studs per second while walking (bigger ones step further: times their size, up to MaxSpeedScale)
+	MaxSpeedScale = 2,
+	TurnSpeed = 4, -- how quickly they turn toward where they're going (higher = snappier)
+	PauseTime = { Min = 1.5, Max = 4 }, -- seconds they stand (playing their idle) between walks
+	EdgeMargin = 5, -- studs they keep from the plot's fences
+	MaxMoveDistance = 300, -- animals further than this from your camera don't move (on your screen)
+	-- Sea animals swim this many studs over the floor (bobbing a little) instead of walking on it.
+	Swimmers = { Goldfish = true, Mosasaurus = true, Seal = true, Shark = true, Swordfish = true, Whale = true, Jellyfish = true },
+	SwimHeight = 1.5,
+	SwimBob = 0.3, -- studs
+	SwimBobTime = 2.5, -- seconds for one bob
+}
+
+-- Enabled: what animals earn piles up on the plot's CashButton until its owner steps on the button's TouchPart.
+-- Disabled (on standby): animals pay straight into their cash, and the CashButton models are put away in
+-- ServerStorage.DisabledCashButtons when the server starts (nothing's deleted; set it back to true to use them).
+AnimalsConfig.CashButton = {
+	Enabled = true,
+	MaxDistance = 80, -- studs away its "$1.2K" label shows
+	Cooldown = 0.5, -- seconds between collects (so touching it doesn't collect every frame)
+}
+
+AnimalsConfig.ToolScale = 1 -- how big an animal is when it's held, as a share of how big it is on the plot (like ClimbForAnimals: the same)
+AnimalsConfig.HoldGap = 0.25 -- studs between your hand and the bottom of a held animal or egg (it sits on your hand)
+-- Holding an animal shows a see-through copy of it where it'll go on your plot (where you point, at its size).
+AnimalsConfig.PlacementPreview = { Transparency = 0.5 }
+
+--[[
+	Size (saved as each egg's and animal's Weight): every egg rolls its own when the boss drops it, like
+	ClimbForAnimals. It keeps it in your inventory and hatches into an animal of the same size. 1 = normal.
+	Tiers: a roll picks a tier by its Chance (relative), then a size inside it. Any egg can roll huge.
+	BigBoost: later zones' rarities make the tiers above 1x more likely (chance times this), so the first zones'
+	eggs are mostly normal and the last zones' turn up big more often.
+	DoubleChance: after the roll, each time this comes up (0-1) the size doubles (up to MaxSize).
+	Shown: how big it looks (on the ground, on your plot, in your hand) is clamped to MinShown-MaxShown; the
+	kg, income and hatch time use the real roll.
+	Kg: its rarity's BaseKg times size cubed (a 2x egg weighs 8x).
+	Earning: what the size does to its CashPerSecond and SellValue: size^Below up to Cut, flattening to
+	size^Above beyond it (2x earns 3.25x, 5x 15.4x, 8x 26.4x).
+	HatchTime: bigger eggs take longer to grow: the same up to Flat, then up to Max times as long.
+]]
+AnimalsConfig.Size = {
+	Tiers = {
+		{ Min = 0.85, Max = 1.05, Chance = 2000 }, -- normal
+		{ Min = 1.45, Max = 1.55, Chance = 250 }, -- 1.5x
+		{ Min = 1.9, Max = 2.1, Chance = 125 }, -- 2x
+		{ Min = 2.85, Max = 3.15, Chance = 62.5 }, -- 3x
+		{ Min = 3.8, Max = 4.2, Chance = 31.25 }, -- 4x
+		{ Min = 0.3, Max = 0.45, Chance = 18 }, -- small
+		{ Min = 0.1, Max = 0.2, Chance = 5 }, -- tiny
+		{ Min = 5.8, Max = 6.2, Chance = 15.625 }, -- huge
+		{ Min = 9.5, Max = 12.5, Chance = 3 }, -- giant
+		{ Min = 12, Max = 17, Chance = 0.05 }, -- mega
+		{ Min = 20, Max = 35, Chance = 0.0001 }, -- colossal
+	},
+	BigBoost = { Common = 1, Uncommon = 1.25, Rare = 1.6, Epic = 2.2, Legendary = 3 },
+	DoubleChance = 0.01,
+	MaxSize = 150,
+	MinShown = 0.6,
+	MaxShown = 8,
+	BaseKg = { Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6 },
+	Earning = { Cut = 5, Below = 1.7, Above = 1.2 },
+	HatchTime = { Flat = 2, Mid = 6, MidExponent = 1.389, HighExponent = 0.72, HighMultiplier = 4.6, Max = 20 },
+}
+
+-- Public Methods
+-- A new size for one of this animal's eggs (two decimals).
+function AnimalsConfig.RollWeight(animalId: string): number
+	local settings = AnimalsConfig.Size
+	local animal = AnimalsConfig.Animals[animalId]
+	local boost = animal and settings.BigBoost[animal.Rarity] or 1
+	local total = 0
+	for _, tier in settings.Tiers do
+		total += tier.Chance * (if tier.Min > 1.05 then boost else 1)
+	end
+	local pick = math.random() * total
+	local chosen = settings.Tiers[1]
+	for _, tier in settings.Tiers do
+		pick -= tier.Chance * (if tier.Min > 1.05 then boost else 1)
+		if pick <= 0 then
+			chosen = tier
+			break
+		end
+	end
+	local size = chosen.Min + math.random() * (chosen.Max - chosen.Min)
+	while math.random() < settings.DoubleChance and size * 2 <= settings.MaxSize do
+		size *= 2
+	end
+	return math.round(size * 100) / 100
+end
+
+-- A new mutation for an egg (a key of Mutations), by their Chances.
+function AnimalsConfig.RollMutation(): string
+	local total = 0
+	for _, mutation in AnimalsConfig.Mutations do
+		total += mutation.Chance
+	end
+	local pick = math.random() * total
+	for _, key in AnimalsConfig.MutationOrder do
+		pick -= AnimalsConfig.Mutations[key].Chance
+		if pick <= 0 then
+			return key
+		end
+	end
+	return "Normal"
+end
+
+-- A saved mutation, or Normal for animals and eggs from before mutations (or one that's been removed).
+function AnimalsConfig.MutationOf(mutation: string?): string
+	return if mutation and AnimalsConfig.Mutations[mutation] then mutation else "Normal"
+end
+
+-- "Bear", "Gold Bear"
+function AnimalsConfig.DisplayName(animalId: string, mutation: string?): string
+	local animal = AnimalsConfig.Animals[animalId]
+	local prefix = AnimalsConfig.Mutations[AnimalsConfig.MutationOf(mutation)].Name
+	local name = if animal then animal.Name else animalId
+	return if prefix ~= "" then `{prefix} {name}` else name
+end
+
+-- Its model (ReplicatedStorage.Assets.Animals.<mutation>, or the Normal one if that mutation has none).
+function AnimalsConfig.Template(animalId: string, mutation: string?): Model?
+	local animal = AnimalsConfig.Animals[animalId]
+	local folder = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Animals")
+	if not animal or not folder then
+		return nil
+	end
+	local mutated = folder:FindFirstChild(AnimalsConfig.MutationOf(mutation))
+	local normal = folder:FindFirstChild("Normal")
+	return (mutated and mutated:FindFirstChild(animal.Model)) or (normal and normal:FindFirstChild(animal.Model)) or nil
+end
+
+-- Its scale on the plot at this weight: like ClimbForAnimals, its model's own size times its rolled one.
+function AnimalsConfig.PlotScale(_animalId: string, template: Model, weight: number?): number
+	return template:GetScale() * AnimalsConfig.ShownScale(weight)
+end
+
+-- How big it looks for its size (the real size clamped to MinShown-MaxShown).
+function AnimalsConfig.ShownScale(weight: number?): number
+	return math.clamp(weight or 1, AnimalsConfig.Size.MinShown, AnimalsConfig.Size.MaxShown)
+end
+
+-- What its size does to its income and sell value (1 for a normal one).
+function AnimalsConfig.ValueMultiplier(weight: number?): number
+	local earning = AnimalsConfig.Size.Earning
+	local size = weight or 1
+	if size <= 0 then
+		return 0
+	elseif size <= earning.Cut then
+		return size ^ earning.Below
+	end
+	return (size / earning.Cut) ^ earning.Above * earning.Cut ^ earning.Below
+end
+
+-- How many times as long its egg takes to grow (1 up to HatchTime.Flat).
+function AnimalsConfig.HatchMultiplier(weight: number?): number
+	local settings = AnimalsConfig.Size.HatchTime
+	local size = weight or 1
+	if size <= settings.Flat then
+		return 1
+	elseif size <= settings.Mid then
+		return (size / settings.Flat) ^ settings.MidExponent
+	end
+	return math.min((size / settings.Mid) ^ settings.HighExponent * settings.HighMultiplier, settings.Max)
+end
+
+-- How high above the plot floor this animal model's pivot sits with its feet on the floor (FloorGap), or for a
+-- swimmer, SwimHeight over it.
+function AnimalsConfig.GroundHeight(animalId: string, model: Model): number
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	local pivotAboveBottom = model:GetPivot().Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
+	local plot = AnimalsConfig.Plot
+	return pivotAboveBottom + (if plot.Swimmers[animalId] then plot.SwimHeight else plot.FloorGap)
+end
+
+-- What its size does to its value, counting growth from feeding one for one: baseWeight is its size before its
+-- first bite (feedingConfig), so a fed animal is worth its rolled size's value times how much it's grown since
+-- (twice the size, twice the money). Without one (never fed) it's just ValueMultiplier.
+function AnimalsConfig.GrownMultiplier(weight: number?, baseWeight: number?): number
+	if not baseWeight or baseWeight <= 0 then
+		return AnimalsConfig.ValueMultiplier(weight)
+	end
+	return AnimalsConfig.ValueMultiplier(baseWeight) * math.max(weight or baseWeight, 0) / baseWeight
+end
+
+-- What this animal earns a second at this size and mutation (animals saved before sizes count as 1); baseWeight
+-- is its size before feeding, if it's been fed (GrownMultiplier). Never below $1/s. Under $100 it keeps one
+-- decimal, so every bite of feeding shows ($5 -> $5.1 -> $5.2...); above that it's whole dollars.
+function AnimalsConfig.Income(animalId: string, weight: number?, mutation: string?, baseWeight: number?): number
+	local animal = AnimalsConfig.Animals[animalId]
+	if not animal then
+		return 0
+	end
+	local mutationMultiplier = AnimalsConfig.Mutations[AnimalsConfig.MutationOf(mutation)].Multiplier
+	local income = animal.CashPerSecond * AnimalsConfig.GrownMultiplier(weight, baseWeight) * mutationMultiplier * AnimalsConfig.IncomeMultiplier
+	income = if income < 100 then math.round(income * 10) / 10 else math.round(income)
+	return math.max(income, 1)
+end
+
+-- "$5/s", "$5.4/s", "$1.2K/s"
+function AnimalsConfig.IncomeText(income: number): string
+	if income < 100 and income % 1 ~= 0 then
+		return `${string.format("%.1f", income)}/s`
+	end
+	return `${NumberShortner(income)}/s`
+end
+
+-- "0.003 kg", "0.85 kg", "27.4 kg", "10,925 kg"
+function AnimalsConfig.WeightText(animalId: string, weight: number?): string
+	local animal = AnimalsConfig.Animals[animalId]
+	local kg = (animal and AnimalsConfig.Size.BaseKg[animal.Rarity] or 1) * (weight or 1) ^ 3
+	if kg < 0.1 then
+		return `{string.format("%.3f", kg)} kg` -- tiny ones would read 0.00
+	elseif kg < 10 then
+		return `{string.format("%.2f", kg)} kg`
+	elseif kg < 100 then
+		return `{string.format("%.1f", kg)} kg`
+	end
+	local whole = tostring(math.round(kg)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return `{whole} kg`
+end
+
+return AnimalsConfig

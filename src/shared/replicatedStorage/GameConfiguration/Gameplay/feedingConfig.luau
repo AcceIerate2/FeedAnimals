@@ -15,14 +15,14 @@ local FeedingConfig = {}
 	- Size: MaxFruits times its size before feeding to the SizePower.
 ]]
 FeedingConfig.Rarities = {
-	Common = { EatPerSecond = 20, MaxFruits = 150 },
-	Uncommon = { EatPerSecond = 40, MaxFruits = 400 },
-	Rare = { EatPerSecond = 80, MaxFruits = 1_000 },
-	Epic = { EatPerSecond = 160, MaxFruits = 2_500 },
-	Legendary = { EatPerSecond = 320, MaxFruits = 6_000 },
+	Common = { EatPerSecond = 30, MaxFruits = 150 },
+	Uncommon = { EatPerSecond = 60, MaxFruits = 400 },
+	Rare = { EatPerSecond = 110, MaxFruits = 1_000 },
+	Epic = { EatPerSecond = 220, MaxFruits = 2_500 },
+	Legendary = { EatPerSecond = 450, MaxFruits = 6_000 },
 }
 FeedingConfig.Interval = 0.25 -- seconds per bite (each bite eats EatPerSecond times this)
-FeedingConfig.FullGrowth = 1 -- fully fed = twice its size before its first bite (and twice its $/s), growing with every bite
+FeedingConfig.FullGrowth = 2 -- fully fed = three times its size before its first bite (and three times its $/s), growing with every bite
 FeedingConfig.SizePower = 0.75
 FeedingConfig.MutationPower = 0.5 -- a Gold (x2) one eats ~1.4x as fast and needs ~1.4x as much; Diamond (x8) ~2.8x
 
@@ -58,7 +58,7 @@ FeedingConfig.Hand = {
 	CrumbSpeed = 6, -- ...flying out at up to this many studs/s...
 	CrumbLife = 0.55, -- ...falling and fading out over this many seconds
 	CrumbColors = { Color3.fromRGB(255, 244, 214), Color3.fromRGB(226, 38, 52) }, -- the inside and the skin
-	Sound = nil :: string?, -- a crunch each bite: the name of a Sound in SoundService.src.Sfx.General (nil = none)
+	Sound = "Crunch" :: string?, -- a crunch each bite: the name of a Sound in SoundService.src.Sfx.General (nil = none)
 }
 
 FeedingConfig.FullSound = "Accept" -- NotificationSounds when it's fully fed

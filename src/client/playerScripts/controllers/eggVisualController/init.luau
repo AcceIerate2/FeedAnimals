@@ -37,7 +37,8 @@ function EggVisualController:setup(egg: Instance)
 	mesh.CanCollide, mesh.CanQuery, mesh.CanTouch = false, false, false
 	mesh.CastShadow = false
 	mesh.Massless = true
-	local held = egg.Parent ~= nil and egg.Parent:IsA("Tool")
+	-- In hand, or carried over a player's head (CarryService): welded on, like a tool's.
+	local held = egg.Parent ~= nil and egg.Parent:IsA("Tool") or egg:GetAttribute("Carried") == true
 	mesh.Anchored = not held
 	local record = {
 		Mesh = mesh,
@@ -95,10 +96,12 @@ function EggVisualController:fly(egg: BasePart, record): boolean
 	end
 	local alpha = (workspace:GetServerTimeNow() - start) / (egg:GetAttribute("FlightTime") or 1)
 	local from, to = egg:GetAttribute("FlightFrom"), egg:GetAttribute("FlightTo")
+	-- It lands facing forwards (BossService: towards the last zone); the whole-turn tumble ends back on that.
+	local facing = CFrame.Angles(0, egg:GetAttribute("FlightFacing") or 0, 0)
 	if alpha >= 1 or not from or not to then
 		record.Landed = true
 		if to then
-			egg.CFrame = CFrame.new(to)
+			egg.CFrame = CFrame.new(to) * facing
 		end
 		return false
 	end
@@ -106,7 +109,7 @@ function EggVisualController:fly(egg: BasePart, record): boolean
 	local spin = egg:GetAttribute("FlightSpin") or Vector3.zero
 	local height = egg:GetAttribute("FlightHeight") or 0
 	local position = from:Lerp(to, alpha) + Vector3.new(0, height * 4 * alpha * (1 - alpha), 0)
-	egg.CFrame = CFrame.new(position) * CFrame.Angles(spin.X * alpha, spin.Y * alpha, spin.Z * alpha)
+	egg.CFrame = CFrame.new(position) * facing * CFrame.Angles(spin.X * alpha, spin.Y * alpha, spin.Z * alpha)
 	return true
 end
 

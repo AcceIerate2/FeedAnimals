@@ -3,9 +3,9 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
+local Signal = require(ReplicatedStorage.src.Packages.Signal)
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
@@ -17,6 +17,7 @@ local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.G
 local animalEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.animalEffectsConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -- Essentials
 local random = Random.new()
@@ -30,16 +31,7 @@ local function setCashShown(gui: BillboardGui, amount: number)
 	gui.Collect.Visible = true
 end
 
-local function failed(message: string)
-	return {
-		Status = false,
-		NotificationData = {
-			Message = message,
-			Color = Color3.fromRGB(255, 0, 0),
-			Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-		},
-	}
-end
+local failed = notificationConfig.Failed
 
 -- A copy of the animal's model at this scale, ready to be shown: nothing collides or gets in the way, and it's
 -- anchored unless it's going in a tool.
@@ -66,12 +58,15 @@ local AnimalService = knit.CreateService({
 	Client = {
 		AnimalsEarned = knit.CreateSignal(), -- ({ [uid]: cash }) to the owner each payout, for the "+$5" over each animal
 		Collected = knit.CreateSignal(), -- (touchPart) to everyone when a plot's cash is collected, for its press
+		Notify = knit.CreateSignal(), -- (notificationData): a hatched animal couldn't go out on their full plot
 	},
 	Config = animalsConfig,
+	CashCollected = Signal.new(), -- (player, amount) whenever they collect their cash button (TutorialService)
 	Models = {}, -- [player]: { [uid]: the animal on their plot }
 	CashButtons = {}, -- [plot]: the label over its cash button
 	LastCollect = {}, -- [player]: os.clock() of their last collect
 	HeldTools = {}, -- [uid]: true while a just-hatched animal's tool waits for its reveal to reach them
+	FaceOwner = {}, -- [uid]: true while a just-hatched animal is put out (it starts facing them, as its reveal did)
 })
 
 -- Client Exposed Methods
@@ -89,18 +84,39 @@ end
 
 -- Public Methods
 -- Adds the animal to their backpack (saved straight away). Its tool shows up after toolDelay seconds (a hatched
--- animal's reveal flying to them first). weight: its egg's size (animalsConfig.Size); without one it's normal.
+-- animal's reveal playing first). weight: its egg's size (animalsConfig.Size); without one it's normal.
 -- mutation: its egg's (animalsConfig.Mutations); without one it's Normal.
-function AnimalService:GiveAnimal(player: Player, animalId: string, toolDelay: number?, weight: number?, mutation: string?): string
+-- placeAt: put it out on their plot there instead once toolDelay is up (a hatched animal lands where its egg
+-- was); if their plot's full it goes in their backpack after all.
+function AnimalService:GiveAnimal(
+	player: Player,
+	animalId: string,
+	toolDelay: number?,
+	weight: number?,
+	mutation: string?,
+	placeAt: Vector3?
+): string
 	assert(self.Config.Animals[animalId], `[AnimalService] No animal {animalId}`)
 	local uid = HttpService:GenerateGUID(false)
-	if toolDelay and toolDelay > 0 then
+	if (toolDelay and toolDelay > 0) or placeAt then
 		self.HeldTools[uid] = true
-		task.delay(toolDelay, function()
+		task.delay(toolDelay or 0, function()
 			self.HeldTools[uid] = nil
-			if player.Parent == Players then
-				self:syncTools(player)
+			if player.Parent ~= Players then
+				return
 			end
+			if placeAt then
+				self.FaceOwner[uid] = true
+				local placed = self:SetActive(player, uid, true, placeAt)
+				self.FaceOwner[uid] = nil
+				if not placed.Status and placed.NotificationData then
+					self.Client.Notify:Fire(player, notificationConfig.Make(
+						`Plot {notificationConfig.Bad("Full")}! Sent To {notificationConfig.Highlight("Backpack")}`,
+						"Generic"
+					))
+				end
+			end
+			self:syncTools(player)
 		end)
 	end
 	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
@@ -126,7 +142,7 @@ function AnimalService:SetActive(player: Player, uid: string, active: boolean, s
 		spot = nil
 	end
 	if active and self:countActive(player) >= self.PlotService:GetMaxAnimals(player) then
-		return failed("Your plot is full! Upgrade it to keep more animals out.")
+		return failed(`Plot {notificationConfig.Bad("Full")}!`)
 	end
 
 	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
@@ -276,8 +292,16 @@ function AnimalService:spawnAnimal(player: Player, uid: string, spot: Vector3?)
 		then Vector3.new(spot.X, area.Center.Y, spot.Z)
 		else PlotArea.RandomPoint(area, plotConfig.EdgeMargin, random)
 	start = Vector3.new(start.X, area.Center.Y + height, start.Z)
-	-- Facing the plot's gate (then it wanders off from there).
-	animal:PivotTo(CFrame.new(start) * PlotArea.GateFacing(plot))
+	-- Facing the plot's gate (then it wanders off from there); a just-hatched one faces its owner, as its reveal
+	-- did, so it takes the reveal's place without turning.
+	local facing = PlotArea.GateFacing(plot)
+	local character = self.FaceOwner[uid] and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local look = if root then (root.Position - start) * Vector3.new(1, 0, 1) else Vector3.zero
+	if look.Magnitude > 0.05 then
+		facing = CFrame.lookAt(Vector3.zero, look)
+	end
+	animal:PivotTo(CFrame.new(start) * facing)
 	animal:SetAttribute("WalkOut", fromSpot)
 	animal:SetAttribute("AnimalUid", uid)
 	animal:SetAttribute("AnimalId", saved.Animal)
@@ -537,6 +561,7 @@ function AnimalService:collect(player: Player)
 	if gui then
 		self.Client.Collected:FireAll(gui.Parent)
 	end
+	self.CashCollected:Fire(player, amount)
 end
 
 function AnimalService:updateCashButton(player: Player)

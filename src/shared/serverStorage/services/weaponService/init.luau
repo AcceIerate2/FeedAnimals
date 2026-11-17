@@ -2,16 +2,15 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
-local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local PvpArea = require(ReplicatedStorage.src.utility.pvpArea)
 
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 
@@ -22,15 +21,10 @@ local rangeLeeway = 3 -- studs a moving target may have got away by when the swi
 
 -- Helper Functions
 local function notify(message: string, success: boolean)
-	local sounds = SoundService.src.Sfx.NotificationSounds
-	return {
-		Status = success,
-		NotificationData = {
-			Message = message,
-			Color = if success then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 0, 0),
-			Sound = if success then sounds.Accept else sounds.Decline,
-		},
-	}
+	return if success then notificationConfig.Succeeded(message) else notificationConfig.Failed(message)
+end
+local function rarityOf(weapon): string
+	return if weapon.Exclusive then "Exclusive" else weapon.Rarity
 end
 
 -->
@@ -102,15 +96,17 @@ function WeaponService:Buy(player: Player, weaponId: string)
 		return self:Equip(player, weaponId)
 	end
 	if weapon.Exclusive then
-		return notify(`The {weapon.Name} is Robux only!`, false)
+		return notify(`{notificationConfig.Highlight("Robux")} Only!`, false)
 	end
-	if not self.CashService:CanAfford(player, weapon.Price) then
-		return notify(`You need ${NumberShortner(weapon.Price)} to buy the {weapon.Name}!`, false)
+	-- Free on its tutorial step (tutorialConfig).
+	local price = if self.TutorialService:IsFree(player, `Weapon:{weaponId}`) then 0 else weapon.Price
+	if not self.CashService:CanAfford(player, price) then
+		return notify(`Need {notificationConfig.Cash(price, "Bad")}!`, false)
 	end
 
-	self.CashService:ManipulatePlayerCash(player, -weapon.Price, "Addition")
+	self.CashService:ManipulatePlayerCash(player, -price, "Addition")
 	self:GiveWeapon(player, weaponId)
-	return notify(`You bought the {weapon.Name}!`, true)
+	return notificationConfig.Succeeded(`Purchased {notificationConfig.Rarity(weapon.Name, rarityOf(weapon))}!`, "Accept")
 end
 
 function WeaponService:Equip(player: Player, weaponId: string)
@@ -119,9 +115,7 @@ function WeaponService:Equip(player: Player, weaponId: string)
 	end
 	self.DataService:GetValueObject(player, "EquippedWeapon"):Set(weaponId)
 	self:giveTool(player)
-	local response = notify(`Equipped the {self.Config.Get(weaponId).Name}!`, true)
-	response.NotificationData.Sound = SoundService.src.Sfx.NotificationSounds.Generic -- equipping, not a reward
-	return response
+	return notificationConfig.Succeeded(`Equipped {notificationConfig.Rarity(self.Config.Get(weaponId).Name, rarityOf(self.Config.Get(weaponId)))}`, "Generic") -- equipping, not a reward
 end
 -- A swing from the client: counts if they're holding their weapon, it's off cooldown and the boss is in reach.
 function WeaponService:Hit(player: Player, boss: Model)
@@ -326,6 +320,7 @@ function WeaponService:KnitInit()
 	self.BossService = knit.GetService("BossService")
 	self.StatUpgradeService = knit.GetService("StatUpgradeService")
 	self.MonetizationService = knit.GetService("MonetizationService")
+	self.TutorialService = knit.GetService("TutorialService")
 	self:registerProducts()
 	self:publishPreviews()
 

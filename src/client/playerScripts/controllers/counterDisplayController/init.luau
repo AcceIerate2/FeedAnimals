@@ -1,4 +1,5 @@
 -- Roblox Services
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -205,9 +206,28 @@ function CounterDisplayController:floatAmount(counter, change: number)
 	end)
 end
 
--- All at once: the sound, the number popping and glowing, sparkles and the "+1.5K", while it counts up.
+-- The counter's particles (config.Burst) bursting out of your character.
+function CounterDisplayController:burst(counter)
+	local name = counter.Settings.Burst
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local vfx = assets and assets:FindFirstChild("Vfx")
+	local template = name and vfx and vfx:FindFirstChild(name)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not template or not template:IsA("ParticleEmitter") or not root then
+		return
+	end
+	local emitter = template:Clone()
+	emitter.Parent = root
+	emitter:Emit(config.Burst.Count)
+	Debris:AddItem(emitter, config.Burst.Life)
+end
+
+-- All at once: the sound, the number popping and glowing, sparkles, particles and the "+1.5K", while it counts up.
 function CounterDisplayController:gain(counter, change: number)
 	playSound(counter.GainSound)
+	self:burst(counter)
+	knit.GetController("CelebrationController"):CenterPopup(`+{self:format(counter, change)}`, counter.Settings.GainColor)
 	self:pop(counter, 1.22)
 	self:glow(counter)
 	self:sparkle(counter)
@@ -267,6 +287,7 @@ function CounterDisplayController:onChanged(counter, value: number, passive: boo
 	local sinceLastGain = now - counter.LastGain
 	counter.LastGain = now
 	if sinceLastGain < config.Gain.Cooldown then
+		playSound(counter.GainSound) -- every earned gain is heard (each its own copy, so they overlap)
 		self:countTo(counter, value, config.CountTime)
 		self:pop(counter, 1.1)
 		return

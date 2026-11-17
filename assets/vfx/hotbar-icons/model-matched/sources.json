@@ -1,0 +1,128 @@
+[
+    {
+        "zone":  "meadow",
+        "names":  [
+                      "Bunny",
+                      "Frog",
+                      "GuineaPig",
+                      "Hamster",
+                      "MuscovyDuck",
+                      "Quokka",
+                      "Snail",
+                      "Turtle"
+                  ],
+        "source":  "C:\\Users\\Accel\\Downloads\\Projects\\FeedAnimals\\assets\\vfx\\hotbar-icons\\model-matched\\meadow-v3.png"
+    },
+    {
+        "zone":  "farm",
+        "names":  [
+                      "AustralianCattleDog",
+                      "Cat",
+                      "Chicken",
+                      "Cow",
+                      "Goat",
+                      "GoldenRetriever",
+                      "Horse",
+                      "Yak"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-0fca315e-4e1c-441c-bc89-0327e47da321.png"
+    },
+    {
+        "zone":  "nuclear",
+        "names":  [
+                      "Bat",
+                      "Chupacabra",
+                      "Crocodile",
+                      "Hyena",
+                      "Lizard",
+                      "Pigeon",
+                      "Snake",
+                      "TripleCobra"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-7795619b-4ec0-4afa-8329-f53d9da27b21.png"
+    },
+    {
+        "zone":  "desert",
+        "names":  [
+                      "Caracal",
+                      "Cobra",
+                      "Jackal",
+                      "Kangaroo",
+                      "Lion",
+                      "Llama",
+                      "Ostrich",
+                      "Zebra"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-d91dd123-8d99-4cd3-bae4-bf5dbbf1611d.png"
+    },
+    {
+        "zone":  "snow",
+        "names":  [
+                      "Akita",
+                      "Bear",
+                      "Fenrir",
+                      "Mammoth",
+                      "Owl",
+                      "PolarBear",
+                      "Seal",
+                      "Wolf"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-16dbb008-57fb-49c2-a2c7-c8fe845528dd.png"
+    },
+    {
+        "zone":  "candy",
+        "names":  [
+                      "BichonFrise",
+                      "Capybara",
+                      "Jackalope",
+                      "Kitsune",
+                      "Koala",
+                      "Parrot",
+                      "Pony",
+                      "Unicorn"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-e20069c4-3b5d-47d8-bcd2-e9a6eda033dc.png"
+    },
+    {
+        "zone":  "lava",
+        "names":  [
+                      "Amphiptere",
+                      "Ankylosaurus",
+                      "Gallimimus",
+                      "Lindworm",
+                      "Spinosaurus",
+                      "TRex",
+                      "Triceratops",
+                      "Velociraptor"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-e0beb3fc-efda-43aa-b724-7f4ea18503b5.png"
+    },
+    {
+        "zone":  "ocean",
+        "names":  [
+                      "Anglerfish",
+                      "Blobfish",
+                      "Crab",
+                      "Goldfish",
+                      "Jellyfish",
+                      "Shark",
+                      "Swordfish",
+                      "Whale"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-77f40a90-4536-4eb3-9275-5ceb704edd0a.png"
+    },
+    {
+        "zone":  "space",
+        "names":  [
+                      "Brachiosaurus",
+                      "Bull",
+                      "Elephant",
+                      "Giraffe",
+                      "Gorilla",
+                      "Mosasaurus",
+                      "Raiju",
+                      "Tiger"
+                  ],
+        "source":  "C:\\Users\\Accel\\.codex\\generated_images\\01a1d9f5-30e2-7200-875e-f0c0f30ce82e\\exec-f8babd76-dbae-47ed-a3b8-d4bb926858ac.png"
+    }
+]

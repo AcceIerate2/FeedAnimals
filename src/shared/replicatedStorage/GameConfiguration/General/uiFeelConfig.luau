@@ -35,5 +35,4 @@ UiFeelConfig.HealthBar = {
 UiFeelConfig.Toggles = {
 	Time = 0.18,
 }
-
 return UiFeelConfig

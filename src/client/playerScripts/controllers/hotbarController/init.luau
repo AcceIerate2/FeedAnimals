@@ -7,6 +7,9 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
 local ViewportFraming = require(ReplicatedStorage.src.utility.viewportFraming)
+local SlotText = require(ReplicatedStorage.src.utility.inventorySlotText)
+local Tooltip = require(ReplicatedStorage.src.utility.inventoryTooltip)
+local MutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
 
 -- Config
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
@@ -14,6 +17,8 @@ local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.f
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local config = require(ReplicatedStorage.src.GameConfiguration.General.hotbarConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local animalIcons = require(ReplicatedStorage.src.GameConfiguration.General.animalIconsConfig)
+local eggIcons = require(ReplicatedStorage.src.GameConfiguration.General.eggIconsConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
@@ -116,6 +121,37 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 	local kind = animalId or (egg and egg.Animal)
 	local animal = kind and animalsConfig.Animals[kind]
 	local rarityColor = animal and rarityColors[animal.Rarity] or rarityColors.Common
+	local image = kind and (eggId and eggIcons[kind] or animalIcons[kind])
+	if image then
+		local preview = Instance.new("ImageLabel")
+		preview.Name = "AnimalIcon"
+		preview.BackgroundTransparency = 1
+		preview.Position = UDim2.fromScale(.04, 0)
+		preview.Size = UDim2.fromScale(.92, .70)
+		preview.Image = image
+		preview.ScaleType = Enum.ScaleType.Fit
+		preview.Parent = extras
+		local label = self:makeLabel(extras, "AnimalName", {Top=.65,Bottom=.83}, 10)
+		label.TextColor3 = rarityColor
+		label.TextStrokeTransparency = 0
+		label.RichText = true
+		label.TextScaled = true
+		local stats = self:makeLabel(extras, "Stats", {Top=.83,Bottom=1}, 9)
+		stats.RichText = true
+		stats.TextScaled = true
+		stats.TextColor3 = Color3.new(1,1,1)
+		stats.TextStrokeTransparency = 0
+		local function update()
+			label.Text, stats.Text = SlotText.ForTool(tool)
+			MutationBadge.Set(extras, SlotText.Mutation(tool))
+		end
+		update()
+		table.insert(dressed.Connections, tool:GetPropertyChangedSignal("Name"):Connect(update))
+		table.insert(dressed.Connections, tool:GetAttributeChangedSignal("Weight"):Connect(update))
+		table.insert(dressed.Connections, tool:GetAttributeChangedSignal("Fullness"):Connect(update))
+		table.insert(dressed.Connections, tool:GetAttributeChangedSignal("Mutation"):Connect(update))
+		return
+	end
 	local style = config.Label
 	-- Eggs have no income line, so their name takes its room too.
 	local nameArea = if animalId then style.NameArea else { Top = style.NameArea.Top, Bottom = style.IncomeArea.Bottom }
@@ -170,8 +206,10 @@ function HotbarController:watch(value: Instance)
 		return
 	end
 	local slot = value.Parent
+	Tooltip.Bind(slot,function() return value.Value end)
 	self:dress(slot, value.Value)
 	value.Changed:Connect(function()
+		Tooltip.Hide()
 		self:dress(slot, value.Value)
 	end)
 end

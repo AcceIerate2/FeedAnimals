@@ -1,13 +1,15 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+
+-- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -->
 local GiftService = knit.CreateService({
@@ -28,14 +30,7 @@ function GiftService:newGiftRequest(player: Player, otherPlayerUserId: number, p
 
 	local otherPlayer = Players:GetPlayerByUserId(otherPlayerUserId)
 	if not otherPlayer then
-		return {
-			Status = false,
-			NotificationData = {
-				Message = "Player Left.",
-				Color = Color3.fromRGB(255, 0, 0),
-				Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-			},
-		}
+		return notificationConfig.Failed(`Player {notificationConfig.Bad("Left")}!`)
 	end
 
 	local exists = self.Queue[player]
@@ -44,14 +39,7 @@ function GiftService:newGiftRequest(player: Player, otherPlayerUserId: number, p
 			return { Status = true } -- same request, ignore duplicate click
 		end
 
-		return {
-			Status = false,
-			NotificationData = {
-				Message = "You already have a pending gift. Finish or cancel it first.",
-				Color = Color3.fromRGB(255, 170, 0),
-				Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-			},
-		}
+		return notificationConfig.Failed(`Gift Already {notificationConfig.Highlight("Pending")}!`)
 	end
 
 	self.Queue[player] = {

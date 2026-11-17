@@ -11,11 +11,13 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Utility
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
+-- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
+
 -- Sfx
 local MonetizationSounds =
 	SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("MonetizationSounds") :: Folder
 local promptSfx = MonetizationSounds:WaitForChild("Prompt") :: Sound
-local purchaseSfx = MonetizationSounds:WaitForChild("PurchaseSuccess") :: Sound
 
 -->
 local MonetizationController = knit.CreateController({
@@ -60,11 +62,7 @@ function MonetizationController:getMonetizationItemInfo(monetizationType: "Produ
 end
 
 function MonetizationController:purchased()
-	self.NotificationController:Push({
-		Message = `Thanks for your <font color="rgb(157, 255, 0)">purchase</font>! :D`,
-		Color = Color3.fromRGB(255, 255, 255),
-		Sound = purchaseSfx,
-	})
+	self.NotificationController:Push(notificationConfig.Make(`Thanks For Your {notificationConfig.Good("Purchase")}!`, "Accept"))
 end
 
 function MonetizationController:promptPurchase(purchaseType: string, id: number)

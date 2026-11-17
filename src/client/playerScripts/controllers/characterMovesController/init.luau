@@ -1,4 +1,5 @@
 -- Roblox Services
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +13,7 @@ local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zon
 
 -- Essentials
 local player = Players.LocalPlayer
+local random = Random.new()
 local blend = weaponsConfig.SwingBlend
 local knockback = zonesConfig.Knockback
 local rad = math.rad
@@ -87,7 +89,44 @@ local CharacterMovesController = knit.CreateController({
 function CharacterMovesController:PlaySwing(character: Model?, weaponId: string)
 	if character == player.Character then
 		self.Local = { At = workspace:GetServerTimeNow(), Weapon = weaponId }
+		self:whoosh(character)
 	end
+end
+
+-- The swing's whoosh (weaponsConfig.SwingSound) from the character, heard by those nearby.
+function CharacterMovesController:whoosh(character: Model?)
+	local settings = weaponsConfig.SwingSound
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not settings or settings.Id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "SwingWhoosh"
+	sound.SoundId = settings.Id
+	sound.Volume = settings.Volume
+	sound.RollOffMaxDistance = settings.MaxDistance
+	sound.PlaybackSpeed = random:NextNumber(settings.PitchMin, settings.PitchMax)
+	sound.Parent = root
+	sound:Play()
+	Debris:AddItem(sound, 3)
+end
+
+-- Everyone else's swings (the server sets SwingAt on their character) whoosh on this screen too.
+function CharacterMovesController:watchSwings(other: Player)
+	if other == player then
+		return
+	end
+	local function watch(character: Model)
+		character:GetAttributeChangedSignal("SwingAt"):Connect(function()
+			if character:GetAttribute("SwingAt") then
+				self:whoosh(character)
+			end
+		end)
+	end
+	if other.Character then
+		watch(other.Character)
+	end
+	other.CharacterAdded:Connect(watch)
 end
 
 -- Private Methods
@@ -154,6 +193,12 @@ end
 
 -- LifeCycle
 function CharacterMovesController:KnitStart()
+	for _, other in Players:GetPlayers() do
+		self:watchSwings(other)
+	end
+	Players.PlayerAdded:Connect(function(other: Player)
+		self:watchSwings(other)
+	end)
 	-- After the characters' own animations, before physics, so it's on top of them this frame.
 	RunService.PreSimulation:Connect(function()
 		local camera = workspace.CurrentCamera

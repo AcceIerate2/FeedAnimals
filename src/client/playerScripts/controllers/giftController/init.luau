@@ -1,7 +1,6 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local Signal = require(ReplicatedStorage.src.Packages.Signal)
@@ -9,6 +8,9 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+
+-- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -->
 local GiftController = knit.CreateController({
@@ -32,8 +34,8 @@ function GiftController:pushNotification(notificationData)
 
 	self.NotificationController:Push({
 		Message = notificationData.Message,
-		Color = notificationData.NotificationColor,
-		Sound = notificationData.NotificationSound,
+		Color = notificationData.Color or notificationData.NotificationColor,
+		Sound = notificationData.Sound or notificationData.NotificationSound,
 	})
 end
 
@@ -61,14 +63,7 @@ function GiftController:gift(otherPlayerUserId: number)
 
 	local otherPlayer = Players:GetPlayerByUserId(otherPlayerUserId)
 	if not otherPlayer then
-		self:pushNotification({
-			Message = "Player Left.",
-			Color = Color3.fromRGB(255, 0, 0),
-			Sound = SoundService:WaitForChild("src")
-				:WaitForChild("Sfx")
-				:WaitForChild("NotificationSounds")
-				:WaitForChild("Decline"),
-		})
+		self:pushNotification(notificationConfig.Make(`Player {notificationConfig.Bad("Left")}!`, "Decline"))
 		return
 	end
 

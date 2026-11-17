@@ -37,6 +37,8 @@ function Notifications:showNotification(notificationData, id: number)
 	notificationCard.LayoutOrder = -id
 
 	local label = notificationCard:WaitForChild("Label") :: TextLabel
+	-- Rich text: the message is white with its key words coloured (notificationConfig).
+	label.RichText = true
 	utility.updateText(label, notificationData.Message)
 	utility.updateTextColor(label, notificationData.Color or Color3.fromRGB(255, 255, 255))
 

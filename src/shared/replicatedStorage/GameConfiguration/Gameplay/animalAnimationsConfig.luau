@@ -151,6 +151,24 @@ AnimalAnimationsConfig.Animals = {
 	Gallimimus = Sets.Gallimimus,
 	-- Others
 	Snail = Sets.Snail,
+	-- From Animal Pack 4.0 (2026-11-15): the same rigs as the sets above (quadrupeds and dogs, birds, fish, serpents).
+	Quokka = Sets.FourLegs,
+	Yak = Sets.FourLegs,
+	AustralianCattleDog = Sets.FourLegs,
+	Hyena = Sets.FourLegs,
+	Chupacabra = Sets.FourLegs,
+	Jackal = Sets.FourLegs,
+	Caracal = Sets.FourLegs,
+	Akita = Sets.FourLegs,
+	Fenrir = Sets.FourLegs,
+	BichonFrise = Sets.FourLegs,
+	Jackalope = Sets.FourLegs,
+	Raiju = Sets.FourLegs,
+	MuscovyDuck = Sets.TwoLegs,
+	Lindworm = Sets.Snake,
+	Amphiptere = Sets.Snake,
+	Blobfish = Sets.Fish,
+	Anglerfish = Sets.Fish,
 }
 
 -- Public Methods

@@ -1,27 +1,15 @@
 -- Roblox Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
--- Utility
-local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
-
 -- Config
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local statUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.statUpgradeConfig)
 
 -- Helper Functions
-local function failed(message: string)
-	return {
-		Status = false,
-		NotificationData = {
-			Message = message,
-			Color = Color3.fromRGB(255, 0, 0),
-			Sound = SoundService.src.Sfx.NotificationSounds.Decline,
-		},
-	}
-end
+local failed = notificationConfig.Failed
 
 -->
 local StatUpgradeService = knit.CreateService({
@@ -56,17 +44,18 @@ function StatUpgradeService:Upgrade(player: Player, statName: string)
 	local name = stat.DisplayName or statName
 	local level = self:GetLevel(player, statName)
 	if level >= stat.MaxLevel then
-		return failed(`Your {name} is already maxed!`)
+		return failed(`{notificationConfig.Highlight(name)} Maxed!`)
 	end
 	-- Health only goes as high as their Max Health allows.
 	if level >= self:GetLevelLimit(player, statName) then
 		local capName = self.Config.Stats[stat.CappedBy].DisplayName or stat.CappedBy
-		return failed(`Upgrade your {capName} to buy more {name}!`)
+		return failed(`Upgrade {notificationConfig.Highlight(capName)} First!`)
 	end
 
-	local cost = self.Config.GetCost(statName, level)
+	-- Free on its tutorial step (tutorialConfig).
+	local cost = if self.TutorialService:IsFree(player, `Stat:{statName}`) then 0 else self.Config.GetCost(statName, level)
 	if not self.CashService:CanAfford(player, cost) then
-		return failed(`You need ${NumberShortner(cost)} to upgrade your {name}!`)
+		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
 
 	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
@@ -74,16 +63,11 @@ function StatUpgradeService:Upgrade(player: Player, statName: string)
 	self:applyMultipliers(player)
 	if stat.Kind == "Health" then
 		self:applyHealth(player, true)
+	elseif stat.Kind == "Carry" then
+		knit.GetService("CarryService"):refresh(player)
 	end
 
-	return {
-		Status = true,
-		NotificationData = {
-			Message = `{name} upgraded to <font color="rgb(120, 235, 80)">{self.Config.FormatValue(statName, level + 1)}</font>!`,
-			Color = Color3.fromRGB(255, 255, 255),
-			Sound = SoundService.src.Sfx.NotificationSounds.Generic,
-		},
-	}
+	return notificationConfig.Succeeded(`{notificationConfig.Highlight(name)} Upgraded! {notificationConfig.Good(self.Config.FormatValue(statName, level + 1))}`, "Generic")
 end
 
 -- The highest level of this stat they can buy right now (Health: what their Max Health allows).
@@ -122,6 +106,7 @@ function StatUpgradeService:KnitInit()
 	self.DataService = knit.GetService("DataService")
 	self.CashService = knit.GetService("CashService")
 	self.WalkSpeedService = knit.GetService("WalkSpeedService")
+	self.TutorialService = knit.GetService("TutorialService")
 
 	self.PlayerService.CharacterAdded:Connect(function(player: Player, character: Model)
 		self:applyMultipliers(player)

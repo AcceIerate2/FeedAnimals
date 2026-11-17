@@ -41,6 +41,22 @@ local functions = {
 		knit.GetController("TreeController"):RequestRobuxUpgrade()
 	end,
 
+	StopWatering = function()
+		knit.GetController("WateringController"):Stop()
+	end,
+
+	ClaimWateringBoost = function(button)
+		knit.GetController("WateringController"):ClaimBoost(button)
+	end,
+
+	ClaimOfflineFruits = function()
+		knit.GetController("OfflineFruitsController"):Claim()
+	end,
+
+	DoubleOfflineFruits = function()
+		knit.GetController("OfflineFruitsController"):Double()
+	end,
+
 	RobuxUpgradePlot = function()
 		knit.GetController("PlotController"):RequestRobuxUpgrade()
 	end,
@@ -59,6 +75,14 @@ local functions = {
 
 	UpgradeMaxHealth = function()
 		knit.GetController("StatUpgradeController"):Upgrade("MaxHealth")
+	end,
+
+	UpgradeMaxCarry = function()
+		knit.GetController("StatUpgradeController"):Upgrade("MaxCarry")
+	end,
+
+	SkipTutorial = function()
+		knit.GetController("TutorialController"):Skip()
 	end,
 
 	ToggleSlowMode = function()
@@ -100,12 +124,28 @@ local functions = {
 		knit.GetController("AnimalSelectController"):Feed()
 	end,
 
+	CloseAnimalPanel = function()
+		knit.GetController("AnimalSelectController"):Close()
+	end,
+
 	SellSelected = function()
 		knit.GetController("SellController"):SellSelected()
 	end,
 
 	ToggleSellCard = function(button)
 		knit.GetController("SellController"):ToggleCard(button.Name)
+	end,
+
+	IndexSelect = function(button)
+		knit.GetController("IndexController"):Select(button:GetAttribute("AnimalId"))
+	end,
+
+	IndexClaim = function()
+		knit.GetController("IndexController"):ClaimReward()
+	end,
+
+	IndexClaimAll = function(button)
+		knit.GetController("IndexController"):ClaimZone(button:GetAttribute("ZoneId"))
 	end,
 }
 

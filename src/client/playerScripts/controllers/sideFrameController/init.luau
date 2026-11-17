@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Utility
+local fitCanvas = require(ReplicatedStorage.src.utility.fitCanvas)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 
 -- Config
@@ -168,6 +169,11 @@ function SideFrameController:KnitInit()
 		self.Frames[name] = frame
 		self.DefaultPositions[frame] = frame.Position
 		self:hideFrame(frame)
+		-- Its list scrolls all the way down to its last card.
+		local list = frame:FindFirstChild("List")
+		if list and list:IsA("ScrollingFrame") then
+			fitCanvas(list)
+		end
 	end
 end
 

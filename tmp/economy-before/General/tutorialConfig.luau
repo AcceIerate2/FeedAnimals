@@ -1,0 +1,129 @@
+--[[
+	The new-player tutorial (TutorialService saves which step they're on; TutorialController shows it).
+	Each step: its Objective (what to do) typed out in the one label at the top of the screen
+	(StarterGui.Tutorial.Text) and kept up to date there, until its Goal is done.
+
+	Goal:
+		"KillBoss": help kill Zone's boss.
+		"PickUpEgg": be carrying a boss egg (CarryService).
+		"BringHome": bring a carried egg out of the zones (it's in their egg inventory).
+		"PlaceEgg": place an egg on their plot. That egg grows in TutorialGrowTime instead of its usual time.
+		"HatchEgg": have an animal out on their plot (a hatched one lands there once its reveal's done).
+		"Water": have Amount Fruits (watering their tree).
+		"Feed": feed any animal.
+		"UpgradeTree": get their tree to Level.
+		"UpgradeStat": get Stat (statUpgradeConfig) to Level.
+		"BuyWeapon": own Weapon (weaponsConfig id).
+	Free: what's free while they're on this step (TutorialService:IsFree): "Tree", "Stat:<name>", "Weapon:<id>".
+	WaitForCash (BuyWeapon): the step stays hidden (no text, beam or highlight) until their Cash reaches the
+		weapon's Price, then it types out and guides them to it. They pay for it.
+	Beam: what the guide beam points at from their character (TutorialController):
+		"Boss" (Zone's boss, or its spawn while it's dead), "BossEgg" (the nearest egg on the ground in Zone),
+		"Home" (their plot's spawn), "PlacedEgg" (an egg growing on their plot), "TreeChair", "Animal" (one of theirs),
+		"TreeSign", "UpgradeStand", "WeaponStand".
+	Highlight: a button to light up (everything else dimmed) while Panel is open: Path from StarterGui (the panel's
+	ScreenGui first). "{Weapon}"/"{Stat}" in it are the step's own. PriceLabel: a label on it that reads "FREE".
+]]
+local TutorialConfig = {}
+
+TutorialConfig.Enabled = true
+TutorialConfig.SkipIfHasAnimals = true -- saves from before the tutorial (they have animals) skip it
+TutorialConfig.RestartInStudio = true -- true: every Studio playtest starts the tutorial again (for testing it)
+TutorialConfig.TutorialGrowTime = 5 -- seconds their tutorial egg takes to grow
+TutorialConfig.CheckInterval = 0.5 -- seconds between the server's checks of their objective
+
+-- The typewriter.
+TutorialConfig.Typewriter = {
+	CharsPerSecond = 45,
+	PunctuationPause = 0.18, -- extra seconds after . ! ? ,
+	BlipEvery = 2, -- a blip sound every this many letters
+	Blip = { Sound = "UI/Tick", Volume = 0.25, PitchMin = 0.95, PitchMax = 1.15 }, -- SoundService.src.Sfx/<Sound>
+}
+
+TutorialConfig.Sounds = {
+	StepDone = "NotificationSounds/Accept", -- an objective done
+}
+
+-- The guide beam (ReplicatedStorage.Assets.Vfx.TutorialBeam: a placeholder until the real texture's in).
+TutorialConfig.Beam = {
+	Template = "TutorialBeam",
+	RefreshInterval = 0.25, -- seconds between looks for its target (eggs land, animals walk around)
+	HideWithin = 8, -- studs: once they're this close to the target, the beam goes away
+}
+
+TutorialConfig.Highlight = { Padding = 8 }
+
+TutorialConfig.Steps = {
+	{
+		Goal = "KillBoss",
+		Zone = "Zone1",
+		Beam = "Boss",
+		Objective = "Follow the arrows and defeat the Bunny",
+	},
+	{
+		Goal = "PickUpEgg",
+		Zone = "Zone1",
+		Beam = "BossEgg",
+		Objective = "Grab an Egg the Boss Dropped",
+	},
+	{
+		Goal = "BringHome",
+		Beam = "Home",
+		Objective = "Carry the egg out of the zone to keep it",
+	},
+	{
+		Goal = "PlaceEgg",
+		Beam = "Home",
+		Objective = "Click on your plot to place your egg",
+	},
+	{
+		Goal = "HatchEgg",
+		Beam = "PlacedEgg",
+		Objective = "Hatch your egg when it's ready",
+	},
+	{
+		Goal = "Water",
+		Amount = 60,
+		Beam = "TreeChair",
+		Objective = "Sit by your tree to water it: {Fruits}/{Amount} Fruits",
+	},
+	{
+		Goal = "Feed",
+		Beam = "Animal",
+		Objective = "Walk up to your animal and press Feed",
+		Highlight = { Panel = "AnimalSelect", Path = { "AnimalSelect", "Holder", "Panel", "Feed" } },
+	},
+	{
+		Goal = "UpgradeTree",
+		Level = 2,
+		Free = "Tree",
+		Beam = "TreeSign",
+		Objective = "Upgrade your tree",
+	},
+	{
+		Goal = "UpgradeStat",
+		Stat = "Damage",
+		Level = 2,
+		Free = "Stat:Damage",
+		Beam = "UpgradeStand",
+		Objective = "Go to the Upgrade stand and upgrade your Damage",
+		Highlight = {
+			Panel = "Upgrade",
+			Path = { "Panels", "Upgrade", "Content", "{Stat}", "Upgrade" },
+			PriceLabel = { "Panels", "Upgrade", "Content", "{Stat}", "Price" },
+		},
+	},
+	{
+		Goal = "BuyWeapon",
+		Weapon = "WoodenClub",
+		WaitForCash = true, -- hidden until they can afford it, then it shows and guides them there
+		Beam = "WeaponStand",
+		Objective = "You can afford the Wooden Club! Buy it at the Weapon stand",
+		Highlight = {
+			Panel = "Weapon",
+			Path = { "Panels", "Weapon", "?", "{Weapon}", "BuyCash" },
+		},
+	},
+}
+
+return TutorialConfig

@@ -13,6 +13,6 @@ MusicConfig.SoundTracks = {
 }
 
 MusicConfig.DefaultVolume = 0.35
-MusicConfig.Enabled = false -- false: no background music, and no Music toggle in the top bar
+MusicConfig.Enabled = true -- false: no background music, and no Music toggle in the top bar
 
 return MusicConfig
