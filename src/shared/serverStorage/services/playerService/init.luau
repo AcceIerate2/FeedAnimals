@@ -37,8 +37,14 @@ function PlayerService:load(player: Player)
 		return
 	end
 
-	-- DataService
-	self.DataService:ConnectProfile(player, profile.Data)
+	-- DataService (a failure here would leave their screen waiting forever for Synced: kick with the reason instead)
+	local connected, connectError = pcall(self.DataService.ConnectProfile, self.DataService, player, profile.Data)
+	if not connected then
+		warn(`[PlayerService] Couldn't load {player.Name}'s data: {connectError}`)
+		self:unload(player)
+		player:Kick("Your data failed to load - please rejoin")
+		return
+	end
 	playerDisconnectFunctions.dataServiceDisconnectFunction = {
 		Function = self.DataService.DisconnectProfile,
 		Args = { self.DataService, player },
@@ -57,10 +63,13 @@ function PlayerService:load(player: Player)
 	}
 
 	-- Gamepasses
-	self.MonetizationService:loadGamepasses(player)
+	local passesLoaded, passError = pcall(self.MonetizationService.loadGamepasses, self.MonetizationService, player)
+	if not passesLoaded then
+		warn(`[PlayerService] Gamepasses for {player.Name}: {passError}`) -- (not worth stopping their load over)
+	end
 
-	-- BadgeService
-	self.BadgeService:awardWelcomeBadges(player)
+	-- BadgeService (in the background: a slow badge request mustn't hold up their loading)
+	task.spawn(self.BadgeService.awardWelcomeBadges, self.BadgeService, player)
 	if player.Parent ~= Players or self.DisconnectFunctions[player] ~= playerDisconnectFunctions then
 		return
 	end

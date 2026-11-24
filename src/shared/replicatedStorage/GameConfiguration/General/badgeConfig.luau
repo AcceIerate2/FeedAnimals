@@ -23,7 +23,7 @@ badgesConfig.Bosses = {
 	Zone9 = 3392526213518238, -- Spinosaurus
 }
 
-badgesConfig.FirstHatch = 2254304217459824 -- hatch your first egg
-badgesConfig.FullyFed = 1187061712200907 -- feed an animal until it's full
+badgesConfig.FirstHatch = 0 -- hatch your first egg (off: badge 2254304217459824 is disabled on Roblox)
+badgesConfig.FullyFed = 0 -- feed an animal until it's full (off: badge 1187061712200907 is disabled on Roblox)
 
 return badgesConfig

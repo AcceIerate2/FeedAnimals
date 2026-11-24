@@ -56,9 +56,9 @@ function ProfileStoreService:newSession(player: Player)
 		profile:EndSession()
 	end
 
-	-- Fresh data in Studio and for the test account: a deep COPY of the template. (Handing them the template
-	-- itself made it their live data, so whatever they earned became every new player's starting data.)
-	if RunService:IsStudio() or player.UserId == 12029229177 then
+	-- Fresh data every Studio playtest: a deep COPY of the template. (Handing out the template itself made it the
+	-- player's live data, so whatever they earned became every new player's starting data.)
+	if RunService:IsStudio() then
 		profile.Data = deepCopy(self.Config.DataTemplate)
 	end
 
