@@ -8,17 +8,29 @@ IndexConfig.CardShade = { Top = 0.25, Bottom = 0.5 }
 -- How far each card's camera sits from its animal, in animal sizes (smaller = bigger animal in the card).
 IndexConfig.PreviewDistance = 1.05
 IndexConfig.CommonColor = Color3.fromRGB(145, 145, 145)
--- One-time collection bonuses; independent of watering boosts and animal mutations.
+-- The "Unlocked: 12/72" bar turns into a green CLAIM ALL button while any found animal's reward is waiting.
+IndexConfig.ClaimAll = {
+	Top = Color3.fromRGB(180, 255, 90),
+	Bottom = Color3.fromRGB(50, 210, 0),
+	Backing = Color3.fromRGB(40, 170, 0), -- behind the book icon
+	Text = "CLAIM ALL! (%d)",
+	Claiming = "CLAIMING...",
+}
+-- The red number on the HUD's Index button: how many found animals have a reward waiting (99+ past 99).
+IndexConfig.BadgeMax = 99
+-- One-time collection bonuses. Cash: like ClimbForAnimals, each animal's first discovery pays CashSeconds of its own
+-- income (so a rebalance of animal income carries it along). Fruits: each zone's budget, split across its animals.
+IndexConfig.CashSeconds = 100
 IndexConfig.Rewards = {
-	Zone1 = { Cash = 500, Fruits = 100 },
-	Zone2 = { Cash = 4_000, Fruits = 300 },
-	Zone3 = { Cash = 25_000, Fruits = 900 },
-	Zone4 = { Cash = 150_000, Fruits = 2_000 },
-	Zone5 = { Cash = 750_000, Fruits = 5_000 },
-	Zone6 = { Cash = 4_000_000, Fruits = 10_000 },
-	Zone7 = { Cash = 15_000_000, Fruits = 25_000 },
-	Zone8 = { Cash = 60_000_000, Fruits = 60_000 },
-	Zone9 = { Cash = 250_000_000, Fruits = 150_000 },
+	Zone1 = { Fruits = 100 },
+	Zone2 = { Fruits = 300 },
+	Zone3 = { Fruits = 900 },
+	Zone4 = { Fruits = 2_000 },
+	Zone5 = { Fruits = 5_000 },
+	Zone6 = { Fruits = 10_000 },
+	Zone7 = { Fruits = 25_000 },
+	Zone8 = { Fruits = 60_000 },
+	Zone9 = { Fruits = 150_000 },
 }
 
 IndexConfig.Zones = {
@@ -33,9 +45,10 @@ IndexConfig.Zones = {
 	Zone9 = { Name = "Space", Image = "rbxassetid://119364503203146" },
 }
 
--- Split each zone's reward budget across first-time animal discoveries.
+-- Each animal's first-discovery reward.
 IndexConfig.AnimalRewards = {}
 local zones = require(script.Parent.Parent.Gameplay.zonesConfig)
+local animals = require(script.Parent.Parent.Gameplay.animalsConfig)
 for _, zone in zones.Zones do
 	local ids = {}
 	for id in zones.EggOdds(zone) do table.insert(ids, id) end
@@ -44,7 +57,7 @@ for _, zone in zones.Zones do
 	for position, id in ids do
 		IndexConfig.AnimalRewards[id] = {
 			Zone = zone.Zone,
-			Cash = math.floor(budget.Cash / #ids) + (if position <= budget.Cash % #ids then 1 else 0),
+			Cash = animals.Animals[id].CashPerSecond * IndexConfig.CashSeconds,
 			Fruits = math.floor(budget.Fruits / #ids) + (if position <= budget.Fruits % #ids then 1 else 0),
 		}
 	end

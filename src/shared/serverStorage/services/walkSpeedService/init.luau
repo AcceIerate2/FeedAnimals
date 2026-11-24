@@ -10,6 +10,7 @@ local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
 -- Config
 local walkSpeedConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.walkSpeedConfig)
+local statUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.statUpgradeConfig)
 
 -->
 -- Sets each player's Humanoid.WalkSpeed from their Speed upgrade, and caps it while Slow Mode
@@ -32,7 +33,7 @@ end
 
 -- Public Methods
 function WalkSpeedService:GetWalkSpeed(player: Player): number
-	local walkSpeed = self.Config.BaseWalkSpeed * self.StatUpgradeService:GetMultiplier(player, "Speed")
+	local walkSpeed = statUpgradeConfig.GetWalkSpeed(self.StatUpgradeService:GetLevel(player, "Speed"))
 	if self.SlowMode[player] then
 		return math.min(walkSpeed, self.Config.SlowModeSpeed)
 	end

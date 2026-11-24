@@ -16,7 +16,8 @@
 		"UpgradeTree": get their tree to Level.
 		"UpgradeStat": get Stat (statUpgradeConfig) to Level.
 		"BuyWeapon": own Weapon (weaponsConfig id).
-	Free: what's free while they're on this step (TutorialService:IsFree): "Tree", "Stat:<name>", "Weapon:<id>".
+	Free: what costs just TutorialConfig.Price while they're on this step (TutorialService:IsFree): "Tree",
+		"Stat:<name>", "Weapon:<id>". Nothing is free: its button says "$1".
 	WaitForCash (BuyWeapon): the step stays hidden (no text, beam or highlight) until their Cash reaches the
 		weapon's Price, then it types out and guides them to it. They pay for it.
 	Beam: what the guide beam points at from their character (TutorialController):
@@ -24,7 +25,7 @@
 		"Home" (their plot's spawn), "PlacedEgg" (an egg growing on their plot), "TreeChair", "Animal" (one of theirs),
 		"TreeSign", "CashButton" (their plot's cash button), "UpgradeStand", "WeaponStand".
 	Highlight: a button to light up (everything else dimmed) while Panel is open: Path from StarterGui (the panel's
-	ScreenGui first). "{Weapon}"/"{Stat}" in it are the step's own. PriceLabel: a label on it that reads "FREE".
+	ScreenGui first). "{Weapon}"/"{Stat}" in it are the step's own. PriceLabel: a label on it that reads the tutorial price ("$1").
 ]]
 -- Config
 local notificationConfig = require(script.Parent.notificationConfig)
@@ -61,6 +62,15 @@ TutorialConfig.Beam = {
 }
 
 TutorialConfig.Highlight = { Padding = 8 }
+-- Where the tutorial text sits (its TUTORIAL title rides on top of it): as high as it goes with the title on screen
+-- and the text under the top bar buttons, from phones to 4K (the pixels are for that bar, the share for the title).
+-- This overrides the Position of StarterGui.Tutorial.Text: move it here.
+TutorialConfig.TextPosition = UDim2.new(0.5, 0, 0.026, 48)
+-- While the tutorial's text shows, notifications drop to just under it, this share of the screen's height below it.
+TutorialConfig.NotificationGap = 0.015
+
+TutorialConfig.Price = 1 -- cash a step's deal costs (Free on a step, and the first tree): never free
+TutorialConfig.PriceText = "$1" -- what its button says
 
 TutorialConfig.Steps = {
 	{
@@ -91,28 +101,28 @@ TutorialConfig.Steps = {
 		Objective = `{go("Hatch")} your egg when it's ready`,
 	},
 	{
-		Goal = "Water",
-		Amount = 60,
-		Beam = "TreeChair",
-		Objective = `Sit by {go("your tree")} to water it: ` .. good("{Fruits}/{Amount}") .. " Fruits",
-	},
-	{
-		Goal = "Feed",
-		FillWith = 60, -- the Fruits from the Water step fill the animal right up (just on this step)
-		Beam = "Animal",
-		Objective = `Walk up to your animal and press {go("Feed")} until it's {good("full")}`,
-		Highlight = { Panel = "AnimalSelect", Path = { "AnimalSelect", "Holder", "Panel", "Feed" } },
-	},
-	{
 		Goal = "CollectCash",
 		Beam = "CashButton",
 		Objective = `Your animal made {good("cash")}! Step on the {go("cash button")} to collect it`,
 	},
 	{
 		Goal = "UpgradeTree",
-		Level = 2, -- the first tree upgrade is free for everyone (treesConfig)
+		Level = 1, -- the Berry Bush: Cost 1 (treesConfig), the tutorial price
 		Beam = "TreeSign",
-		Objective = `{go("Upgrade")} your tree`,
+		Objective = `{go("Unlock")} your first tree for {good("$1")}`,
+	},
+	{
+		Goal = "Water",
+		Amount = 30,
+		Beam = "TreeChair",
+		Objective = `Sit by {go("your tree")} to water it: ` .. good("{Fruits}/{Amount}") .. " Fruits",
+	},
+	{
+		Goal = "Feed",
+		FillWith = 30, -- the Fruits from the Water step fill the animal right up (just on this step)
+		Beam = "Animal",
+		Objective = `Walk up to your animal and press {go("Feed")} until it's {good("full")}`,
+		Highlight = { Panel = "AnimalSelect", Path = { "AnimalSelect", "Holder", "Panel", "Feed" } },
 	},
 	{
 		Goal = "UpgradeStat",
@@ -123,8 +133,8 @@ TutorialConfig.Steps = {
 		Objective = `Go to the {go("Upgrade stand")} and upgrade your {good("Damage")}`,
 		Highlight = {
 			Panel = "Upgrade",
+			-- (The button says $1 by itself: StatUpgradeController.)
 			Path = { "Panels", "Upgrade", "Content", "{Stat}", "Upgrade" },
-			PriceLabel = { "Panels", "Upgrade", "Content", "{Stat}", "Price" },
 		},
 	},
 	{
@@ -138,6 +148,15 @@ TutorialConfig.Steps = {
 			Path = { "Panels", "Weapon", "?", "{Weapon}", "BuyCash" },
 		},
 	},
+}
+
+-- After the tutorial: whenever they can afford a weapon they don't own yet (the cheapest one, bought with cash), the
+-- beam points to the Weapon stand and, in the Weapon panel, its buy button is highlighted. No text: the tutorial's
+-- BuyWeapon step above is the only time it's explained.
+TutorialConfig.WeaponGuide = {
+	Enabled = true,
+	Beam = "WeaponStand",
+	Highlight = { Panel = "Weapon", Path = { "Panels", "Weapon", "?", "{Weapon}", "BuyCash" } },
 }
 
 return TutorialConfig

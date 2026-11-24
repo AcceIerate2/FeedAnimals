@@ -14,6 +14,8 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Utility
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
+local GamepadAim = require(ReplicatedStorage.src.utility.gamepadAim)
+local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.gamepadConfig)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
@@ -25,11 +27,14 @@ local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.Gener
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local animalSelectConfig = require(ReplicatedStorage.src.GameConfiguration.General.animalSelectConfig)
 local animalIcons = require(ReplicatedStorage.src.GameConfiguration.General.animalIconsConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
 local walkConfig = animalsConfig.Plot
+local avoidConfig = walkConfig.Avoid
+local flat = Vector3.new(1, 0, 1)
 local random = Random.new()
 local earnedPopup = animalEffectsConfig.EarnedPopup
 local collectEffect = animalEffectsConfig.CollectEffect
@@ -80,12 +85,15 @@ local function turnToward(state, look: Vector3, deltaTime: number): number
 end
 
 -->
--- Animals on plots wandering around (each client moves them itself: walk to a spot, stand a moment playing
--- their idle, pick another), animal tools (clicking puts the animal out on your plot), and the Animals side
+-- Animals on your plot wandering around like ClimbForAnimals' (each client moves its own player's: a straight walk
+-- at a steady speed to a spot with room, stand a moment playing their idle, pick another); animals on other plots stand spread out
+-- evenly, playing their idle (nothing to move each frame); animal tools (clicking puts the animal out on your plot), and the Animals side
 -- frame: the animals out on your plot (Unequip puts one back in your hotbar), Equip Best and more slots.
 local AnimalController = knit.CreateController({
 	Name = "AnimalController",
 	Walking = {}, -- [animal model]: its walk state
+	Mine = {}, -- this frame: the walk states of the animals on your plot
+	DirtyPlots = {}, -- [plot]: its animals changed (another player's: set standing where they were placed)
 	Rows = {}, -- [uid]: its row in the Animals frame
 	ButtonColors = {}, -- [cash button TouchPart]: its own colour, to snap back to
 	ButtonFlashes = {}, -- [cash button TouchPart]: its latest darkening (a quick second collect restarts it)
@@ -153,7 +161,12 @@ function AnimalController:addAnimal(animal: Instance)
 	local _, yaw = pivot:ToOrientation()
 	local box = animal:GetExtentsSize() -- its real size on the plot (its rolled size included)
 	local size = math.max(box.X, box.Y, box.Z)
+	local plot = animal.Parent and animal.Parent.Parent
 	self.Walking[animal] = {
+		Model = animal,
+		Plot = plot,
+		Uid = tostring(animal:GetAttribute("AnimalUid") or animal.Name),
+		Radius = math.max(box.X, box.Z) / 2 * avoidConfig.RadiusShare,
 		Area = { Center = center, Half = half },
 		Position = pivot.Position,
 		Height = pivot.Position.Y,
@@ -168,6 +181,9 @@ function AnimalController:addAnimal(animal: Instance)
 	}
 	if animal:GetAttribute("WalkOut") then
 		self:pickTarget(self.Walking[animal])
+	end
+	if plot then
+		self.DirtyPlots[plot] = true
 	end
 	self:showInfo(animal)
 
@@ -197,7 +213,7 @@ function AnimalController:applyWeight(animal: Model)
 	if not state or not template then
 		return
 	end
-	local scale = animalsConfig.PlotScale(animalId, template, animal:GetAttribute("Weight") :: number?)
+	local scale = animalsConfig.PlotScale(animalId, template, animal:GetAttribute("Weight") :: number?, animal:GetAttribute("BaseWeight") :: number?)
 	if math.abs(animal:GetScale() - scale) <= scale * 1e-4 then
 		return
 	end
@@ -213,6 +229,7 @@ function AnimalController:applyWeight(animal: Model)
 	animal:PivotTo(CFrame.new(state.Position) * CFrame.Angles(0, state.Yaw, 0))
 	local grown = animal:GetExtentsSize()
 	state.Speed = walkConfig.Speed * math.clamp(math.max(grown.X, grown.Y, grown.Z) / 4, 1, walkConfig.MaxSpeedScale)
+	state.Radius = math.max(grown.X, grown.Z) / 2 * avoidConfig.RadiusShare
 	local root = animal.PrimaryPart or animal:FindFirstChildWhichIsA("BasePart", true)
 	local old = root and root:FindFirstChild("InfoLabel")
 	if old then
@@ -273,9 +290,46 @@ function AnimalController:showInfo(animal: Model)
 	attachment.Parent = root
 end
 
+-- A spot to walk to: of a few random ones, the one with the most room from the others (where they are, and
+-- where they're heading).
 function AnimalController:pickTarget(state)
-	local point = PlotArea.RandomPoint(state.Area, walkConfig.EdgeMargin, random)
-	state.Target = Vector3.new(point.X, state.Height, point.Z)
+	local best, bestRoom = nil, -math.huge
+	for _ = 1, avoidConfig.TargetTries do
+		local point = PlotArea.RandomPoint(state.Area, walkConfig.EdgeMargin, random)
+		local room = math.huge
+		for _, other in self.Mine do
+			if other ~= state then
+				local reach = other.Radius + state.Radius
+				room = math.min(room, ((point - other.Position) * flat).Magnitude - reach)
+				if other.Target then
+					room = math.min(room, ((point - other.Target) * flat).Magnitude - reach)
+				end
+			end
+		end
+		if room > bestRoom then
+			best, bestRoom = point, room
+		end
+	end
+	state.Target = Vector3.new(best.X, state.Height, best.Z)
+	-- Like ClimbForAnimals: one straight walk there at a steady speed, decided now (nothing changes on the way),
+	-- turning to face it over the first moment.
+	local look = (state.Target - state.Position) * flat
+	state.From = state.Position
+	state.WalkStart = os.clock()
+	state.WalkTime = look.Magnitude / state.Speed
+	state.FromYaw = state.Yaw
+	state.ToYaw = if look.Magnitude > 0.05 then math.atan2(-look.X, -look.Z) else state.Yaw
+end
+
+-- Another player's animals: they stand where their owner put them (where the server placed them), playing their idle.
+function AnimalController:layoutPlot(plot: Instance)
+	for _, state in self.Walking do
+		if state.Plot == plot and state.Model.Parent and not state.Parked then
+			state.Target = nil
+			state.Parked = true
+			self.AnimalAnimationController:SetMoving(state.Model, false)
+		end
+	end
 end
 
 -- Its height this frame: on the floor, or for a swimmer bobbing gently over it.
@@ -299,7 +353,7 @@ function AnimalController:follow(animal: Model, state, root: BasePart, deltaTime
 		local speed = state.Speed * feedingConfig.Follow.SpeedMultiplier
 		if toGoal.Magnitude > 0.2 then
 			state.Position += toGoal.Unit * math.min(speed * deltaTime, toGoal.Magnitude)
-			self.AnimalAnimationController:SetMoving(animal, true, speed)
+			self.AnimalAnimationController:SetMoving(animal, true, nil, walkConfig.WalkAnimationSpeed)
 		else
 			self.AnimalAnimationController:SetMoving(animal, false)
 		end
@@ -359,31 +413,59 @@ function AnimalController:walk(animal: Model, state, deltaTime: number, now: num
 		return
 	end
 
-	local toTarget = (state.Target - state.Position) * Vector3.new(1, 0, 1)
-	local distance = toTarget.Magnitude
-	if distance < 0.5 then
+	if not state.Target or not state.From then
+		self:pickTarget(state)
+	end
+	-- Straight there at a steady speed (no easing), facing it after the first TurnTime seconds.
+	local elapsed = now - state.WalkStart
+	local along = if state.WalkTime > 0 then math.clamp(elapsed / state.WalkTime, 0, 1) else 1
+	state.Position = state.From:Lerp(state.Target, along)
+	local turn = math.clamp(elapsed / walkConfig.TurnTime, 0, 1)
+	state.Yaw = state.FromYaw + ((state.ToYaw - state.FromYaw + math.pi) % (math.pi * 2) - math.pi) * turn
+	if along >= 1 then
+		state.Target, state.From = nil, nil
 		state.PauseLeft = random:NextNumber(walkConfig.PauseTime.Min, walkConfig.PauseTime.Max)
 		self.AnimalAnimationController:SetMoving(animal, false)
+		place()
 		return
 	end
-
-	-- Turns toward where it's going, slowing down for sharp turns and as it arrives.
-	local turn = turnToward(state, toTarget, deltaTime)
-	local speed = state.Speed * math.clamp(distance / 2, 0.4, 1) * math.clamp(1 - math.abs(turn) / math.pi, 0.3, 1)
-	state.Position += toTarget.Unit * math.min(speed * deltaTime, distance)
-	self.AnimalAnimationController:SetMoving(animal, true, speed)
+	-- Its walk plays at its normal speed, like ClimbForAnimals.
+	self.AnimalAnimationController:SetMoving(animal, true, nil, walkConfig.WalkAnimationSpeed)
 	place()
 end
 
 function AnimalController:step(deltaTime: number)
-	local camera = workspace.CurrentCamera
-	local cameraPosition = camera and camera.CFrame.Position
-	local now = os.clock()
+	local myPlot = self.PlotController:GetPlot()
+	local mine = self.Mine
+	table.clear(mine)
 	for animal, state in self.Walking do
 		if not animal.Parent then
 			self.Walking[animal] = nil
-		elseif not cameraPosition or (state.Position - cameraPosition).Magnitude <= walkConfig.MaxMoveDistance then
-			self:walk(animal, state, deltaTime, now)
+			if state.Plot then
+				self.DirtyPlots[state.Plot] = true
+			end
+		elseif state.Plot == myPlot then
+			if state.Parked then -- (spread out before your plot was known)
+				state.Parked = false
+				state.PauseLeft = random:NextNumber(0, walkConfig.PauseTime.Max)
+			end
+			table.insert(mine, state)
+		end
+	end
+	-- Other plots only change when an animal comes or goes.
+	for plot in self.DirtyPlots do
+		self.DirtyPlots[plot] = nil
+		if plot ~= myPlot then
+			self:layoutPlot(plot)
+		end
+	end
+
+	local camera = workspace.CurrentCamera
+	local cameraPosition = camera and camera.CFrame.Position
+	local now = os.clock()
+	for _, state in mine do
+		if not cameraPosition or (state.Position - cameraPosition).Magnitude <= walkConfig.MaxMoveDistance then
+			self:walk(state.Model, state, deltaTime, now)
 		end
 	end
 end
@@ -485,14 +567,40 @@ function AnimalController:makeRow(uid: string, saved): Frame
 	row.AnimalName.Text = richName(saved.Animal, saved.Mutation)
 	row.AnimalName.TextColor3 = rarityColors[animal.Rarity] or rarityColors.Common
 	row.Burst:AddTag("SpinningRays")
+	-- The box behind its picture is its rarity colour (lighter at the top), and a mutated one wears its mutation's
+	-- badge in the card's top-right corner.
+	local box = row:FindFirstChild("IconBox")
+	local tint = box and box:FindFirstChild("Gradient")
+	if tint and tint:IsA("UIGradient") then
+		local look = animalSelectConfig.Card
+		local color = if animal.Rarity == "Common" then look.CommonColor else rarityColors[animal.Rarity] or look.CommonColor
+		tint.Rotation = 90
+		tint.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), look.TopLighten), color:Lerp(Color3.new(), look.BottomDarken))
+	end
+	local badge = mutationBadge.Set(row, saved.Mutation)
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.fromScale(1 - 0.1 / 3, 0.1) -- inside the card's margin (0.1 of its height on every side)
+	badge.Size = UDim2.fromScale(0.08, 0.24) -- square on the 3:1 card
+	badge.ZIndex = 9
 	local button = row.Equip
 	button:SetAttribute("Type", "Action")
 	button:SetAttribute("Action", "ToggleAnimal")
 	button:SetAttribute("AnimalUid", uid)
 	button:AddTag("GuiButton")
+	-- Feed it straight from here (AnimalSelectController:FeedFromList): no hunting for it on a crowded plot.
+	local feed = row:FindFirstChild("Feed")
+	if feed then
+		feed:SetAttribute("Type", "Action")
+		feed:SetAttribute("Action", "FeedFromList")
+		feed:SetAttribute("AnimalUid", uid)
+		feed:AddTag("GuiButton")
+	end
 	self:makePreview(row, saved.Animal, saved.Mutation)
 	row.Parent = self.List
 	self.ButtonsController:Link(button)
+	if feed then
+		self.ButtonsController:Link(feed)
+	end
 	return row
 end
 
@@ -503,6 +611,9 @@ function AnimalController:refreshFrame()
 	for uid, row in self.Rows do
 		if not animals[uid] or not animals[uid].Active then
 			self.ButtonsController:Destroy(row.Equip)
+			if row:FindFirstChild("Feed") then
+				self.ButtonsController:Destroy(row.Feed)
+			end
 			row:Destroy()
 			self.Rows[uid] = nil
 		end
@@ -527,6 +638,7 @@ function AnimalController:refreshFrame()
 		local look = if animal.Active then self.ButtonLooks.Unequip else self.ButtonLooks.Equip
 		row.Equip.Label.Text = if animal.Active then "Unequip" else "Equip"
 		colorButton(row.Equip, look.Gradient, look.Depth)
+		row:SetAttribute("Full", feedingConfig.Fullness(animal) >= 1)
 		row.Burst.Visible = animal.Active
 		row:SetAttribute("Equipped", animal.Active)
 		if animal.Active then
@@ -546,6 +658,8 @@ function AnimalController:refreshFrame()
 		self.Rows[entry.Uid].LayoutOrder = index
 	end
 
+	self:refreshFeedButtons()
+
 	local plot = self.PlotController:GetPlot()
 	local level = plot and plot:GetAttribute("PlotLevel") or 1
 	local maxAnimals = plotUpgradeConfig.GetLevel(level).MaxAnimals
@@ -554,6 +668,44 @@ function AnimalController:refreshFrame()
 	self.Frame.Header.BuyEquipSlot.Label.Text = if nextLevel
 		then `+{nextLevel.MaxAnimals - maxAnimals} EQUIP [${NumberShortner(nextLevel.Cost)}]`
 		else "MAX SLOTS"
+end
+
+-- Whether you could start feeding right now, as FeedingService checks it: you have Fruits and you're standing on
+-- your plot. (A row's own animal also has to have room: its Full attribute.)
+function AnimalController:canFeed(): boolean
+	local fruits = self.DataController:GetValue("Fruits")
+	if typeof(fruits) ~= "number" or fruits <= 0 then
+		return false
+	end
+	local plot = self.PlotController:GetPlot()
+	local area = plot and PlotArea.Get(plot)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return area ~= nil and root ~= nil and PlotArea.Contains(area, root.Position)
+end
+
+-- Each row's Feed button only shows when feeding it would work (not full, you have Fruits, you're on your plot).
+-- Without it, Unequip moves into its spot (the left one), so there's never a gap.
+function AnimalController:refreshFeedButtons()
+	local able = self:canFeed()
+	for _, row in self.Rows do
+		local feed = row:FindFirstChild("Feed")
+		if not feed then
+			continue
+		end
+		local shown = able and not row:GetAttribute("Full")
+		if row:GetAttribute("FeedShown") == shown then
+			continue -- unchanged: leave Unequip alone (it may be mid hover bounce)
+		end
+		row:SetAttribute("FeedShown", shown)
+		feed.Visible = shown
+		local equip = row.Equip
+		local home = row:GetAttribute("EquipHome")
+		if typeof(home) ~= "UDim2" then
+			home = equip.Position
+			row:SetAttribute("EquipHome", home)
+		end
+		equip.Position = if shown then home else feed.Position
+	end
 end
 
 -- Cash button -----------------------------------------------------------------------------------------------
@@ -575,15 +727,27 @@ function AnimalController:playCollect(touchPart: BasePart)
 	end)
 end
 
--- Where the mouse points on your plot's floor (nil off your plot: the animal goes anywhere on it).
-function AnimalController:pointerSpot(): Vector3?
+-- On a touch screen there's no pointer: the animal goes where they tap.
+local function usingTouch(): boolean
+	return UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+end
+
+-- Where the mouse (or a tap, at that screen point) points on your plot's floor; nil off your plot.
+function AnimalController:pointerSpot(tap: Vector2?): Vector3?
 	local plot = self.PlotController:GetPlot()
 	local area = plot and PlotArea.Get(plot)
 	if not area then
 		return nil
 	end
+	-- A controller has no pointer: just in front of them.
+	if not tap and GamepadAim.Using() then
+		local ahead = GamepadAim.Spot(gamepadConfig.PlaceDistance)
+		local spot = ahead and Vector3.new(ahead.X, area.Center.Y, ahead.Z)
+		return if spot and PlotArea.Contains(area, spot, walkConfig.EdgeMargin) then spot else nil
+	end
+	local camera = workspace.CurrentCamera
 	local mouse = UserInputService:GetMouseLocation()
-	local ray = workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)
+	local ray = if tap then camera:ScreenPointToRay(tap.X, tap.Y) else camera:ViewportPointToRay(mouse.X, mouse.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { player.Character }
@@ -603,7 +767,7 @@ function AnimalController:showPreview(tool: Tool)
 	end
 	local ghost = template:Clone()
 	ghost.Name = "AnimalPlacementPreview"
-	ghost:ScaleTo(animalsConfig.PlotScale(animalId, template, tool:GetAttribute("Weight") :: number?))
+	ghost:ScaleTo(animalsConfig.PlotScale(animalId, template, tool:GetAttribute("Weight") :: number?, tool:GetAttribute("BaseWeight") :: number?))
 	for _, part in ghost:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
@@ -616,7 +780,7 @@ function AnimalController:showPreview(tool: Tool)
 	-- Standing on the floor (or swimming over it) like AnimalService puts it out.
 	local lift = animalsConfig.GroundHeight(animalId, ghost)
 	self.PreviewConnection = RunService.RenderStepped:Connect(function()
-		local spot = self:pointerSpot()
+		local spot = if usingTouch() then nil else self:pointerSpot()
 		if not spot then
 			ghost.Parent = nil
 			return
@@ -639,7 +803,17 @@ function AnimalController:hidePreview()
 	end
 end
 
--- Clicking while holding an animal (a tool in the hotbar) puts it out on your plot, where you're pointing.
+-- Puts the held animal out there; off your plot it says so rather than putting it somewhere random.
+function AnimalController:placeHeld(tool: Tool, spot: Vector3?)
+	if not spot then
+		self.NotificationController:Push(notificationConfig.Make(`Place It On {notificationConfig.Highlight("Your Plot")}!`, "Decline"))
+		return
+	end
+	self:SetActive(tool:GetAttribute("AnimalUid"), true, spot)
+end
+
+-- Clicking while holding an animal (a tool in the hotbar) puts it out on your plot, where you're pointing; on a
+-- touch screen, where you tap.
 function AnimalController:watchCharacter(character: Model)
 	local function bind(tool: Instance)
 		if not tool:IsA("Tool") or not tool:GetAttribute("AnimalUid") then
@@ -649,7 +823,9 @@ function AnimalController:watchCharacter(character: Model)
 		if not tool:GetAttribute("Bound") then
 			tool:SetAttribute("Bound", true)
 			tool.Activated:Connect(function()
-				self:SetActive(tool:GetAttribute("AnimalUid"), true, self:pointerSpot())
+				if not usingTouch() then -- (a tap is handled where it landed: KnitStart)
+					self:placeHeld(tool, self:pointerSpot())
+				end
 			end)
 		end
 	end
@@ -698,6 +874,12 @@ function AnimalController:KnitStart()
 	player.CharacterAdded:Connect(function(character)
 		self:watchCharacter(character)
 	end)
+	UserInputService.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
+		local tool = self.Preview and self.Preview.Tool
+		if not processed and tool and tool.Parent == player.Character then
+			self:placeHeld(tool, self:pointerSpot(position))
+		end
+	end)
 	if player.Character then
 		self:watchCharacter(player.Character)
 	end
@@ -708,6 +890,18 @@ function AnimalController:KnitStart()
 		self:refreshFrame()
 		self.DataController:GetValueChangedSignal("Animals"):Connect(function()
 			self:refreshFrame()
+		end)
+		-- Feed buttons follow your Fruits, and (a few times a second while the menu is open) whether you're on your plot.
+		self.DataController:GetValueChangedSignal("Fruits"):Connect(function()
+			self:refreshFeedButtons()
+		end)
+		task.spawn(function()
+			while true do
+				task.wait(0.3)
+				if self.Frame and self.Frame.Visible then
+					self:refreshFeedButtons()
+				end
+			end
 		end)
 		local plot = self.PlotController:GetPlot()
 		if plot then

@@ -7,19 +7,20 @@ local PlotUpgradeConfig = {}
 	ProductId: Developer Product that buys the upgrade TO this level with Robux.
 	0 = not set up yet: the sign shows DisplayPrice and the Robux button says "coming soon".
 	DisplayPrice: Robux price shown on the sign until ProductId is set up.
+	Fence: the look of the plot's fence at this level (a style in fenceStylesConfig; "Default": as built in Studio).
 
 	Progression: +2 animals every level, with expansion purchases between weapons. The final expansion is
 	a collection goal after the final-zone weapon, rather than a prerequisite for reaching that zone.
 ]]
 PlotUpgradeConfig.Levels = {
-	{ MaxAnimals = 8, Cost = 0, ProductId = 0, DisplayPrice = 0 },
-	{ MaxAnimals = 10, Cost = 12_000, ProductId = 0, DisplayPrice = 49 },
-	{ MaxAnimals = 12, Cost = 110_000, ProductId = 0, DisplayPrice = 99 },
-	{ MaxAnimals = 14, Cost = 900_000, ProductId = 0, DisplayPrice = 149 },
-	{ MaxAnimals = 16, Cost = 5_500_000, ProductId = 0, DisplayPrice = 249 },
-	{ MaxAnimals = 18, Cost = 26_000_000, ProductId = 0, DisplayPrice = 349 },
-	{ MaxAnimals = 20, Cost = 115_000_000, ProductId = 0, DisplayPrice = 499 },
-	{ MaxAnimals = 22, Cost = 1_000_000_000, ProductId = 0, DisplayPrice = 699 },
+	{ MaxAnimals = 8, Cost = 0, ProductId = 0, DisplayPrice = 0, Fence = "Default" },
+	{ MaxAnimals = 10, Cost = 1_000, ProductId = 3734584320, DisplayPrice = 49, Fence = "Picket" },
+	{ MaxAnimals = 12, Cost = 1_000_000, ProductId = 3734584350, DisplayPrice = 99, Fence = "Bamboo" },
+	{ MaxAnimals = 14, Cost = 150_000_000, ProductId = 3734584379, DisplayPrice = 149, Fence = "Palisade" },
+	{ MaxAnimals = 16, Cost = 2_000_000_000, ProductId = 3734584769, DisplayPrice = 249, Fence = "StoneWall" },
+	{ MaxAnimals = 18, Cost = 30_000_000_000, ProductId = 3734584442, DisplayPrice = 349, Fence = "Hedge" },
+	{ MaxAnimals = 20, Cost = 3_500_000_000_000, ProductId = 3734584471, DisplayPrice = 499, Fence = "Trellis" },
+	{ MaxAnimals = 22, Cost = 70_000_000_000_000, ProductId = 3734584502, DisplayPrice = 699, Fence = "StoneLog" },
 }
 
 PlotUpgradeConfig.MaxLevel = #PlotUpgradeConfig.Levels

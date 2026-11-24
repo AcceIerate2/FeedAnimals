@@ -1,9 +1,11 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
+local topbarplus = require(ReplicatedStorage.src.Packages.topbarplus)
 
 -- Utility
 local ViewportFraming = require(ReplicatedStorage.src.utility.viewportFraming)
@@ -120,8 +122,10 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 	local egg = eggId and eggsConfig.Eggs[eggId]
 	local kind = animalId or (egg and egg.Animal)
 	local animal = kind and animalsConfig.Animals[kind]
-	local rarityColor = animal and rarityColors[animal.Rarity] or rarityColors.Common
-	local image = kind and (eggId and eggIcons[kind] or animalIcons[kind])
+	local rarity = (animal and animal.Rarity) or (egg and egg.Rarity) -- a mystery egg has no animal, just its own
+	local rarityColor = rarity and rarityColors[rarity] or rarityColors.Common
+	local pictured = animalId or (eggId and eggsConfig.LooksLike(eggId))
+	local image = pictured and (eggId and eggIcons[pictured] or animalIcons[pictured])
 	if image then
 		local preview = Instance.new("ImageLabel")
 		preview.Name = "AnimalIcon"
@@ -215,7 +219,32 @@ function HotbarController:watch(value: Instance)
 end
 
 -- LifeCycle
+function HotbarController:watchTopbarAlignment()
+	local viewportConnection
+	local function refresh()
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+		local size = camera.ViewportSize
+		local mobile = UserInputService.TouchEnabled
+			and math.min(size.X, size.Y) < config.MobileTopbarMaxShortSide
+		for _, name in { "Inventory", "Music" } do
+			local icon = topbarplus.getIcon(name)
+			if icon then icon:align(if mobile then "Right" else "Left") end
+		end
+	end
+	local function watchCamera()
+		if viewportConnection then viewportConnection:Disconnect() end
+		local camera = workspace.CurrentCamera
+		viewportConnection = if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(refresh) else nil
+		refresh()
+	end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(refresh)
+	watchCamera()
+end
+
 function HotbarController:KnitStart()
+	self:watchTopbarAlignment()
 	task.spawn(function()
 		local gui = player:WaitForChild("PlayerGui"):WaitForChild("BackpackGui")
 		for _, item in gui:GetDescendants() do

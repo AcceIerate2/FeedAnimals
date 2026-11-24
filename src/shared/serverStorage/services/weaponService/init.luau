@@ -11,6 +11,7 @@ local PvpArea = require(ReplicatedStorage.src.utility.pvpArea)
 
 -- Config
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
+local tutorialConfig = require(ReplicatedStorage.src.GameConfiguration.General.tutorialConfig)
 local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 
@@ -57,8 +58,8 @@ function WeaponService.Client:HitPlayer(player: Player, target: Player)
 	self.Server:HitPlayer(player, target)
 end
 
-function WeaponService.Client:Swing(player: Player)
-	self.Server:markSwing(player)
+function WeaponService.Client:Swing(player: Player, step: number?)
+	self.Server:markSwing(player, step)
 end
 
 -- Public Methods
@@ -83,7 +84,10 @@ end
 -- Gives the weapon for free (Robux purchases, shop packs) and equips it.
 function WeaponService:GiveWeapon(player: Player, weaponId: string)
 	assert(self.Config.Get(weaponId), `[WeaponService] No weapon {weaponId}`)
-	self.DataService:GetValueObject(player, "OwnedWeapons"):Insert(nil, weaponId, true)
+	-- (Not Insert: it errors on one they own already, like the Starter Pack's Shovel.)
+	self.DataService:GetValueObject(player, "OwnedWeapons"):Update(function(owned)
+		owned[weaponId] = true
+	end, { Key = weaponId })
 	self:Equip(player, weaponId)
 end
 
@@ -99,13 +103,14 @@ function WeaponService:Buy(player: Player, weaponId: string)
 		return notify(`{notificationConfig.Highlight("Robux")} Only!`, false)
 	end
 	-- Free on its tutorial step (tutorialConfig).
-	local price = if self.TutorialService:IsFree(player, `Weapon:{weaponId}`) then 0 else weapon.Price
+	local price = if self.TutorialService:IsFree(player, `Weapon:{weaponId}`) then tutorialConfig.Price else weapon.Price
 	if not self.CashService:CanAfford(player, price) then
 		return notify(`Need {notificationConfig.Cash(price, "Bad")}!`, false)
 	end
 
 	self.CashService:ManipulatePlayerCash(player, -price, "Addition")
 	self:GiveWeapon(player, weaponId)
+	knit.GetService("MetricsService"):WeaponBought(player, weaponId, "Cash")
 	return notificationConfig.Succeeded(`Purchased {notificationConfig.Rarity(weapon.Name, rarityOf(weapon))}!`, "Accept")
 end
 
@@ -186,7 +191,7 @@ end
 -- Their swing, for everyone else to see: SwingAt (server time) and SwingWeapon on their character tell every
 -- player's screen to play it (CharacterMovesController). Only while they're holding their weapon, at most once
 -- per its cooldown.
-function WeaponService:markSwing(player: Player)
+function WeaponService:markSwing(player: Player, step: number?)
 	local weapon = self:GetEquipped(player)
 	local character = player.Character
 	local tool = character and character:FindFirstChildOfClass("Tool")
@@ -198,7 +203,11 @@ function WeaponService:markSwing(player: Player)
 		return
 	end
 	self.LastSwingAnimation[player] = now
+	-- Which move of its combo (just for show; any whole number it has).
+	local moves = #self.Config.Moves(weapon)
+	local move = if typeof(step) == "number" and step == step then math.clamp(math.floor(step), 1, math.max(moves, 1)) else 1
 	character:SetAttribute("SwingWeapon", weapon.Id)
+	character:SetAttribute("SwingStep", move)
 	character:SetAttribute("SwingAt", workspace:GetServerTimeNow())
 end
 
@@ -300,18 +309,6 @@ function WeaponService:publishPreviews()
 	folder.Parent = assets
 end
 
-function WeaponService:registerProducts()
-	for _, weapon in self.Config.Weapons do
-		if weapon.ProductId and weapon.ProductId ~= 0 then
-			self.MonetizationService.ProductIds[weapon.ProductId] = function(player: Player)
-				self:GiveWeapon(player, weapon.Id)
-				self.Client.WeaponGiven:Fire(player, weapon.Name)
-				return true
-			end
-		end
-	end
-end
-
 -- LifeCycle
 function WeaponService:KnitInit()
 	self.PlayerService = knit.GetService("PlayerService")
@@ -319,9 +316,7 @@ function WeaponService:KnitInit()
 	self.CashService = knit.GetService("CashService")
 	self.BossService = knit.GetService("BossService")
 	self.StatUpgradeService = knit.GetService("StatUpgradeService")
-	self.MonetizationService = knit.GetService("MonetizationService")
 	self.TutorialService = knit.GetService("TutorialService")
-	self:registerProducts()
 	self:publishPreviews()
 
 	self.PlayerService.CharacterAdded:Connect(function(player: Player)

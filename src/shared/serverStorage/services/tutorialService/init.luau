@@ -50,7 +50,7 @@ function TutorialService:GetGoal(player: Player): string?
 	return step and step.Goal
 end
 
--- Whether this ("Tree", "Stat:MaxCarry", "Weapon:WoodenClub") costs them nothing right now.
+-- Whether this ("Tree", "Stat:Damage", "Weapon:WoodenClub") costs them nothing right now.
 function TutorialService:IsFree(player: Player, what: string): boolean
 	local step = self:GetStep(player)
 	return step ~= nil and step.Free == what
@@ -64,6 +64,7 @@ end
 
 -- Private Methods
 function TutorialService:advance(player: Player)
+	knit.GetService("MetricsService"):TutorialStepDone(player, self:GetStepIndex(player))
 	local nextIndex = self:GetStepIndex(player) + 1
 	if nextIndex > #self.Config.Steps then
 		self:finish(player)
@@ -165,6 +166,9 @@ function TutorialService:load(player: Player)
 		self:finish(player)
 	end
 	self.Loaded[player] = true
+	if not self.DataService:GetValue(player, "TutorialDone") and self:GetStepIndex(player) == 1 then
+		knit.GetService("MetricsService"):TutorialStarted(player) -- the onboarding funnel's first step
+	end
 end
 
 -- LifeCycle

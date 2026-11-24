@@ -28,6 +28,11 @@ return function(n)
 		return n
 	end
 	n = tonumber(n)
+	if n ~= n then
+		return "0" -- not a number (infinity minus infinity): never "nan"
+	elseif n == math.huge then
+		return T[#T]
+	end
 	if n < 1000 then
 		return tostring(math.floor(n))
 	end
@@ -35,9 +40,9 @@ return function(n)
 	local d = math.floor(math.log10(n) / 3) * 3
 	local index = math.floor(d / 3)
 
-	-- Cap index to T
-	if index > #T then
-		index = #T
+	-- Past the biggest suffix: just the infinity sign (never "10∞")
+	if index >= #T then
+		return T[#T]
 	end
 
 	local short = n / (10 ^ d)

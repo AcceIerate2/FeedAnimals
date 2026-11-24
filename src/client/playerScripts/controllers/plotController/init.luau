@@ -9,7 +9,6 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 local localHide = require(ReplicatedStorage.src.utility.localHide)
-local AffordBadge = require(ReplicatedStorage.src.utility.affordBadge)
 
 -- Config
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
@@ -39,7 +38,6 @@ local PlotController = knit.CreateController({
 	UpgradeConfig = plotUpgradeConfig,
 	Signs = {}, -- [plot]: { Gui, Connections }
 	SignCount = 0,
-	RobuxPrices = {}, -- [productId]: PriceInRobux, fetched once
 })
 
 -- Public Methods
@@ -69,7 +67,7 @@ function PlotController:RequestRobuxUpgrade()
 		self.NotificationController:Push(notificationConfig.Make(`Robux Upgrades {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
-	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId)
+	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId, "PlotSign")
 end
 
 -- Private Methods
@@ -188,28 +186,24 @@ function PlotController:layoutSign(sign, isMine: boolean)
 	slots.Position = UDim2.new(layout.Slots.X, UDim.new(0, top + slotsOffset))
 end
 
--- The Robux button shows the product's real price once it's set up, otherwise the config's DisplayPrice.
+-- The Robux button shows Roblox's live price, or the config's DisplayPrice while there's no product.
 function PlotController:setRobuxPrice(gui: SurfaceGui, levelData)
-	local label = gui.Robux.Label
-	local productId = levelData.ProductId
-	gui:SetAttribute("RobuxProductId", productId)
-	label.Text = `{robuxGlyph} {NumberShortner(self.RobuxPrices[productId] or levelData.DisplayPrice)}`
-	if productId == 0 or self.RobuxPrices[productId] then
-		return
-	end
-
-	task.spawn(function()
-		local info = self.MonetizationController:getMonetizationItemInfo("Product", productId)
-		if info and info.PriceInRobux then
-			self.RobuxPrices[productId] = info.PriceInRobux
-			if gui:GetAttribute("RobuxProductId") == productId then
-				label.Text = `{robuxGlyph} {NumberShortner(info.PriceInRobux)}`
-			end
-		end
-	end)
+	gui:SetAttribute("RobuxProductId", levelData.ProductId)
+	local price = self.MonetizationController:PriceText("Product", levelData.ProductId, levelData.DisplayPrice)
+	gui.Robux.Label.Text = `{robuxGlyph} {price}`
 end
 
--- Your own sign: the "!" badge while you can afford the next upgrade, otherwise a red price button.
+function PlotController:refreshRobuxPrices()
+	for _, sign in self.Signs do
+		local productId = sign.Gui:GetAttribute("RobuxProductId")
+		if productId and productId ~= 0 then
+			sign.Gui.Robux.Label.Text = `{robuxGlyph} {self.MonetizationController:PriceText("Product", productId)}`
+		end
+	end
+end
+
+-- Your own sign: a green price button while you can afford the next upgrade, otherwise red (its "!" is
+-- UpgradeAlertController's).
 function PlotController:refreshMine()
 	local plot = self.Plot
 	local sign = plot and self.Signs[plot]
@@ -218,9 +212,6 @@ function PlotController:refreshMine()
 	local cash = self.DataController:GetValue("Cash") or 0
 	local affordable = nextLevel ~= nil and cash >= nextLevel.Cost
 
-	if self.Badge then
-		self.Badge:Show(affordable)
-	end
 	if sign then
 		local upgrade = sign.Gui.Upgrade
 		if affordable or not nextLevel then
@@ -308,11 +299,6 @@ function PlotController:bindSigns(template: SurfaceGui)
 
 		self:refreshVisibility(plot)
 		if plot == self.Plot and adornee then
-			if not self.Badge then
-				self.Badge = AffordBadge.new(adornee)
-			elseif self.Badge.Gui.Adornee ~= adornee then
-				self.Badge:SetAdornee(adornee)
-			end
 			self:refreshMine()
 		end
 	end
@@ -329,6 +315,9 @@ function PlotController:KnitInit()
 end
 
 function PlotController:KnitStart()
+	self.MonetizationController.PriceChanged:Connect(function()
+		self:refreshRobuxPrices()
+	end)
 	self.PlotService.Notify:Connect(function(notificationData)
 		if TypeCheck.table(notificationData) then
 			self.NotificationController:Push(notificationData)

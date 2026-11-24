@@ -35,12 +35,32 @@ local config = {
 }
 
 local sfx = {
-	[true] = nil, -- SoundService:WaitForChild("Sfx"):WaitForChild("UI"):WaitForChild("PanelClose"),
+	[true] = SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI"):WaitForChild("PanelClose"),
 	[false] = SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI"):WaitForChild("Panel"),
 }
 
-local function playSfx(isCurrentlyVisible: boolean)
-	local sfxToPlay: Sound? = sfx[isCurrentlyVisible]
+-- A panel's own opening sound (uiFeelConfig.Panels.OpenSounds), made once each.
+local ownSounds: { [string]: Sound } = {}
+local function ownOpenSound(panelName: string?): Sound?
+	local settings = panelName and feel.OpenSounds and feel.OpenSounds[panelName]
+	if not settings or typeof(settings.Id) ~= "string" or settings.Id == "" then
+		return nil
+	end
+	local sound = ownSounds[panelName :: string]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = `{panelName}Open`
+		sound.SoundId = settings.Id
+		sound.Volume = settings.Volume or 0.5
+		sound.Parent = SoundService
+		ownSounds[panelName :: string] = sound
+	end
+	return sound
+end
+
+local function playSfx(isCurrentlyVisible: boolean, panelName: string?)
+	-- Opening a panel with a sound of its own plays that instead.
+	local sfxToPlay: Sound? = (not isCurrentlyVisible and ownOpenSound(panelName)) or sfx[isCurrentlyVisible]
 	if not sfxToPlay or not feel.Sound then
 		return
 	end
@@ -73,7 +93,8 @@ local function toggleBlur(isCurrentlyVisible)
 	}):Play()
 end
 
-local function animate(panel: GuiObject, isClosing: boolean)
+-- silent: another panel's opening in its place, so only that one's heard.
+local function animate(panel: GuiObject, isClosing: boolean, silent: boolean?)
 	panel.Visible = true
 
 	if not isClosing and panel.Name == "Parts" and feel.Sound then
@@ -97,7 +118,9 @@ local function animate(panel: GuiObject, isClosing: boolean)
 	if feel.Time <= 0 then
 		panel.Position = config[false]
 		panel.Visible = not isClosing
-		playSfx(isClosing)
+		if not silent then
+			playSfx(isClosing, panel.Name)
+		end
 		return
 	end
 
@@ -116,7 +139,9 @@ local function animate(panel: GuiObject, isClosing: boolean)
 		end
 	end)
 
-	playSfx(isClosing)
+	if not silent then
+		playSfx(isClosing, panel.Name)
+	end
 end
 
 local PanelToggler = {}
@@ -138,7 +163,7 @@ function PanelToggler.Toggle(button)
 	CurrentVisiblePanel = if isClosing then nil else panel
 
 	if previous and previous ~= panel then
-		animate(previous, true)
+		animate(previous, true, true)
 	end
 
 	animate(panel, isClosing)

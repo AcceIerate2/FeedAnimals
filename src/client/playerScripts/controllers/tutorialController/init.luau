@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
 
 -- Packages
@@ -15,6 +16,7 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 -- Config
 local tutorialConfig = require(ReplicatedStorage.src.GameConfiguration.General.tutorialConfig)
 local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
+local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.gamepadConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
@@ -87,6 +89,7 @@ local TutorialController = knit.CreateController({
 	BeamTarget = nil :: BasePart?,
 	Highlighting = false,
 	Waiting = false, -- on a WaitForCash step they can't afford yet
+	NotificationsY = nil :: number?, -- where it's moved notifications down to, while it has
 })
 
 -- Public Methods
@@ -95,12 +98,44 @@ function TutorialController:Skip()
 	self:clear()
 end
 
+-- Whether this ("Stat:Damage") is free on their step and not taken yet: the Upgrade panel's button says FREE.
+function TutorialController:IsFree(what: string): boolean
+	local step = self:step()
+	return step ~= nil and step.Free == what and not self:freeTaken(step)
+end
+
 -- Private Methods
 function TutorialController:step()
 	if self.DataController:GetValue("TutorialDone") ~= false then
 		return nil
 	end
 	return self.StepIndex and self.Config.Steps[self.StepIndex]
+end
+
+-- After the tutorial (tutorialConfig.WeaponGuide): the weapon to point them at, as a step (Beam, Highlight, Weapon),
+-- or nil when there's none they can afford.
+function TutorialController:weaponGuide()
+	local guide = self.Config.WeaponGuide
+	if not guide or not guide.Enabled or self.DataController:GetValue("TutorialDone") ~= true then
+		return nil
+	end
+	local cash = self.DataController:GetValue("Cash")
+	cash = if typeof(cash) == "number" then cash else 0
+	local owned = self.DataController:GetValue("OwnedWeapons")
+	owned = if typeof(owned) == "table" then owned else {}
+	local best
+	for _, weapon in weaponsConfig.Weapons do
+		local price = weapon.Price
+		if not weapon.Exclusive and typeof(price) == "number" and price > 0 and price <= cash and not owned[weapon.Id] then
+			if not best or price < best.Price then
+				best = weapon
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	return { Beam = guide.Beam, Highlight = guide.Highlight, Weapon = best.Id }
 end
 
 -- Types a line into the label letter by letter (a blip every few letters, a beat after punctuation). Yields until
@@ -198,16 +233,33 @@ function TutorialController:waiting(step): boolean
 	return weapon ~= nil and (if typeof(cash) == "number" then cash else 0) < (weapon.Price or 0)
 end
 
--- "Water your tree: {Fruits}/{Amount} Fruits"
+-- "Water your tree: {Fruits}/{Amount} Fruits" (with a controller connected, and a button to press: "(Y)" after it).
 function TutorialController:objectiveText(step): string
 	local fruits = self.DataController:GetValue("Fruits")
-	return (string.gsub(step.Objective, "{(%w+)}", function(key)
+	local text = string.gsub(step.Objective, "{(%w+)}", function(key)
 		if key == "Fruits" then
 			return NumberShortner(math.min(if typeof(fruits) == "number" then fruits else 0, step.Amount or math.huge))
 		end
 		local value = step[key]
 		return if value ~= nil then tostring(value) else ""
-	end))
+	end)
+	local key = UserInputService.GamepadEnabled and self:controllerKey(step)
+	return if key then `{text} ({gamepadConfig.KeyLabel(key)})` else text
+end
+
+-- The controller button that does this step's job, if there's one to name: its highlighted button's, or the upgrade
+-- signs' prompt.
+function TutorialController:controllerKey(step): string?
+	local highlight = step.Highlight
+	local target = highlight and self:resolvePath(step, highlight.Path)
+	local key = target and target:GetAttribute("KeycodeName")
+	if typeof(key) == "string" then
+		return key
+	end
+	if step.Goal == "UpgradeTree" then
+		return gamepadConfig.UpgradePrompt.Key.Name
+	end
+	return nil
 end
 
 -- Any panel open (the objective steps aside for it).
@@ -221,6 +273,33 @@ function TutorialController:panelOpen(): boolean
 		end
 	end
 	return false
+end
+
+-- Notifications drop under the text while it shows, and go back up when it hides, so neither covers the other.
+function TutorialController:makeRoom()
+	local gui = player.PlayerGui:FindFirstChild("Notifications")
+	local container = gui and gui:FindFirstChild("CanvasGroup")
+	local default = container and container:GetAttribute("DefaultPosition")
+	if typeof(default) ~= "UDim2" then
+		return -- notifications aren't set up yet
+	end
+	local y: number? = nil
+	local height = gui.AbsoluteSize.Y
+	if height > 0 and isShown(self.Text) then
+		-- Measured on screen, as the two guis keep clear of notches differently.
+		local bottom = self.Text.AbsolutePosition.Y + self.Text.AbsoluteSize.Y - gui.AbsolutePosition.Y
+		y = math.max(bottom / height + self.Config.NotificationGap, default.Y.Scale)
+	end
+	local was = self.NotificationsY
+	if y == was or (y and was and math.abs(y - was) < 0.002) then
+		return
+	end
+	self.NotificationsY = y
+	if y then
+		self.NotificationController:MutateCanvasPosition(UDim2.new(default.X.Scale, default.X.Offset, y, 0))
+	else
+		self.NotificationController:ResetCanvasPosition()
+	end
 end
 
 -- Where the beam points for this step, if anywhere.
@@ -377,7 +456,7 @@ function TutorialController:freeTaken(step): boolean
 		return self.DataController:GetValue(key)
 	end
 	if step.Goal == "UpgradeTree" then
-		return (data("TreeLevel") or 1) >= (step.Level or 2)
+		return (data("TreeLevel") or 0) >= (step.Level or 2)
 	elseif step.Goal == "UpgradeStat" then
 		return (data(self.StatUpgradeController.Config.Stats[step.Stat].DataKey) or 1) >= (step.Level or 2)
 	elseif step.Goal == "BuyWeapon" then
@@ -410,6 +489,10 @@ end
 function TutorialController:update()
 	local step = self:step()
 	if not step then
+		-- After the tutorial: just the highlight on the weapon they can now buy (no text).
+		local guide = self:weaponGuide()
+		local target = guide and self:resolvePath(guide, guide.Highlight.Path)
+		self:setHighlight(if target and isShown(target) then target else nil)
 		return
 	end
 	-- Hidden until they can afford it; then it types out and guides them there.
@@ -447,20 +530,20 @@ function TutorialController:update()
 		self:setHighlight(target)
 		local price = step.Free and highlight.PriceLabel and self:resolvePath(step, highlight.PriceLabel)
 		if price and price:IsA("TextLabel") then
-			price.Text = "FREE"
+			price.Text = self.Config.PriceText
 			price.TextColor3 = freeColor
 		end
 	else
 		self:setHighlight(nil)
 	end
 
-	-- Their tree sign's upgrade button says FREE (and goes green) on the free tree step.
+	-- Their tree sign's upgrade button says $1 (and goes green) on the tree step.
 	if pending and step.Free == "Tree" then
 		local plot = self.PlotController:GetPlot()
 		local sign = plot and self.TreeController.Signs[plot]
 		if sign then
 			local button = sign.Gui.Upgrade
-			button.Label.Text = "FREE"
+			button.Label.Text = self.Config.PriceText
 			button.Gradient.Color = sign.Green.Gradient
 			button.Depth3D.BackgroundColor3 = sign.Green.Depth
 			button.Depth3D.SquareTop.BackgroundColor3 = sign.Green.Depth
@@ -470,7 +553,8 @@ end
 
 -- Every RefreshInterval: the beam's target (eggs land, animals wander, bosses die and respawn).
 function TutorialController:updateBeam()
-	local step = self:step()
+	-- After the tutorial: the weapon guide's beam, while there's one they can afford.
+	local step = self:step() or self:weaponGuide()
 	-- No beam while a panel's open (they're where they need to be).
 	if not step or not step.Beam or self:panelOpen() or self.Waiting then
 		self:setBeam(nil)
@@ -488,6 +572,7 @@ function TutorialController:KnitInit()
 	self.StatUpgradeController = knit.GetController("StatUpgradeController")
 	self.WeaponController = knit.GetController("WeaponController")
 	self.UIHighlighterController = knit.GetController("UIHighlighterController")
+	self.NotificationController = knit.GetController("NotificationController")
 end
 
 function TutorialController:KnitStart()
@@ -500,6 +585,7 @@ function TutorialController:KnitStart()
 		end
 		self.Gui = gui
 		self.Text = gui:WaitForChild("Text")
+		self.Text.Position = self.Config.TextPosition
 		self.Text.Visible = false
 		self.Beam = BeamHandler.Init("TutorialBeam", template)
 
@@ -512,6 +598,7 @@ function TutorialController:KnitStart()
 		end
 		RunService.RenderStepped:Connect(function()
 			self:update()
+			self:makeRoom() -- after update, which also leaves early once the tutorial's over
 		end)
 		while true do
 			self:refresh() -- in case their data came in after the first look

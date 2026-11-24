@@ -17,7 +17,10 @@ local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.G
 local animalEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.animalEffectsConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
+local genderConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.genderConfig)
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
+local offlineConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.offlineConfig)
+local shopConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.shopConfig)
 
 -- Essentials
 local random = Random.new()
@@ -125,6 +128,7 @@ function AnimalService:GiveAnimal(
 			Active = false,
 			Weight = weight or 1,
 			Mutation = self.Config.MutationOf(mutation),
+			Gender = genderConfig.Roll(random:NextNumber()),
 		}
 	end)
 	self:discover(player)
@@ -228,17 +232,49 @@ function AnimalService:SetWeight(player: Player, uid: string, weight: number)
 	self:updateIncome(player)
 end
 
-function AnimalService:GetCashPerSecond(player: Player): number
+-- Everything multiplying their animals' income: the x2 Money pass, and the x2 Cash boost while it runs.
+function AnimalService:IncomeMultiplier(player: Player): number
+	local boostUntil = self.DataService:GetValue(player, "CashBoostUntil")
+	local boost = if typeof(boostUntil) == "number" and boostUntil > os.time() then shopConfig.CashBoostMultiplier else 1
+	-- Friend Boost: friends in the server (FriendBoostService sets it; friendBoostConfig).
+	local friends = player:GetAttribute("FriendBoost")
+	return shopConfig.CashMultiplier(player) * boost * (if typeof(friends) == "number" and friends >= 1 then friends else 1)
+end
+
+-- lasting: only what always applies (x2 Money), not a timed boost (for offline earnings).
+function AnimalService:GetCashPerSecond(player: Player, lasting: boolean?): number
 	local total = 0
 	for _, animal in self.DataService:GetValue(player, "Animals") or {} do
 		if animal.Active and self.Config.Animals[animal.Animal] then
 			total += self.Config.Income(animal.Animal, animal.Weight, animal.Mutation, animal.BaseWeight)
 		end
 	end
-	return total
+	if lasting then
+		return total * shopConfig.CashMultiplier(player) -- x2 Money
+	end
+	return total * self:IncomeMultiplier(player) -- x2 Money, the x2 Cash boost and the Friend Boost
 end
 
 -- Private Methods
+-- Animals from before genders get one, for good (and so does any whose saved one isn't a gender).
+function AnimalService:assignGenders(player: Player)
+	local animals = self.DataService:GetValue(player, "Animals") or {}
+	local missing = {}
+	for uid, animal in animals do
+		if not genderConfig.IsValid(animal.Gender) then
+			table.insert(missing, uid)
+		end
+	end
+	if #missing == 0 then
+		return
+	end
+	self.DataService:GetValueObject(player, "Animals"):Update(function(saved)
+		for _, uid in missing do
+			saved[uid].Gender = genderConfig.Roll(random:NextNumber())
+		end
+	end)
+end
+
 -- Every animal they own goes in their Index (and stays there after it's sold).
 function AnimalService:discover(player: Player)
 	local discovered = self.DataService:GetValue(player, "DiscoveredAnimals")
@@ -284,7 +320,7 @@ function AnimalService:spawnAnimal(player: Player, uid: string, spot: Vector3?)
 
 	local plotConfig = self.Config.Plot
 	local weight = saved.Weight or 1
-	local animal = cloneAnimal(template, self.Config.PlotScale(saved.Animal, template, weight), true)
+	local animal = cloneAnimal(template, self.Config.PlotScale(saved.Animal, template, weight, saved.BaseWeight), true)
 	animal.Name = saved.Animal
 	local height = self.Config.GroundHeight(saved.Animal, animal)
 	local fromSpot = spot ~= nil and PlotArea.Contains(area, spot)
@@ -306,6 +342,7 @@ function AnimalService:spawnAnimal(player: Player, uid: string, spot: Vector3?)
 	animal:SetAttribute("AnimalUid", uid)
 	animal:SetAttribute("AnimalId", saved.Animal)
 	animal:SetAttribute("Mutation", self.Config.MutationOf(saved.Mutation))
+	animal:SetAttribute("Gender", saved.Gender) -- what hovering it shows (GenderHoverController)
 	animal:SetAttribute("Weight", weight)
 	animal:SetAttribute("BaseWeight", saved.BaseWeight) -- its size before feeding, if it's been fed (its $/s counts from it)
 	animal:SetAttribute("Fullness", feedingConfig.Fullness(saved)) -- how fed it is (FeedingService), 0 to 1
@@ -402,7 +439,7 @@ function AnimalService:makeTool(uid: string, saved): Tool?
 	if not template or not template.PrimaryPart then
 		return nil
 	end
-	local animal = cloneAnimal(template, self.Config.PlotScale(animalId, template, weight) * self.Config.ToolScale, false)
+	local animal = cloneAnimal(template, self.Config.PlotScale(animalId, template, weight, saved.BaseWeight) * self.Config.ToolScale, false)
 	local handle = animal.PrimaryPart
 
 	local name = self.Config.DisplayName(animalId, saved.Mutation)
@@ -418,6 +455,7 @@ function AnimalService:makeTool(uid: string, saved): Tool?
 	tool:SetAttribute("AnimalUid", uid)
 	tool:SetAttribute("AnimalId", animalId) -- the hotbar shows its $/s and weight from these
 	tool:SetAttribute("Mutation", self.Config.MutationOf(saved.Mutation))
+	tool:SetAttribute("Gender", saved.Gender)
 	tool:SetAttribute("Weight", weight)
 	tool:SetAttribute("BaseWeight", saved.BaseWeight) -- its size before feeding, if it's been fed (its $/s counts from it)
 	tool:SetAttribute("Fullness", feedingConfig.Fullness(saved)) -- how fed it is, 0 to 1 (the hotbar shows it)
@@ -481,6 +519,7 @@ function AnimalService:KnitInit()
 
 	self.PlotService.PlotLoaded:Connect(function(player: Player)
 		self:discover(player)
+		self:assignGenders(player) -- before they're put out, which shows it
 		self:loadPlot(player)
 		self.DataService:GetValueObject(player, "Animals").Changed:Connect(function()
 			self:syncTools(player)
@@ -576,6 +615,15 @@ end
 -- the "+$5" over it.
 function AnimalService:payOut(player: Player)
 	local income = self:GetCashPerSecond(player)
+	-- Their screen shows shop packs scaled to this (shopConfig.ScaledAmount).
+	if player:GetAttribute("CashPerSecond") ~= income then
+		player:SetAttribute("CashPerSecond", income)
+	end
+	-- The most a full absence pays (the Hud.OfflineEarnings banner, OfflineBannerController).
+	local offlineMax = offlineConfig.OfflineCash(self:GetCashPerSecond(player, true), offlineConfig.MaxHours * 3600)
+	if player:GetAttribute("OfflineCashMax") ~= offlineMax then
+		player:SetAttribute("OfflineCashMax", offlineMax)
+	end
 	if income <= 0 then
 		return
 	end
@@ -594,6 +642,7 @@ function AnimalService:payOut(player: Player)
 		local animal = animals[uid]
 		if animal and self.Config.Animals[animal.Animal] then
 			earned[uid] = self.Config.Income(animal.Animal, animal.Weight, animal.Mutation, animal.BaseWeight)
+				* self:IncomeMultiplier(player)
 		end
 	end
 	self.Client.AnimalsEarned:Fire(player, earned)

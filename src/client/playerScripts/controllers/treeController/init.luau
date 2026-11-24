@@ -43,7 +43,6 @@ local TreeController = knit.CreateController({
 	Config = treesConfig,
 	Signs = {}, -- [plot]: { Gui, Green, Connection }
 	SignCount = 0,
-	RobuxPrices = {}, -- [productId]: PriceInRobux, fetched once
 })
 
 -- Public Methods
@@ -65,11 +64,61 @@ function TreeController:RequestRobuxUpgrade()
 	if not nextLevel then
 		return
 	end
+	-- Never Robux for what's free to them right now.
+	if nextLevel.Cost <= 0 or self.TutorialController:IsFree("Tree") then
+		self:RequestUpgrade()
+		return
+	end
 	if not nextLevel.ProductId or nextLevel.ProductId == 0 then
 		self.NotificationController:Push(notificationConfig.Make(`Robux Upgrades {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
-	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId)
+	self.MonetizationController:promptPurchase("Product", nextLevel.ProductId, "TreeSign")
+end
+
+-- The HUD's x2 Fruit button: buys the boost with Robux.
+function TreeController:BuyFruitBoost()
+	local boost = self.Config.FruitBoost
+	if boost.ProductId == 0 then
+		self.NotificationController:Push(notificationConfig.Make(`x2 Fruits {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
+		return
+	end
+	self.MonetizationController:promptPurchase("Product", boost.ProductId, "FruitBoost")
+end
+
+-- The x2 Fruit button (StarterGui.Hud.FruitBoost): always its price (it stacks, so it's always worth another).
+-- While it runs, its multiplier and timer show bottom right (BoostDisplayController).
+function TreeController:setupFruitBoost()
+	local hud = player:WaitForChild("PlayerGui"):WaitForChild("Hud")
+	local button = hud:WaitForChild("FruitBoost", 10)
+	if not button then
+		warn("[TreeController] StarterGui.Hud.FruitBoost is missing")
+		return
+	end
+	local price = button:WaitForChild("Price")
+	local boost = self.Config.FruitBoost
+	task.spawn(function()
+		while button.Parent do
+			price.Text = `{robuxGlyph} {self.MonetizationController:PriceText("Product", boost.ProductId, boost.DisplayPrice)}`
+			task.wait(2) -- (Roblox's live price can arrive late)
+		end
+	end)
+	-- The apple shakes every few seconds (FruitBoost.Shake): a quick wiggle, settling back upright.
+	local apple = button:FindFirstChild("Button")
+	local shake = boost.Shake
+	if apple and shake then
+		task.spawn(function()
+			local swings = { shake.Angle, -shake.Angle, shake.Angle * 0.6, -shake.Angle * 0.3, 0 }
+			local step = shake.Time / #swings
+			while apple.Parent do
+				task.wait(shake.Every)
+				for _, angle in swings do
+					TweenService:Create(apple, TweenInfo.new(step, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Rotation = angle }):Play()
+					task.wait(step)
+				end
+			end
+		end)
+	end
 end
 
 -- Private Methods
@@ -79,23 +128,147 @@ function TreeController:fruits(): number
 	return if typeof(saved) == "number" then saved else 0
 end
 
--- Each lot you get from watering your tree: an apple pops up and flies into the HUD's Fruits bar, with a little sound.
+-- Each lot you get from watering your tree, split into several smaller popups (Popup.PerSecond) spread over the
+-- time until the next lot, so they come thick and fast; the amounts add up to the lot.
 function TreeController:onHarvested(amount: number, boosted: boolean?)
 	if amount <= 0 then
 		return
 	end
+	-- The tree reacts to every lot: a bounce, and sometimes a fruit popping off at you.
+	local juice = self.Config.Juice
+	self:bounceTree(juice.Bounce)
+	if random:NextNumber() < juice.FruitChance then
+		self:popFruit()
+	end
+	local interval = self.Config.GetLevel(player:GetAttribute("TreeLevel") or 1).Interval
+	local pieces = math.clamp(math.round(interval * self.Config.Popup.PerSecond), 1, math.floor(amount))
+	local each, extra = math.floor(amount / pieces), amount - math.floor(amount / pieces) * pieces
+	for index = 1, pieces do
+		local share = each + (if index <= extra then 1 else 0)
+		task.delay((index - 1) * interval / pieces, function()
+			self:collectPopup(share, boosted)
+		end)
+	end
+end
+
+-- One popup: an apple pops up and flies into the HUD's Fruits bar, with a plink (a little random pitch, so a run of
+-- them doesn't sound the same).
+function TreeController:collectPopup(amount: number, boosted: boolean?)
 	self:popup(amount, boosted)
 	local settings = self.Config.CollectSound
 	if settings.Id ~= "" then
+		local juice = self.Config.Juice
 		local sound = Instance.new("Sound")
 		sound.SoundId = settings.Id
 		sound.Volume = settings.Volume
+		sound.PlaybackSpeed = random:NextNumber(juice.PitchMin, juice.PitchMax)
 		sound.Parent = SoundService
 		sound:Play()
 		sound.Ended:Once(function()
 			sound:Destroy()
 		end)
 	end
+end
+
+-- Your fruit tree (TreeService puts it in your plot).
+function TreeController:myTree(): Model?
+	local plot = self.PlotController:GetPlot()
+	local tree = plot and plot:FindFirstChild("FruitTree")
+	return if tree and tree:IsA("Model") then tree else nil
+end
+
+-- Your tree swells to size times as big and springs back (on your screen only; its pivot is the bottom of its trunk,
+-- so it grows up from the ground).
+function TreeController:bounceTree(size: number, duration: number?)
+	local tree = self:myTree()
+	if not tree then
+		return
+	end
+	local base = tree:GetAttribute("BaseScale")
+	if typeof(base) ~= "number" then
+		base = tree:GetScale()
+		tree:SetAttribute("BaseScale", base)
+		tree:SetAttribute("BaseHeight", tree:GetExtentsSize().Y)
+	end
+	local height = tree:GetAttribute("BaseHeight") or 1
+	local juice = self.Config.Juice
+	if height > juice.BounceMaxHeight then
+		return
+	end
+	size = math.min(size, 1 + juice.BounceRise / math.max(height, 1))
+	local time = duration or self.Config.Juice.BounceTime
+	local value = Instance.new("NumberValue")
+	value.Value = size
+	value.Changed:Connect(function(scale: number)
+		if tree.Parent then
+			tree:ScaleTo(base * scale)
+		end
+	end)
+	tree:ScaleTo(base * size)
+	local tween = TweenService:Create(value, TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Value = 1 })
+	tween.Completed:Once(function()
+		value:Destroy()
+	end)
+	tween:Play()
+end
+
+-- A fruit pops off your tree's branches, flies to you, and grows back.
+function TreeController:popFruit()
+	local tree = self:myTree()
+	local folder = tree and tree:FindFirstChild("Fruit")
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not folder or not head then
+		return
+	end
+	local ripe = {}
+	for _, piece in folder:GetChildren() do
+		if not piece:GetAttribute("Picked") then
+			table.insert(ripe, piece)
+		end
+	end
+	if #ripe == 0 then
+		return
+	end
+	local piece = ripe[random:NextInteger(1, #ripe)]
+	local parts = if piece:IsA("BasePart") then { piece } else piece:GetDescendants()
+	piece:SetAttribute("Picked", true)
+	local juice = self.Config.Juice
+	-- A copy flies off in a hop to you while the real one hides...
+	local flyer = piece:Clone()
+	flyer.Parent = workspace
+	local start = if flyer:IsA("Model") then flyer:GetPivot() else flyer.CFrame
+	local value = Instance.new("NumberValue")
+	value.Changed:Connect(function(t: number)
+		local finish = head.Position
+		local at = start.Position:Lerp(finish, t) + Vector3.new(0, math.sin(t * math.pi) * 3, 0)
+		local cframe = CFrame.new(at) * start.Rotation * CFrame.Angles(t * 6, t * 4, 0)
+		if flyer:IsA("Model") then
+			flyer:PivotTo(cframe)
+		else
+			flyer.CFrame = cframe
+		end
+	end)
+	local fly = TweenService:Create(value, TweenInfo.new(juice.FlyTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Value = 1 })
+	fly.Completed:Once(function()
+		flyer:Destroy()
+		value:Destroy()
+	end)
+	fly:Play()
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			part:SetAttribute("Shown", part.Transparency)
+			part.Transparency = 1
+		end
+	end
+	-- ...then grows back.
+	task.delay(juice.RegrowTime, function()
+		for _, part in parts do
+			if part:IsA("BasePart") and part.Parent then
+				TweenService:Create(part, TweenInfo.new(0.4), { Transparency = part:GetAttribute("Shown") or 0 }):Play()
+			end
+		end
+		piece:SetAttribute("Picked", nil)
+	end)
 end
 
 -- Fruits claimed as a reward (treesConfig.Reward), like collecting cash: "+120 Fruits" big in the middle of the
@@ -193,7 +366,7 @@ end
 
 -- The apple and "+2" pop up over your head, wait a moment, then fly into the HUD counter, which bumps and counts up.
 -- Lots earned during x2 use a golden apple and gold text (treesConfig.Boost.Popup).
-function TreeController:popup(amount: number, boosted: boolean?)
+function TreeController:popup(amount: number, boosted: boolean?, grow: number?)
 	local counter = self.Counter
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -207,11 +380,13 @@ function TreeController:popup(amount: number, boosted: boolean?)
 	local gold = if boosted then self.Config.Boost.Popup else nil
 	local hud = counter.Hud
 	-- Sized from the screen (so it's not huge on a phone), within MinHeight..MaxHeight pixels.
-	local height = math.clamp(hud.AbsoluteSize.Y * look.Height, look.MinHeight, look.MaxHeight)
+	local height = math.clamp(hud.AbsoluteSize.Y * look.Height, look.MinHeight, look.MaxHeight) * (grow or 1)
 	local inset = if hud.IgnoreGuiInset then Vector2.zero else GuiService:GetGuiInset()
 	local screen, visible = camera:WorldToViewportPoint(head.Position + Vector3.new(0, look.HeadHeight, 0))
 	local start = if visible then Vector2.new(screen.X, screen.Y) - inset else hud.AbsoluteSize / 2
-	start += Vector2.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1)) * look.Spread * height
+	-- Somewhere random round there: a random direction, Scatter heights away.
+	local angle = random:NextNumber(0, math.pi * 2)
+	start += Vector2.new(math.cos(angle), math.sin(angle)) * random:NextNumber(look.Scatter.Min, look.Scatter.Max) * height
 	local target = counter.Icon.AbsolutePosition + counter.Icon.AbsoluteSize / 2
 
 	-- One row, centred where it pops up: the apple, then "+5", both the same height, lined up on their middles.
@@ -291,17 +466,21 @@ function TreeController:refreshSign(plot: Model)
 
 	gui.Slots.Label.Text = if nextLevel and isMine then nextLevel.Name else current.Name
 	if not isMine then
+		if level <= 0 then
+			gui.Slots.Label.Text = "No Tree Yet"
+		end
 		gui.Title.Text = `Tree Lvl {level}`
 		gui.Upgrade.Visible = false
 		gui.Robux.Visible = false
 		gui.MaxLevel.Visible = false
 		return
 	end
-	gui.Title.Text = if nextLevel then `Tree Lvl {level} ▶ {level + 1}` else `Tree Lvl {level}`
+	gui.Title.Text = if level <= 0 then "Unlock Tree" elseif nextLevel then `Tree Lvl {level} ▶ {level + 1}` else `Tree Lvl {level}`
 	-- A free upgrade (Cost 0) says FREE and has no Robux button.
 	local free = nextLevel ~= nil and nextLevel.Cost <= 0
 	gui.Upgrade.Visible = nextLevel ~= nil
-	gui.Robux.Visible = nextLevel ~= nil and not free
+	-- (no Robux button for a tree with no Robux price: the $1 Berry Bush)
+	gui.Robux.Visible = nextLevel ~= nil and not free and ((nextLevel.ProductId or 0) ~= 0 or (nextLevel.DisplayPrice or 0) > 0)
 	gui.MaxLevel.Visible = nextLevel == nil
 	if nextLevel then
 		gui.Upgrade.Label.Text = if free then "FREE" else `${NumberShortner(nextLevel.Cost)}`
@@ -312,24 +491,20 @@ function TreeController:refreshSign(plot: Model)
 	self:refreshMine()
 end
 
--- The Robux button shows the product's real price once it's set up, otherwise the config's DisplayPrice.
+-- The Robux button shows Roblox's live price, or the config's DisplayPrice while there's no product.
 function TreeController:setRobuxPrice(gui: SurfaceGui, levelData)
-	local label = gui.Robux.Label
-	local productId = levelData.ProductId
-	gui:SetAttribute("RobuxProductId", productId)
-	label.Text = `{robuxGlyph} {NumberShortner(self.RobuxPrices[productId] or levelData.DisplayPrice)}`
-	if productId == 0 or self.RobuxPrices[productId] then
-		return
-	end
-	task.spawn(function()
-		local info = self.MonetizationController:getMonetizationItemInfo("Product", productId)
-		if info and info.PriceInRobux then
-			self.RobuxPrices[productId] = info.PriceInRobux
-			if gui:GetAttribute("RobuxProductId") == productId then
-				label.Text = `{robuxGlyph} {NumberShortner(info.PriceInRobux)}`
-			end
+	gui:SetAttribute("RobuxProductId", levelData.ProductId)
+	local price = self.MonetizationController:PriceText("Product", levelData.ProductId, levelData.DisplayPrice)
+	gui.Robux.Label.Text = `{robuxGlyph} {price}`
+end
+
+function TreeController:refreshRobuxPrices()
+	for _, sign in self.Signs do
+		local productId = sign.Gui:GetAttribute("RobuxProductId")
+		if productId and productId ~= 0 then
+			sign.Gui.Robux.Label.Text = `{robuxGlyph} {self.MonetizationController:PriceText("Product", productId)}`
 		end
-	end)
+	end
 end
 
 -- Your own sign's cash button: green while you can afford the next tree, red otherwise.
@@ -413,10 +588,14 @@ function TreeController:KnitInit()
 	self.ButtonsController = knit.GetController("ButtonsController")
 	self.NotificationController = knit.GetController("NotificationController")
 	self.MonetizationController = knit.GetController("MonetizationController")
+	self.TutorialController = knit.GetController("TutorialController")
 	self.DataController = knit.GetController("DataController")
 end
 
 function TreeController:KnitStart()
+	self.MonetizationController.PriceChanged:Connect(function()
+		self:refreshRobuxPrices()
+	end)
 	self.TreeService.Notify:Connect(function(notificationData)
 		if TypeCheck.table(notificationData) then
 			self.NotificationController:Push(notificationData)
@@ -430,6 +609,9 @@ function TreeController:KnitStart()
 	end)
 	task.spawn(function()
 		self:setupCounter()
+	end)
+	task.spawn(function()
+		self:setupFruitBoost()
 	end)
 	task.spawn(function()
 		player:WaitForChild("ClientReady") -- the button system is listening

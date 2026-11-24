@@ -15,6 +15,7 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 
 -- Config
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.gamepadConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
 local treesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.treesConfig)
 local tutorialConfig = require(ReplicatedStorage.src.GameConfiguration.General.tutorialConfig)
@@ -97,6 +98,37 @@ function AnimalSelectController:Feed()
 	end):catch(warn)
 end
 
+-- Feed from the Pets menu (an animal's row in SideFrames.Animals): no need to find it among a crowd of big animals on
+-- the plot. Starts feeding that one (it comes to you and follows you while it eats), closes the menu, and shows its
+-- panel (with Stop) as if you'd walked up to it.
+function AnimalSelectController:FeedFromList(uid: string)
+	if typeof(uid) ~= "string" then
+		return
+	end
+	local function start()
+		self.FeedingService:Start(uid):andThen(function(response)
+			if TypeCheck.table(response) and TypeCheck.table(response.NotificationData) then
+				self.NotificationController:Push(response.NotificationData)
+			end
+			if TypeCheck.table(response) and response.Status then
+				knit.GetController("SideFrameController"):Close()
+				for animal in self.AnimalController.Walking do
+					if animal:GetAttribute("AnimalUid") == uid and animal.Parent then
+						self.Dismissed = nil
+						self:select(animal)
+						break
+					end
+				end
+			end
+		end):catch(warn)
+	end
+	if player:GetAttribute("FeedingUid") then
+		self.FeedingService:Stop():andThen(start):catch(warn)
+	else
+		start()
+	end
+end
+
 -- The animal you're feeding right now, if it's out on your plot.
 function AnimalSelectController:feeding(): Model?
 	local uid = player:GetAttribute("FeedingUid")
@@ -176,9 +208,18 @@ function AnimalSelectController:setupPanel()
 	if self.CloseButton then
 		actions[self.CloseButton] = "CloseAnimalPanel"
 	end
+	-- Controller buttons for the main ones (gamepadConfig), set before they're linked.
+	local keys = { [self.FeedButton] = gamepadConfig.Keys.Feed, [self.EquipButton] = gamepadConfig.Keys.Return }
+	if self.CloseButton then
+		keys[self.CloseButton] = gamepadConfig.Keys.Close
+	end
 	for button, action in actions do
 		button:SetAttribute("Type", "Action")
 		button:SetAttribute("Action", action)
+		if keys[button] then
+			button:SetAttribute("KeycodeName", keys[button].Name)
+			button:AddTag("GamepadLinked")
+		end
 		button:AddTag("GuiButton")
 	end
 end
@@ -360,14 +401,8 @@ function AnimalSelectController:select(animal: Model?)
 	highlight.Parent = animal
 	self.Highlight = highlight
 	self:showPanel(animal)
-	-- As it eats: its size, $/s and how full it is; confetti the moment it's fully fed.
-	local last = (animal:GetAttribute("Fullness") :: number?) or 0
+	-- As it eats: its size, $/s and how full it is.
 	self.Watch = animal:GetAttributeChangedSignal("Fullness"):Connect(function()
-		local now = (animal:GetAttribute("Fullness") :: number?) or 0
-		if last < 1 and now >= 1 then
-			knit.GetController("CelebrationController"):Confetti()
-		end
-		last = now
 		self:refreshPanel()
 	end)
 end
@@ -442,6 +477,9 @@ function AnimalSelectController:KnitStart()
 		self:setupPanel()
 		self.ButtonsController:Link(self.FeedButton)
 		self.ButtonsController:Link(self.EquipButton)
+		if self.CloseButton then
+			self.ButtonsController:Link(self.CloseButton)
+		end
 		self:refreshFeedButton()
 		self.DataController:GetValueChangedSignal("Fruits"):Connect(function()
 			self:refreshPanel()

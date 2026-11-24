@@ -14,6 +14,7 @@ local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 
 -- Config
 local treesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.treesConfig)
+local tutorialConfig = require(ReplicatedStorage.src.GameConfiguration.General.tutorialConfig)
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -- Helper Functions
@@ -52,9 +53,8 @@ end
 -->
 -- Each plot owner's fruit tree (treesConfig), on their plot's TreeSpot, with its chair facing it. It only gives fruit
 -- while they water it: sitting on the chair pays its Amount of Fruits every second straight into their Fruits (no
--- limit), and their Watering attribute tells every screen to play the watering (WateringController). While they're
--- away it keeps paying at the offline rate, saved for them to claim when they come back (the Welcome Back panel,
--- OfflineFruitsController). Feeding an animal (FeedingService) spends them. Upgrading swaps the tree and its chair.
+-- limit), and their Watering attribute tells every screen to play the watering (WateringController). (Offline
+-- earnings are cash now: OfflineService.) Feeding an animal (FeedingService) spends them. Upgrading swaps the tree and its chair.
 -- Its upgrade sign is the plot's TreeUpgradeSign (TreeController fills it).
 local TreeService = knit.CreateService({
 	Name = "TreeService",
@@ -68,7 +68,7 @@ local TreeService = knit.CreateService({
 	Config = treesConfig,
 	Trees = {}, -- [player]: { Plot, Model, Chair, Seat, Connections }
 	Boosts = {}, -- [player]: { Elapsed, Token, Until } while they water
-	OfflinePrepared = {}, -- [player]: true once their time away has been worked out this session
+	Prepared = {}, -- [player]: true once their old saved fruit has been handed over this session
 })
 
 -- Client Exposed Methods
@@ -76,12 +76,12 @@ function TreeService.Client:Upgrade(player: Player)
 	return self.Server:Upgrade(player)
 end
 
-function TreeService.Client:StopWatering(player: Player)
-	return self.Server:StopWatering(player)
+function TreeService.Client:Sit(player: Player)
+	return self.Server:Sit(player)
 end
 
-function TreeService.Client:ClaimOffline(player: Player)
-	return self.Server:ClaimOffline(player)
+function TreeService.Client:StopWatering(player: Player)
+	return self.Server:StopWatering(player)
 end
 
 function TreeService.Client:ClaimBoost(player: Player, token: string)
@@ -91,7 +91,7 @@ end
 -- Public Methods
 function TreeService:GetLevel(player: Player): number
 	local level = self.DataService:GetValue(player, "TreeLevel")
-	return math.clamp(if typeof(level) == "number" then level else 1, 1, self.Config.MaxLevel)
+	return math.clamp(if typeof(level) == "number" then level else 0, 0, self.Config.MaxLevel) -- 0: no tree yet
 end
 
 function TreeService:Upgrade(player: Player)
@@ -104,18 +104,26 @@ function TreeService:Upgrade(player: Player)
 		return failed(`Tree {notificationConfig.Highlight("Maxed")}!`)
 	end
 	-- Free on its tutorial step (tutorialConfig).
-	local cost = if self.TutorialService:IsFree(player, "Tree") then 0 else self.Config.Levels[nextLevel].Cost
+	local cost = if self.TutorialService:IsFree(player, "Tree") then tutorialConfig.Price else self.Config.Levels[nextLevel].Cost
 	if not self.CashService:CanAfford(player, cost) then
 		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
 	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
 	self:setLevel(player, nextLevel)
+	knit.GetService("MetricsService"):Upgraded(player, "Tree", nextLevel, "Cash")
 	return self:upgraded(nextLevel)
 end
 
 -- What they're told when their tree reaches this level, bought with cash or Robux.
 function TreeService:upgraded(level: number)
 	local data = self.Config.Levels[level]
+	if level == 1 then
+		return succeeded(
+			`Tree {notificationConfig.Good("Unlocked")}! {notificationConfig.Good(`+{NumberShortner(data.Amount)} {self.Config.Currency.Name}/s`)}`,
+			"Generic",
+			{ Layer = SoundService.src.Sfx.Upgrade.Tree }
+		)
+	end
 	return succeeded(
 		`Tree {notificationConfig.Good("Upgraded")}! {notificationConfig.Good(`+{NumberShortner(data.Amount)} {self.Config.Currency.Name}/s`)}`,
 		"Generic",
@@ -147,7 +155,7 @@ function TreeService:AddFruits(player: Player, amount: number)
 	end
 end
 
--- Fruits they claimed as a reward (offline earnings, index rewards): added, with the big reward effect on their
+-- Fruits they claimed as a reward (index rewards): added, with the big reward effect on their
 -- screen (TreeController), like collecting cash.
 function TreeService:RewardFruits(player: Player, amount: number)
 	if amount > 0 then
@@ -157,6 +165,22 @@ function TreeService:RewardFruits(player: Player, amount: number)
 end
 
 -- Whether they're sitting on their own tree's chair.
+-- The chair's prompt: sits them on their own tree's seat (only theirs, only if they're near it and free to sit).
+function TreeService:Sit(player: Player): boolean
+	local tree = self.Trees[player]
+	local seat = tree and tree.Seat
+	local humanoid = humanoidOf(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not seat or not seat.Parent or not humanoid or humanoid.Health <= 0 or not root or seat.Occupant then
+		return false
+	end
+	if (root.Position - seat.Position).Magnitude > self.Config.Chair.SitPrompt.Distance + 6 then
+		return false
+	end
+	seat:Sit(humanoid)
+	return true
+end
+
 function TreeService:IsWatering(player: Player): boolean
 	local tree = self.Trees[player]
 	local humanoid = humanoidOf(player)
@@ -186,21 +210,6 @@ function TreeService:ClaimBoost(player: Player, token: string)
 	player:SetAttribute("WateringBoostUntil", workspace:GetServerTimeNow() + duration)
 	self.Client.BoostStarted:Fire(player, duration)
 	return true
-end
-
--- Okay! on the Welcome Back panel: what they earned while away, into their Fruits.
-function TreeService:ClaimOffline(player: Player)
-	if not self.OfflinePrepared[player] then
-		return { Status = false, Reason = "Your offline Fruits are still loading." }
-	end
-	local pending = self.DataService:GetValueObject(player, "PendingOfflineFruits")
-	local amount = pending:Get() or 0
-	if amount <= 0 then
-		return { Status = false, Reason = "No offline Fruits to claim." }
-	end
-	pending:Set(0)
-	self:RewardFruits(player, amount)
-	return { Status = true, Amount = amount }
 end
 
 -- Private Methods
@@ -272,13 +281,40 @@ function TreeService:addChair(player: Player, tree, treeCFrame: CFrame, treeSize
 	local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
 	chair:PivotTo(chair:GetPivot() + (placement.Position - bottom))
 	chair:SetAttribute("OwnerUserId", player.UserId)
+	self:placeSeat(player, tree, chair, seat)
 	chair.Parent = tree.Plot
-
 	tree.Chair = chair
-	tree.Seat = seat
-	table.insert(
-		tree.Connections,
-		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+end
+
+-- The seat you actually sit on is ONE invisible seat per plot that stays for the whole session: each chair's own
+-- seat is just for looks (switched off). Upgrading swaps the chair's look and slides this seat to the new chair's
+-- sitting spot, carrying you with it, so you never get thrown off or stop watering. It's always level (a seat sits
+-- you along its own axes, and the stump stool's is a cylinder on its side, which laid you on your side).
+function TreeService:placeSeat(player: Player, tree, chair: Model, chairSeat: Seat)
+	-- Where the chair's seat is, as a level slab on top of it facing the way the chair does.
+	local r = chairSeat.CFrame
+	local size = chairSeat.Size
+	local function across(axis: Vector3): number
+		return math.abs(r.RightVector:Dot(axis)) * size.X + math.abs(r.UpVector:Dot(axis)) * size.Y + math.abs(r.LookVector:Dot(axis)) * size.Z
+	end
+	local width, height, depth = across(Vector3.xAxis), across(Vector3.yAxis), across(Vector3.zAxis)
+	local thickness = 0.2
+	local _, yaw = chair:GetPivot():ToOrientation()
+	local cframe = CFrame.new(chairSeat.Position + Vector3.new(0, height / 2 - thickness / 2, 0)) * CFrame.Angles(0, yaw, 0)
+	chairSeat.Disabled = true
+	chairSeat.CanTouch = false
+
+	local seat = tree.Seat
+	if not seat or not seat.Parent then
+		seat = Instance.new("Seat")
+		seat.Name = "TreeSeat"
+		seat.Transparency = 1
+		seat.Anchored = true
+		seat.CanCollide = false
+		seat.CanTouch = true
+		seat:SetAttribute("OwnerUserId", player.UserId)
+		tree.Seat = seat
+		tree.SeatConnection = seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 			local occupant = seat.Occupant
 			local sitter = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
 			if occupant and sitter ~= player then
@@ -287,10 +323,14 @@ function TreeService:addChair(player: Player, tree, treeCFrame: CFrame, treeSize
 			end
 			player:SetAttribute("Watering", if occupant then true else nil)
 		end)
-	)
+	end
+	seat.Size = Vector3.new(math.max(width, depth), thickness, math.max(width, depth))
+	seat.CFrame = cframe -- anchored, so whoever's sat on it (welded to it) moves with it
+	seat.Parent = tree.Plot
 end
 
-function TreeService:clear(tree)
+-- Takes away the tree and chair. The seat stays (with whoever's on it) unless the whole plot is going (all).
+function TreeService:clear(tree, all: boolean?)
 	for _, connection in tree.Connections or {} do
 		connection:Disconnect()
 	end
@@ -301,7 +341,16 @@ function TreeService:clear(tree)
 			tree[key] = nil
 		end
 	end
-	tree.Seat = nil
+	if all then
+		if tree.SeatConnection then
+			tree.SeatConnection:Disconnect()
+			tree.SeatConnection = nil
+		end
+		if tree.Seat then
+			tree.Seat:Destroy()
+			tree.Seat = nil
+		end
+	end
 end
 
 -- Over the tree: its name and how many it gives a second while it's watered.
@@ -312,6 +361,10 @@ function TreeService:makeLabel(model: Model, level: number)
 	gui.Name = "FruitLabel"
 	gui.Size = look.Size
 	gui.StudsOffsetWorldSpace = Vector3.new(0, look.Height, 0)
+	local forward = spot and spot:GetAttribute("TowardCamera")
+	if typeof(forward) == "number" then
+		gui.StudsOffset = Vector3.new(0, 0, forward)
+	end
 	gui.MaxDistance = look.MaxDistance
 	gui.LightInfluence = 0
 	if spot and spot:IsA("Attachment") then
@@ -352,13 +405,16 @@ function TreeService:hangFruit(model: Model, fruit: string)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Fruit"
+	local size = model:GetAttribute("FruitScale") or 1 -- bigger trees, bigger fruit
 	for _, spot in model:GetDescendants() do
 		if spot:IsA("Attachment") and spot.Name == "FruitSpot" then
 			local piece = template:Clone()
 			setDecor(piece)
 			if piece:IsA("Model") then
+				piece:ScaleTo(piece:GetScale() * size)
 				piece:PivotTo(spot.WorldCFrame)
 			else
+				piece.Size *= size
 				piece.CFrame = spot.WorldCFrame
 			end
 			piece.Parent = folder
@@ -367,15 +423,20 @@ function TreeService:hangFruit(model: Model, fruit: string)
 	folder.Parent = model
 end
 
--- The tree and chair for their level (replacing the old ones). Sat on the old chair, they're sat on the new one.
+-- The tree and chair for their level (replacing the old ones). Sat watering, they stay sat (placeSeat).
 function TreeService:buildTree(player: Player, plot: Model)
 	local tree = self.Trees[player] or {}
-	local wasWatering = self.Trees[player] ~= nil and self:IsWatering(player)
 	self:clear(tree)
 	self.Trees[player] = tree
 	tree.Plot = plot
 
 	local level = self:GetLevel(player)
+	if level <= 0 then
+		-- No tree yet: just the empty spot and its sign (the tutorial unlocks the first one).
+		plot:SetAttribute("TreeLevel", 0)
+		player:SetAttribute("TreeLevel", 0)
+		return
+	end
 	local data = self.Config.GetLevel(level)
 	local template = self.Assets.Trees:FindFirstChild(data.Model)
 	local treeCFrame = self:placement(plot)
@@ -395,23 +456,20 @@ function TreeService:buildTree(player: Player, plot: Model)
 	model.Parent = plot
 	tree.Model = model
 
-	self:addChair(player, tree, treeCFrame, model:GetExtentsSize())
+	self:addChair(player, tree, treeCFrame, model:GetAttribute("Footprint") or model:GetExtentsSize())
 	plot:SetAttribute("TreeLevel", level)
+	player:SetAttribute("TreeLevel", level) -- every screen styles their watering can by it (WateringController)
 	self:GetFruits(player) -- turns an old per-fruit save into the one Fruits number
-
-	local humanoid = humanoidOf(player)
-	if wasWatering and tree.Seat and humanoid then
-		tree.Seat:Sit(humanoid)
-	end
+	-- Sat watering? The seat (and they on it) just slid to the new chair (placeSeat): they carry on watering.
 end
 
--- Once a session, when they join: what they earned while they were away (since their last session ended) is put
--- aside to claim. Fruit left on the tree from before it stopped storing them goes into their Fruits.
-function TreeService:prepareOffline(player: Player)
-	if self.OfflinePrepared[player] then
+-- Once a session, when they join: Fruits saved in older ways go into their Fruits (fruit left on the tree from
+-- before it stopped storing them, and offline Fruits from before offline earnings became cash).
+function TreeService:prepareSaved(player: Player)
+	if self.Prepared[player] then
 		return
 	end
-	self.OfflinePrepared[player] = true
+	self.Prepared[player] = true
 
 	local profile = self.DataService:GetProfile(player)
 	local leftOnTree = profile and profile.TreeFruit
@@ -420,23 +478,17 @@ function TreeService:prepareOffline(player: Player)
 		leftOnTree:Set(0)
 	end
 
-	local lastSeen = self.DataService:GetValue(player, "LastSeen") or 0
-	if not self.DataService:GetValue(player, "JoinedBefore") or lastSeen <= 0 then
-		return
-	end
-	local seconds = math.max(os.time() - lastSeen, 0)
-	local reward = self.Config.OfflineFruits(self:GetLevel(player), seconds)
-	if reward > 0 then
-		self.DataService:GetValueObject(player, "LastOfflineSeconds"):Set(seconds)
-		local pending = self.DataService:GetValueObject(player, "PendingOfflineFruits")
-		pending:Set((pending:Get() or 0) + reward)
+	local oldOffline = self.DataService:GetValueObject(player, "PendingOfflineFruits")
+	if oldOffline and (oldOffline:Get() or 0) > 0 then
+		self:AddFruits(player, oldOffline:Get())
+		oldOffline:Set(0)
 	end
 end
 
 function TreeService:unloadPlot(player: Player, plot: Model)
 	local tree = self.Trees[player]
 	if tree then
-		self:clear(tree)
+		self:clear(tree, true)
 	end
 	self.Trees[player] = nil
 	player:SetAttribute("Watering", nil)
@@ -453,12 +505,17 @@ function TreeService:payWaterers(deltaTime: number)
 		if player.Parent ~= Players or not self.DataService:GetProfile(player) or not self:IsWatering(player) then
 			self.Boosts[player] = nil
 			player:SetAttribute("WateringBoostUntil", nil)
+			-- Not in their chair: never left holding the can (a safety net if the chair's listener missed it).
+			if player.Parent == Players and player:GetAttribute("Watering") then
+				player:SetAttribute("Watering", nil)
+			end
 			continue
 		end
 		local boost = self.Boosts[player]
 		if not boost then
 			boost = { Elapsed = 0, Until = 0, Timer = 0, Carry = 0 }
 			self.Boosts[player] = boost
+			knit.GetService("MetricsService"):WateringStarted(player) -- sat down: their Watering funnel
 		end
 
 		-- One button at a time: it stays up until clicked, and the next comes Interval seconds after that.
@@ -476,12 +533,14 @@ function TreeService:payWaterers(deltaTime: number)
 		if boost.Timer >= tree.Interval then
 			-- A slow server tick never pays out a backlog in one go.
 			boost.Timer = math.min(boost.Timer - tree.Interval, tree.Interval)
-			local multiplier = if now < boost.Until then settings.Multiplier else 1
-			local exact = tree.Amount * tree.Interval * multiplier + boost.Carry
+			local multiplier = (if now < boost.Until then settings.Multiplier else 1) * self:FruitBoostMultiplier(player)
+			local lot = tree.Amount * tree.Interval * multiplier
+			local exact = lot + boost.Carry
 			local amount = math.floor(exact)
 			boost.Carry = exact - amount
 			if amount > 0 then
 				self:AddFruits(player, amount)
+				knit.GetService("MetricsService"):WateringEarned(player)
 				self.Client.Harvested:Fire(player, amount, multiplier > 1)
 			end
 		end
@@ -493,35 +552,72 @@ function TreeService:payWaterers(deltaTime: number)
 	end
 end
 
--- Each level's Robux product buys exactly that level, so it only applies as the very next one. Double it! on the
--- Welcome Back panel gives them twice what they earned while away.
-function TreeService:registerProducts()
-	for level, data in self.Config.Levels do
-		if not data.ProductId or data.ProductId == 0 then
-			continue
-		end
-		self.MonetizationService.ProductIds[data.ProductId] = function(player: Player)
-			if not self.Trees[player] or self:GetLevel(player) + 1 ~= level then
-				error("Tree level no longer matches this product") -- leaves the receipt unprocessed
-			end
-			self:setLevel(player, level)
-			self.Client.Notify:Fire(player, self:upgraded(level).NotificationData)
-			return true
+-- The x2 Fruit boost (Robux): the end times of its live stacks, soonest first (FruitBoostStacks, saved; an old
+-- single boost, FruitBoostUntil, counts as one).
+function TreeService:fruitBoostStacks(player: Player): { number }
+	local now = os.time()
+	local live = {}
+	for _, ends in self.DataService:GetValue(player, "FruitBoostStacks") or {} do
+		if typeof(ends) == "number" and ends > now then
+			table.insert(live, ends)
 		end
 	end
-	local doubleId = self.Config.Offline.DoubleProductId
-	if doubleId and doubleId ~= 0 then
-		self.MonetizationService.ProductIds[doubleId] = function(player: Player)
-			local pending = self.DataService:GetValueObject(player, "PendingOfflineFruits")
-			local amount = pending:Get() or 0
-			if amount <= 0 then
-				error("No offline Fruits to double") -- leaves the receipt unprocessed
-			end
-			pending:Set(0)
-			self:RewardFruits(player, amount * 2)
-			return true
-		end
+	local old = self.DataService:GetValue(player, "FruitBoostUntil")
+	if typeof(old) == "number" and old > now then
+		table.insert(live, old)
 	end
+	table.sort(live)
+	return live
+end
+
+-- Its multiplier now: each live stack adds Multiplier - 1 (x2, x3, x4...), up to MaxMultiplier.
+function TreeService:FruitBoostMultiplier(player: Player): number
+	local stacks = #self:fruitBoostStacks(player)
+	if stacks == 0 then
+		return 1
+	end
+	local boost = self.Config.FruitBoost
+	return math.min(1 + stacks * (boost.Multiplier - 1), boost.MaxMultiplier)
+end
+
+-- Every screen can show it: FruitBoostMultiplier and FruitBoostUntil (when the next stack ends: unix time, like
+-- GetServerTimeNow), both nil while it's off.
+function TreeService:showFruitBoost(player: Player)
+	if not self.DataService:GetProfile(player) then
+		return
+	end
+	local stacks = self:fruitBoostStacks(player)
+	local multiplier = self:FruitBoostMultiplier(player)
+	player:SetAttribute("FruitBoostUntil", stacks[1])
+	player:SetAttribute("FruitBoostMultiplier", if multiplier > 1 then multiplier else nil)
+end
+
+-- One more stack of x2 Fruits lasting seconds (the HUD product, the Starter Pack's).
+function TreeService:AddFruitBoost(player: Player, seconds: number)
+	local value = self.DataService:GetValueObject(player, "FruitBoostStacks")
+	if not value then
+		error("Profile not loaded") -- leaves the receipt unprocessed
+	end
+	local live = self:fruitBoostStacks(player) -- (expired ones dropped; an old single boost becomes a stack)
+	table.insert(live, os.time() + seconds)
+	value:Update(function(saved)
+		table.clear(saved)
+		for _, ends in live do
+			table.insert(saved, ends)
+		end
+	end)
+	local old = self.DataService:GetValueObject(player, "FruitBoostUntil")
+	if old then
+		old:Set(0)
+	end
+	self:showFruitBoost(player)
+	local multiplier = self:FruitBoostMultiplier(player)
+	self.Client.Notify:Fire(player, notificationConfig.Make(`{notificationConfig.Good(`x{multiplier} Fruits`)} Activated!`, "Accept"))
+end
+
+-- Fruits a second their tree makes while watered (shop Fruits packs scale with it).
+function TreeService:GetFruitsPerSecond(player: Player): number
+	return self.Config.GetLevel(self:GetLevel(player)).Amount
 end
 
 -- The top of their HUD Fruits bar is the most Fruits they've ever held: raised, and saved, as they reach a new record.
@@ -549,13 +645,12 @@ function TreeService:KnitInit()
 	self.DataService = knit.GetService("DataService")
 	self.CashService = knit.GetService("CashService")
 	self.PlotService = knit.GetService("PlotService")
-	self.MonetizationService = knit.GetService("MonetizationService")
 	self.TutorialService = knit.GetService("TutorialService")
 	self.Assets = ReplicatedStorage:WaitForChild("Assets")
-	self:registerProducts()
 
 	self.PlotService.PlotLoaded:Connect(function(player: Player, plot: Model)
-		self:prepareOffline(player)
+		self:prepareSaved(player)
+		self:showFruitBoost(player)
 		self:buildTree(player, plot)
 		self:watchBarGoal(player)
 	end)
@@ -563,7 +658,7 @@ function TreeService:KnitInit()
 		self:unloadPlot(player, plot)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		self.OfflinePrepared[player] = nil
+		self.Prepared[player] = nil
 	end)
 end
 
@@ -571,6 +666,19 @@ function TreeService:KnitStart()
 	task.spawn(function()
 		while true do
 			self:payWaterers(task.wait(self.Config.Chair.Tick))
+		end
+	end)
+	-- A stack of x2 Fruits running out drops the multiplier: every screen's told.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = workspace:GetServerTimeNow()
+			for _, player in Players:GetPlayers() do
+				local untilTime = player:GetAttribute("FruitBoostUntil")
+				if typeof(untilTime) == "number" and untilTime <= now then
+					pcall(self.showFruitBoost, self, player)
+				end
+			end
 		end
 	end)
 end

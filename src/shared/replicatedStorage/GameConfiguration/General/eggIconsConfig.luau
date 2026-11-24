@@ -18,6 +18,7 @@ return {
 	Horse = "rbxassetid://115286682650747",
 	Yak = "rbxassetid://99840482786417",
 	Bat = "rbxassetid://82257473064920",
+	Bunyip = "rbxassetid://138176802596369", -- (assets/vfx/hotbar-icons/eggs/individual/BunyipEgg-corrected.png)
 	Chupacabra = "rbxassetid://80662928459984",
 	Crocodile = "rbxassetid://139977792910131",
 	Hyena = "rbxassetid://91606345097027",
@@ -73,4 +74,6 @@ return {
 	Mosasaurus = "rbxassetid://137840176312459",
 	Raiju = "rbxassetid://128270584047182",
 	Tiger = "rbxassetid://128281135596265",
+	-- From AnimalPack4.0 (2026-11-21)
+	Dullahan = "rbxassetid://115948684831204",
 }

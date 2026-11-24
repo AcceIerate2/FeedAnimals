@@ -6,6 +6,7 @@ local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
+local Satchel = require(ReplicatedStorage.src.Packages.satchel)
 
 -- Utility
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
@@ -263,7 +264,55 @@ function FeedingController:update(deltaTime: number)
 end
 
 -- LifeCycle
+-- While feeding, keep tools put away but leave the hotbar visible.
+function FeedingController:watchOwnFeeding()
+	local player = Players.LocalPlayer
+	local locked = false
+	local watchedCharacter
+	local toolWatch
+	local function refresh()
+		local feeding = player:GetAttribute("FeedingUid") ~= nil
+		local character = player.Character
+		if feeding == locked and character == watchedCharacter then
+			return
+		end
+		if feeding and not locked then
+			knit.GetController("InventoryController"):CancelDrag()
+			if Satchel:IsOpened() then
+				Satchel.OpenClose()
+			end
+		end
+		locked = feeding
+		watchedCharacter = character
+		if toolWatch then
+			toolWatch:Disconnect()
+			toolWatch = nil
+		end
+		if feeding and character then
+			local function unequip()
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				if locked and player.Character == character and humanoid then
+					humanoid:UnequipTools()
+				end
+			end
+			unequip()
+			-- Anything equipped meanwhile (a key, a controller button) goes straight back.
+			toolWatch = character.ChildAdded:Connect(function(child)
+				if child:IsA("Tool") or child:IsA("Humanoid") then
+					task.defer(unequip)
+				end
+			end)
+		end
+	end
+	player:GetAttributeChangedSignal("FeedingUid"):Connect(refresh)
+	player.CharacterAdded:Connect(refresh)
+	refresh()
+end
+
 function FeedingController:KnitStart()
+	if feedingConfig.LockTools then
+		self:watchOwnFeeding()
+	end
 	-- After the characters' own animations, before physics, so the pose is on top of them this frame.
 	RunService.PreSimulation:Connect(function(deltaTime: number)
 		self:update(deltaTime)

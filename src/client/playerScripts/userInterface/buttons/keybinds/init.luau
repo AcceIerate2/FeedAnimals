@@ -7,17 +7,23 @@ local UserInputService = game:GetService("UserInputService")
 local InstanceCreator = require(ReplicatedStorage.src.utility.InstanceCreator)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 
+-- Config
+local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.gamepadConfig)
+local forceIcons = gamepadConfig.ShowIconsInStudio and game:GetService("RunService"):IsStudio()
+
 -->
 local function createImageLabel(parent, props)
 	local frame = InstanceCreator("Frame", "GamepadIcon", parent, {
 		BackgroundTransparency = 0.08 * GuiService.PreferredTransparency,
 		BackgroundColor3 = Color3.fromRGB(18, 18, 21),
 
-		Size = props["Size"] or UDim2.fromScale(0.7, 0.7),
+		Size = props["Size"] or UDim2.fromScale(0.55, 0.55),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
 
+		-- A badge sitting on the button's top-right corner, like a notification dot (clear of its text), on top.
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(1 + (props["Size"].X.Scale / 4), 0.5),
+		Position = UDim2.fromScale(0.9, 0.08),
+		ZIndex = 50,
 
 		Visible = props["Visible"],
 
@@ -38,7 +44,8 @@ local function createImageLabel(parent, props)
 	InstanceCreator("ImageLabel", "Vector", frame, {
 		Image = props["Image"] or "",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(0.6, 0.6),
+		ZIndex = 51,
+		Size = UDim2.fromScale(0.8, 0.8),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 	})
@@ -62,9 +69,11 @@ return function(button: GuiButton)
 		return
 	end
 
+	-- (the badge pokes over the edge; the button's shine clips itself, so nothing else shows outside)
+	button.ClipsDescendants = false
 	createImageLabel(button, {
 		Image = UserInputService:GetImageForKeyCode(keycode),
-		Size = UDim2.fromScale(0.7, 0.7),
-		Visible = UserInputService.GamepadEnabled,
+		Size = UDim2.fromScale(0.55, 0.55),
+		Visible = UserInputService.GamepadEnabled or forceIcons, -- (GamepadController shows and hides it as controllers come and go)
 	})
 end

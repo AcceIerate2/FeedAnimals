@@ -12,6 +12,9 @@ local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.Gener
 local plotConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotConfig)
 local plotUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.plotUpgradeConfig)
 
+-- Modules
+local Fences = require(script.fences)
+
 -- Helper Functions
 local failed = notificationConfig.Failed
 
@@ -70,6 +73,7 @@ function PlotService:UpgradePlot(player: Player)
 
 	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
 	self:setLevel(player, plot, nextLevel)
+	knit.GetService("MetricsService"):Upgraded(player, "Plot", nextLevel, "Cash")
 	return { Status = true, NotificationData = self:upgraded(nextLevel) }
 end
 
@@ -150,7 +154,14 @@ function PlotService:SpawnCharacter(player: Player, character: Model)
 	end
 
 	local height = spawnPart.Size.Y / 2 + character:GetExtentsSize().Y / 2 + 0.5
-	character:PivotTo(spawnPart.CFrame * CFrame.new(0, height, 0))
+	local target = spawnPart.CFrame * CFrame.new(0, height, 0)
+	-- Their screen loads the plot's surroundings first (the ground under the plots isn't part of the plot, and
+	-- streaming has only loaded the area round the holding spawn), or they'd drop through the unloaded ground.
+	pcall(player.RequestStreamAroundAsync, player, target.Position, 8)
+	if player.Parent ~= Players or player.Character ~= character or humanoid.Health <= 0 then
+		return
+	end
+	character:PivotTo(target)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 end
@@ -161,28 +172,14 @@ function PlotService:setLevel(player: Player, plot: Model, level: number)
 	self:applyLevel(plot, level)
 end
 
--- Each level's Robux product buys exactly that level, so it only applies as the very next one.
-function PlotService:registerProducts()
-	for level, data in self.UpgradeConfig.Levels do
-		if not data.ProductId or data.ProductId == 0 then
-			continue
-		end
-		self.MonetizationService.ProductIds[data.ProductId] = function(player: Player)
-			local plot = self:GetPlayerPlot(player)
-			if not plot or self:GetPlotLevel(player) + 1 ~= level then
-				error("Plot level no longer matches this product") -- leaves the receipt unprocessed
-			end
-			self:setLevel(player, plot, level)
-			self.Client.Notify:Fire(player, self:upgraded(level))
-			return true
-		end
-	end
-end
-
 -- The plot's attributes are what clients read for the sign (and what animal systems can check).
 function PlotService:applyLevel(plot: Model, level: number)
+	local data = self.UpgradeConfig.GetLevel(level)
 	plot:SetAttribute("PlotLevel", level)
-	plot:SetAttribute("MaxAnimals", self.UpgradeConfig.GetLevel(level).MaxAnimals)
+	plot:SetAttribute("MaxAnimals", data.MaxAnimals)
+	if data.Fence then
+		Fences.Apply(plot, data.Fence) -- its fence's look for that level (fenceStylesConfig)
+	end
 end
 
 -- Players walk through the cash button and signs (plotConfig.NonCollidable); touch parts still work.
@@ -220,8 +217,6 @@ function PlotService:KnitInit()
 	self.PlayerService = knit.GetService("PlayerService")
 	self.DataService = knit.GetService("DataService")
 	self.CashService = knit.GetService("CashService")
-	self.MonetizationService = knit.GetService("MonetizationService")
-	self:registerProducts()
 	self.Plots = workspace:WaitForChild("Plots")
 
 	for _, plot in ipairs(self.Plots:GetChildren()) do
@@ -236,6 +231,13 @@ function PlotService:KnitInit()
 
 	self.PlayerService.CharacterAdded:Connect(function(player: Player, character: Model)
 		self:SpawnCharacter(player, character)
+	end)
+	-- A character that was already waiting at the holding spawn before their plot loaded goes there now.
+	self.PlotLoaded:Connect(function(player: Player)
+		local character = player.Character
+		if character then
+			task.spawn(self.SpawnCharacter, self, player, character)
+		end
 	end)
 end
 

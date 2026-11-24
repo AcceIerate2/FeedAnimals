@@ -28,6 +28,7 @@ end
 -- BossAnimationController plays bosses' attacks. Animals further than MaxDistance from the camera pause.
 local AnimalAnimationController = knit.CreateController({
 	Name = "AnimalAnimationController",
+	Waiting = {}, -- [model]: connection, until its Animator streams in
 	Animals = {}, -- [model]: { Tracks = { Idle, Move, Attacks = { [name]: track } }, Moving, Paused, InViewport }
 })
 
@@ -39,9 +40,14 @@ function AnimalAnimationController:Add(model: Instance)
 	end
 	local set = config.Get(model:GetAttribute("AnimalId") or "")
 	local animator = model:FindFirstChildWhichIsA("Animator", true)
-	if not set or not animator then
+	if not set then
 		return
 	end
+	if not animator then
+		self:addWhenReady(model)
+		return
+	end
+	self:stopWaiting(model)
 
 	local function load(id: string, looped: boolean, priority: Enum.AnimationPriority): AnimationTrack
 		local track = animator:LoadAnimation(animationFor(id))
@@ -69,6 +75,7 @@ function AnimalAnimationController:Add(model: Instance)
 end
 
 function AnimalAnimationController:Remove(model: Instance)
+	self:stopWaiting(model)
 	local record = self.Animals[model]
 	if not record then
 		return
@@ -81,8 +88,9 @@ function AnimalAnimationController:Remove(model: Instance)
 	end
 end
 
--- Walking (moving, at speed studs/s at its size) or standing still.
-function AnimalAnimationController:SetMoving(model: Model, moving: boolean, speed: number?)
+-- Walking (moving, at speed studs/s at its size) or standing still. times: that many times the walk's usual rate,
+-- after its limits (bosses: bossEffectsConfig.Animation.WalkRate).
+function AnimalAnimationController:SetMoving(model: Model, moving: boolean, speed: number?, times: number?)
 	local record = self.Animals[model]
 	if not record then
 		return
@@ -99,8 +107,24 @@ function AnimalAnimationController:SetMoving(model: Model, moving: boolean, spee
 		end
 	end
 	if moving and not record.Paused then
-		tracks.Move:AdjustSpeed(math.max((speed or config.MoveSpeed) / config.MoveSpeed, 0.5))
+		tracks.Move:AdjustSpeed(self:moveRate(model, record, speed) * (times or 1))
 	end
+end
+
+-- How fast its walk plays so its feet keep pace with the ground: its speed over how far one second of its walk
+-- carries an animal its height (animalAnimationsConfig.StridePerHeight). Its height is re-measured when it's
+-- scaled (fed animals grow).
+function AnimalAnimationController:moveRate(model: Model, record, speed: number?): number
+	local scale = model:GetScale()
+	if record.Scale ~= scale or not record.Height then
+		record.Scale = scale
+		record.Height = math.max(model:GetExtentsSize().Y, 0.5)
+	end
+	if not speed then
+		return 1
+	end
+	local rate = speed / (config.StridePerHeight * record.Height)
+	return math.clamp(rate, config.MinMoveRate, config.MaxMoveRate)
 end
 
 -- Plays one of its attacks (by name, or a random one). Returns the track, or nil if it has no attacks.
@@ -140,6 +164,26 @@ function AnimalAnimationController:Freeze(model: Model)
 end
 
 -- Private Methods
+-- With streaming a model can get here before its Animator does: it starts its idle when that arrives.
+function AnimalAnimationController:addWhenReady(model: Model)
+	if self.Waiting[model] then
+		return
+	end
+	self.Waiting[model] = model.DescendantAdded:Connect(function(descendant: Instance)
+		if descendant:IsA("Animator") then
+			self:Add(model)
+		end
+	end)
+end
+
+function AnimalAnimationController:stopWaiting(model: Instance)
+	local connection = self.Waiting[model]
+	if connection then
+		self.Waiting[model] = nil
+		connection:Disconnect()
+	end
+end
+
 -- Far away ones pause (on their current frame) and pick up again when you come back.
 function AnimalAnimationController:step()
 	local camera = workspace.CurrentCamera

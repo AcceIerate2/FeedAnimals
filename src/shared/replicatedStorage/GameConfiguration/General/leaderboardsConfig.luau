@@ -20,7 +20,7 @@ local LeaderboardsConfig = {}
 ]]
 LeaderboardsConfig.Boards = {
 	CashPerSecond = { Store = "Leaderboard_CashPerSecond_v1", Stat = "CashPerSecond", Format = "CashPerSecond" },
-	Health = { Store = "Leaderboard_Health_v1", Stat = "Health", Format = "Number" },
+	Health = { Store = "Leaderboard_Health_v1", Stat = "MaxHealth", Format = "Number" }, -- (MaxHealth: upgrades + Health packs)
 }
 
 LeaderboardsConfig.Top = 10 -- rows on each board

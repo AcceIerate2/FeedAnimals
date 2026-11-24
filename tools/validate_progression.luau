@@ -14,6 +14,7 @@ local ok, result = xpcall(function()
     local zones = require(g.zonesConfig)
     local feeding = require(g.feedingConfig)
     local sell = require(copy.Economy.sellConfig)
+    local offline = require(copy.Economy.offlineConfig)
     local checks = 0
     local function check(condition, message)
         checks += 1
@@ -35,7 +36,7 @@ local ok, result = xpcall(function()
         end
     end
     check(cashWeapons == 12, "cash weapon coverage")
-    check(weapons.Get("Sword").Damage == 11000 and weapons.Get("Trident").Price == 800000000, "latest weapon config synced")
+    check(weapons.Get("Sword").Damage == 11000 and weapons.Get("Trident").Price == 250000000000000, "latest weapon config synced")
     for name, stat in stats.Stats do
         local previous = 0
         for level = 1, stat.MaxLevel - 1 do
@@ -44,7 +45,7 @@ local ok, result = xpcall(function()
             previous = price
         end
     end
-    check(stats.GetCost("Damage", 1) == 1250 and stats.GetCost("MaxHealth", 1) == 5000, "latest stat config synced")
+    check(stats.GetCost("Damage", 1) == 5300 and stats.GetCost("MaxHealth", 1) == 21000 and stats.GetCost("Speed", 1) == 5000, "latest stat config synced")
     check(stats.GetCarry(1) == 1 and stats.GetCarry(5) == 5, "saved carry levels keep their benefits")
     check(stats.GetHealth(41) == 2100 and stats.GetHealthCap(20) == 41, "health remains attainable")
     for _, levels in {trees.Levels, plots.Levels} do
@@ -54,10 +55,10 @@ local ok, result = xpcall(function()
             previous = level.Cost
         end
     end
-    check(trees.Levels[8].Amount == 170 and plots.Levels[8].Cost == 1000000000, "latest tree/plot config synced")
+    check(trees.Levels[8].Amount == 170 and plots.Levels[8].Cost == 70000000000000 and trees.Levels[8].Cost == 100000000000000, "latest tree/plot config synced")
     for level = 1, trees.MaxLevel do
-        check(trees.OfflineFruits(level, 59) == 0, "offline minimum")
-        check(trees.OfflineFruits(level, 8 * 3600) == trees.OfflineFruits(level, 80 * 3600), "offline cap")
+        check(offline.OfflineCash(1000, 59) == 0, "offline minimum")
+        check(offline.OfflineCash(1000, 10 * 3600) == offline.OfflineCash(1000, 80 * 3600), "offline cap")
         local tree, lower = trees.Levels[level], trees.Levels[level - 1]
         check(typeof(tree.Interval) == "number" and tree.Interval > 0, "tree interval set")
         check(not lower or (tree.Interval < lower.Interval and tree.Amount > lower.Amount), "better trees pay faster and more")
@@ -66,6 +67,7 @@ local ok, result = xpcall(function()
     for id, animal in animals.Animals do
         animalCount += 1
         check(animal.SellValue == animal.CashPerSecond * 60, id .. " sell ladder")
+        check(animal.CashPerSecond >= 1, id .. " earns")
         for _, size in {0.1, 1, 2, 6, 35, 150} do
             local lastIncome = 0
             for _, mutation in {"Normal", "Gold", "Toxic", "Ruby", "Diamond"} do
@@ -105,6 +107,13 @@ local ok, result = xpcall(function()
             weight += chance
         end
         check(weight > 0 and zone.Egg.Amount >= stats.GetCarry(stats.Stats.MaxCarry.MaxLevel), zone.Zone .. " loot capacity")
+        if zone.Egg.MaxSize then
+            for id in zone.Egg.Odds do
+                for _ = 1, 500 do
+                    check(animals.RollWeight(id, zone.Egg.MaxSize) <= zone.Egg.MaxSize, zone.Zone .. " egg size cap")
+                end
+            end
+        end
     end
     return string.format("PASS: %d economy checks, 72 animals, 12 cash weapons, 9 viable bosses; no player profiles touched.", checks)
 end, debug.traceback)

@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
+local TweenService = game:GetService("TweenService")
 local knit = require(ReplicatedStorage.src.Packages.knit)
 local animals = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local zones = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
@@ -41,10 +42,8 @@ function Controller:ClaimReward()
  self:claimReward()
 end
 
-function Controller:ClaimZone(zoneId)
- for _, section in self.Sections do
-  if section.Id == zoneId then self:claimZone(section) return end
- end
+function Controller:ClaimAll()
+ self:claimAll()
 end
 
 function Controller:select(id)
@@ -102,21 +101,21 @@ function Controller:claimReward()
  end)
 end
 
--- CLAIM ALL on a finished zone's row: every reward waiting in it at once (IndexService:ClaimZone).
-function Controller:claimZone(section)
- if self.ClaimingZone then return end
- self.ClaimingZone = section.Id
+-- CLAIM ALL (the "Unlocked" bar, while it's green): every reward waiting, in every zone, at once.
+function Controller:claimAll()
+ if self.ClaimingAll or (self.Unclaimed or 0) == 0 then return end
+ self.ClaimingAll = true
  self:refresh()
- self.IndexService:ClaimZone(section.Id):andThen(function(result)
-  self.ClaimingZone = nil
+ self.IndexService:ClaimAll():andThen(function(result)
+  self.ClaimingAll = false
   self:refresh()
   if result.Status then
-   self.NotificationController:Push(notificationConfig.Make(`{notificationConfig.Highlight(section.DisplayName)} Rewards {notificationConfig.Good("Claimed")}!`, "Accept"))
+   self.NotificationController:Push(notificationConfig.Make(`All Rewards {notificationConfig.Good("Claimed")}!`, "Accept"))
   else
    self.NotificationController:Push(notificationConfig.Make(result.Reason or "Couldn't Claim!", "Decline"))
   end
  end):catch(function(err)
-  self.ClaimingZone = nil
+  self.ClaimingAll = false
   self:refresh()
   warn(err)
  end)
@@ -142,10 +141,9 @@ function Controller:setupPanel()
   row.Biome.ZoneArt.Image = art.Image
   row.Parent = collection
   section.Row = row
+  -- Claiming is all done from the "Unlocked" bar now, so the rows always show their progress.
   local claimAll = row:FindFirstChild("ClaimAll")
-  if claimAll then
-   makeButton(claimAll, "IndexClaimAll", {ZoneId = zone.Zone})
-  end
+  if claimAll then claimAll:Destroy() end
   for id in zones.EggOdds(zone) do table.insert(section.Animals,id) end
   table.sort(section.Animals,function(a,b)
    local aa,bb = animals.Animals[a],animals.Animals[b]
@@ -198,10 +196,11 @@ function Controller:setupPanel()
  self.ButtonsController:Link(close)
  makeButton(panel.Rewards.Claim, "IndexClaim")
  self.ButtonsController:Link(panel.Rewards.Claim)
- for _,section in self.Sections do
-  local claimAll = section.Row:FindFirstChild("ClaimAll")
-  if claimAll then self.ButtonsController:Link(claimAll) end
- end
+ -- The "Unlocked: 12/72" bar doubles as CLAIM ALL; remember its normal look to go back to.
+ local total = panel.TotalProgress
+ self.TotalLook = {Gradient = total.Gradient.Color, Backing = total.BookBacking.BackgroundColor3}
+ makeButton(total, "IndexClaimAll")
+ self.ButtonsController:Link(total)
  for _,card in self.Cards do self.ButtonsController:Link(card) end
 end
 
@@ -217,29 +216,58 @@ function Controller:refresh()
   if card:GetAttribute("PreviewDiscovered") ~= known then self:setIcon(card,id) end
  end
  local claimed = self.DataController:GetValue("ClaimedIndexRewards") or {}
+ for id,card in self.Cards do self:markClaimable(card, self.Discovered[id] == true and not config.IsClaimed(claimed,id)) end
+ local unclaimed = 0
  for _,section in self.Sections do
-  local count, unclaimed = 0, false
+  local count = 0
   for _,id in section.Animals do
    if self.Discovered[id] then
     count += 1
-    unclaimed = unclaimed or not config.IsClaimed(claimed,id)
+    if not config.IsClaimed(claimed,id) then unclaimed += 1 end
    end
   end
   section.Found = count
+  section.Row.BiomeProgress.Visible = true
   section.Row.BiomeProgress.Count.Text = string.format("%d/%d",count,#section.Animals)
   section.Row.BiomeProgress.Fill.Size = UDim2.fromScale(count/#section.Animals,1)
-  -- The whole zone found ("6/6") with rewards still waiting: the bar becomes a CLAIM ALL button.
-  local claimAll = section.Row:FindFirstChild("ClaimAll")
-  if claimAll then
-   local ready = count == #section.Animals and unclaimed
-   claimAll.Visible = ready
-   section.Row.BiomeProgress.Visible = not ready
-   claimAll.Active = ready and not self.ClaimingZone
-   claimAll.Label.Text = if self.ClaimingZone == section.Id then "CLAIMING..." else "CLAIM ALL!"
-  end
  end
- self.Panel.TotalProgress.Count.Text = string.format("Unlocked: %d/%d",found,total)
+ self.Unclaimed = unclaimed
+ -- Rewards waiting: the "Unlocked" bar goes green and claims them all.
+ local bar = self.Panel.TotalProgress
+ local look = config.ClaimAll
+ local ready = unclaimed > 0
+ bar.Active = ready and not self.ClaimingAll
+ bar.Count.Text = if self.ClaimingAll then look.Claiming elseif ready then string.format(look.Text,unclaimed) else string.format("Unlocked: %d/%d",found,total)
+ if self.TotalLook then
+  bar.Gradient.Color = if ready then ColorSequence.new(look.Top,look.Bottom) else self.TotalLook.Gradient
+  bar.BookBacking.BackgroundColor3 = if ready then look.Backing else self.TotalLook.Backing
+ end
+ self:setBadge(unclaimed)
  if self.Selected then self:select(self.Selected) end
+end
+
+-- The red "!" in a card's top right, under its name (ClaimBadge, made in Studio on the card template): found, reward
+-- waiting.
+function Controller:markClaimable(card, claimable)
+ local badge = card:FindFirstChild("ClaimBadge")
+ if badge then badge.Visible = claimable end
+end
+
+-- The red number on the HUD's Index button: found animals with a reward waiting. It pops when it goes up.
+function Controller:setBadge(count)
+ local hud = player.PlayerGui:FindFirstChild("Hud")
+ local badge = hud and hud:FindFirstChild("Index") and hud.Index:FindFirstChild("Badge")
+ if not badge then return end
+ local before = self.BadgeCount or 0
+ self.BadgeCount = count
+ badge.Visible = count > 0
+ badge.Count.Text = if count > config.BadgeMax then `{config.BadgeMax}+` else tostring(count)
+ if count > before then
+  local scale = badge:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+  scale.Parent = badge
+  scale.Scale = 1.4
+  TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+ end
 end
 
 function Controller:KnitInit()

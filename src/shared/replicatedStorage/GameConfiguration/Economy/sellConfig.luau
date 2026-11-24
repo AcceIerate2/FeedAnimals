@@ -7,7 +7,8 @@ local SellConfig = {}
 --[[
 	The Sell stand: players sell what's in their hotbar, animals that aren't out on their plot and eggs that
 	aren't planted. An animal sells for its SellValue (animalsConfig) times its weight's and mutation's
-	multipliers, an egg for EggShare of that (its animal's at the egg's weight and mutation).
+	multipliers, an egg for EggShare of that (its animal's at the egg's weight and mutation). Mystery eggs (paid for,
+	and worth anything until they hatch) can't be sold.
 ]]
 SellConfig.EggShare = 0.5
 -- The Sell panel's "Total Value": it counts up or down to the new total as you pick cards.
@@ -30,7 +31,7 @@ end
 
 function SellConfig.EggValue(eggId: string, weight: number?): number
 	local egg = eggsConfig.Eggs[eggId]
-	return if egg then math.floor(SellConfig.AnimalValue(egg.Animal, weight, egg.Mutation) * SellConfig.EggShare) else 0
+	return if egg and egg.Animal then math.floor(SellConfig.AnimalValue(egg.Animal, weight, egg.Mutation) * SellConfig.EggShare) else 0
 end
 
 return SellConfig

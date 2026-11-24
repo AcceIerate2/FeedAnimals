@@ -78,6 +78,9 @@ local Sets = {
 		Attacks = { Attack = "rbxassetid://73767422574910" },
 	},
 }
+-- The Muscovy Duck's skeleton is neither the birds' nor the quadrupeds': the birds' walk tips it onto its beak,
+-- the quadrupeds' rocks it gently, so it takes that walk with the birds' idle.
+Sets.Duck = { Idle = Sets.TwoLegs.Idle, Move = Sets.FourLegs.Move, Attacks = {} }
 AnimalAnimationsConfig.Sets = Sets
 
 -- Every animal model tagged Tag (with an AnimalId attribute) plays these on each player's screen
@@ -85,8 +88,13 @@ AnimalAnimationsConfig.Sets = Sets
 AnimalAnimationsConfig.Tag = "AnimatedAnimal"
 AnimalAnimationsConfig.MaxDistance = 250 -- animals further than this from the camera pause
 AnimalAnimationsConfig.FadeTime = 0.2 -- seconds to blend from standing to walking and back
--- Walking plays faster for animals walking faster than this (studs/s at their size), so their feet keep up.
-AnimalAnimationsConfig.MoveSpeed = 5
+-- Walking is played at whatever speed keeps their feet on the ground: a taller animal's legs are longer, so each
+-- loop of its walk covers more ground and plays slower for the same speed. StridePerHeight: studs a second an
+-- animal walks at normal animation speed, per stud of its height (a 4-stud bunny walking 5 studs/s = 1.25). Raise
+-- it if feet look like they're running on ice, lower it if they look like they're moonwalking.
+AnimalAnimationsConfig.StridePerHeight = 1.1
+AnimalAnimationsConfig.MinMoveRate = 0.35 -- never slower than this (slowing to a stop)
+AnimalAnimationsConfig.MaxMoveRate = 2.5 -- never faster than this (tiny animals, snakes)
 
 -- Every animal (by its animalsConfig id) and the set it plays.
 AnimalAnimationsConfig.Animals = {
@@ -164,8 +172,11 @@ AnimalAnimationsConfig.Animals = {
 	BichonFrise = Sets.FourLegs,
 	Jackalope = Sets.FourLegs,
 	Raiju = Sets.FourLegs,
-	MuscovyDuck = Sets.TwoLegs,
+	MuscovyDuck = Sets.Duck,
+	Bunyip = Sets.Velociraptor, -- the same skeleton, bone for bone
 	Lindworm = Sets.Snake,
+	Cassowary = Sets.TwoLegs,
+	Shoebill = Sets.TwoLegs,
 	Amphiptere = Sets.Snake,
 	Blobfish = Sets.Fish,
 	Anglerfish = Sets.Fish,

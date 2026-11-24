@@ -23,86 +23,91 @@ local AnimalsConfig = {}
 AnimalsConfig.Animals = {
 	-- Grouped by the zone whose boss drops them (zonesConfig), weakest first; each zone's last animal is its rare chase.
 	-- Zone 1 (Meadow)
-	Bunny = { Name = "Bunny", Rarity = "Common", Model = "Bunny", CashPerSecond = 5, GrowTime = 10, SellValue = 300 },
-	Hamster = { Name = "Hamster", Rarity = "Common", Model = "Hamster", CashPerSecond = 6, GrowTime = 12, SellValue = 360 },
-	GuineaPig = { Name = "Guinea Pig", Rarity = "Common", Model = "GuineaPig", CashPerSecond = 7, GrowTime = 14, SellValue = 420 },
-	Frog = { Name = "Frog", Rarity = "Common", Model = "Frog", CashPerSecond = 8, GrowTime = 16, SellValue = 480 },
-	Quokka = { Name = "Quokka", Rarity = "Common", Model = "Quokka", CashPerSecond = 9, GrowTime = 17, SellValue = 540 },
-	Snail = { Name = "Snail", Rarity = "Common", Model = "Snail", CashPerSecond = 10, GrowTime = 18, SellValue = 600 },
-	MuscovyDuck = { Name = "Muscovy Duck", Rarity = "Common", Model = "MuscovyDuck", CashPerSecond = 11, GrowTime = 19, SellValue = 660 },
-	Turtle = { Name = "Turtle", Rarity = "Uncommon", Model = "Turtle", CashPerSecond = 12, GrowTime = 20, SellValue = 720 },
+	Bunny = { Name = "Bunny", Rarity = "Common", Model = "Bunny", CashPerSecond = 1, GrowTime = 10, SellValue = 60 },
+	Hamster = { Name = "Hamster", Rarity = "Common", Model = "Hamster", CashPerSecond = 2, GrowTime = 15, SellValue = 120 },
+	GuineaPig = { Name = "Guinea Pig", Rarity = "Common", Model = "GuineaPig", CashPerSecond = 8, GrowTime = 25, SellValue = 480 },
+	Frog = { Name = "Frog", Rarity = "Common", Model = "Frog", CashPerSecond = 35, GrowTime = 40, SellValue = 2_100 },
+	Quokka = { Name = "Quokka", Rarity = "Common", Model = "Quokka", CashPerSecond = 45, GrowTime = 50, SellValue = 2_700 },
+	Snail = { Name = "Snail", Rarity = "Common", Model = "Snail", CashPerSecond = 180, GrowTime = 90, SellValue = 10_800 },
+	MuscovyDuck = { Name = "Muscovy Duck", Rarity = "Common", Model = "MuscovyDuck", CashPerSecond = 240, GrowTime = 120, SellValue = 14_400 },
+	Turtle = { Name = "Turtle", Rarity = "Uncommon", Model = "Turtle", CashPerSecond = 1_800, GrowTime = 300, SellValue = 108_000 },
 	-- Zone 2 (Farm)
-	Chicken = { Name = "Chicken", Rarity = "Common", Model = "Chicken", CashPerSecond = 14, GrowTime = 25, SellValue = 840 },
-	Cat = { Name = "Cat", Rarity = "Common", Model = "Cat", CashPerSecond = 17, GrowTime = 28, SellValue = 1_020 },
-	GoldenRetriever = { Name = "Golden Retriever", Rarity = "Common", Model = "GoldenRetriever", CashPerSecond = 20, GrowTime = 32, SellValue = 1_200 },
-	Goat = { Name = "Goat", Rarity = "Common", Model = "Goat", CashPerSecond = 24, GrowTime = 36, SellValue = 1_440 },
-	Yak = { Name = "Yak", Rarity = "Common", Model = "Yak", CashPerSecond = 26, GrowTime = 38, SellValue = 1_560 },
-	Cow = { Name = "Cow", Rarity = "Common", Model = "Cow", CashPerSecond = 28, GrowTime = 40, SellValue = 1_680 },
-	AustralianCattleDog = { Name = "Cattle Dog", Rarity = "Common", Model = "AustralianCattleDog", CashPerSecond = 31, GrowTime = 42, SellValue = 1_860 },
-	Horse = { Name = "Horse", Rarity = "Uncommon", Model = "Horse", CashPerSecond = 34, GrowTime = 45, SellValue = 2_040 },
+	Chicken = { Name = "Chicken", Rarity = "Common", Model = "Chicken", CashPerSecond = 3, GrowTime = 15, SellValue = 180 },
+	Cat = { Name = "Cat", Rarity = "Common", Model = "Cat", CashPerSecond = 4, GrowTime = 20, SellValue = 240 },
+	GoldenRetriever = { Name = "Golden Retriever", Rarity = "Common", Model = "GoldenRetriever", CashPerSecond = 12, GrowTime = 30, SellValue = 720 },
+	Goat = { Name = "Goat", Rarity = "Common", Model = "Goat", CashPerSecond = 60, GrowTime = 50, SellValue = 3_600 },
+	Yak = { Name = "Yak", Rarity = "Common", Model = "Yak", CashPerSecond = 260, GrowTime = 90, SellValue = 15_600 },
+	Cow = { Name = "Cow", Rarity = "Common", Model = "Cow", CashPerSecond = 320, GrowTime = 120, SellValue = 19_200 },
+	AustralianCattleDog = { Name = "Cattle Dog", Rarity = "Common", Model = "AustralianCattleDog", CashPerSecond = 2_800, GrowTime = 300, SellValue = 168_000 },
+	Horse = { Name = "Horse", Rarity = "Uncommon", Model = "Horse", CashPerSecond = 220_000, GrowTime = 1500, SellValue = 13_200_000 },
 	-- Zone 3 (Nuclear Waste Pipe)
-	Pigeon = { Name = "Pigeon", Rarity = "Uncommon", Model = "Pigeon", CashPerSecond = 40, GrowTime = 50, SellValue = 2_400 },
-	Bat = { Name = "Bat", Rarity = "Uncommon", Model = "Bat", CashPerSecond = 48, GrowTime = 55, SellValue = 2_880 },
-	Lizard = { Name = "Lizard", Rarity = "Uncommon", Model = "Lizard", CashPerSecond = 58, GrowTime = 60, SellValue = 3_480 },
-	Snake = { Name = "Snake", Rarity = "Uncommon", Model = "Snake", CashPerSecond = 68, GrowTime = 65, SellValue = 4_080 },
-	Hyena = { Name = "Hyena", Rarity = "Uncommon", Model = "Hyena", CashPerSecond = 74, GrowTime = 67, SellValue = 4_440 },
-	Crocodile = { Name = "Crocodile", Rarity = "Uncommon", Model = "Crocodile", CashPerSecond = 80, GrowTime = 70, SellValue = 4_800 },
-	Chupacabra = { Name = "Chupacabra", Rarity = "Uncommon", Model = "Chupacabra", CashPerSecond = 88, GrowTime = 72, SellValue = 5_280 },
-	TripleCobra = { Name = "Triple Cobra", Rarity = "Rare", Model = "TripleCobra", CashPerSecond = 96, GrowTime = 75, SellValue = 5_760 },
+	Pigeon = { Name = "Pigeon", Rarity = "Uncommon", Model = "Pigeon", CashPerSecond = 220, GrowTime = 20, SellValue = 13_200 },
+	Bat = { Name = "Bat", Rarity = "Uncommon", Model = "Bat", CashPerSecond = 300, GrowTime = 30, SellValue = 18_000 },
+	Lizard = { Name = "Lizard", Rarity = "Uncommon", Model = "Lizard", CashPerSecond = 790, GrowTime = 45, SellValue = 47_400 },
+	Snake = { Name = "Snake", Rarity = "Uncommon", Model = "Snake", CashPerSecond = 1_450, GrowTime = 75, SellValue = 87_000 },
+	Hyena = { Name = "Hyena", Rarity = "Uncommon", Model = "Hyena", CashPerSecond = 3_600, GrowTime = 150, SellValue = 216_000 },
+	Crocodile = { Name = "Crocodile", Rarity = "Uncommon", Model = "Crocodile", CashPerSecond = 16_000, GrowTime = 240, SellValue = 960_000 },
+	Bunyip = { Name = "Bunyip", Rarity = "Uncommon", Model = "Bunyip", CashPerSecond = 18_500, GrowTime = 300, SellValue = 1_110_000 },
+	TripleCobra = { Name = "Triple Cobra", Rarity = "Rare", Model = "TripleCobra", CashPerSecond = 280_000, GrowTime = 1800, SellValue = 16_800_000 },
 	-- Zone 4 (Desert)
-	Llama = { Name = "Llama", Rarity = "Uncommon", Model = "Llama", CashPerSecond = 114, GrowTime = 95, SellValue = 6_840 },
-	Ostrich = { Name = "Ostrich", Rarity = "Uncommon", Model = "Ostrich", CashPerSecond = 136, GrowTime = 105, SellValue = 8_160 },
-	Kangaroo = { Name = "Kangaroo", Rarity = "Uncommon", Model = "Kangaroo", CashPerSecond = 162, GrowTime = 110, SellValue = 9_720 },
-	Cobra = { Name = "Cobra", Rarity = "Uncommon", Model = "Cobra", CashPerSecond = 192, GrowTime = 115, SellValue = 11_520 },
-	Jackal = { Name = "Jackal", Rarity = "Uncommon", Model = "Jackal", CashPerSecond = 210, GrowTime = 120, SellValue = 12_600 },
-	Zebra = { Name = "Zebra", Rarity = "Uncommon", Model = "Zebra", CashPerSecond = 230, GrowTime = 125, SellValue = 13_800 },
-	Caracal = { Name = "Caracal", Rarity = "Uncommon", Model = "Caracal", CashPerSecond = 250, GrowTime = 130, SellValue = 15_000 },
-	Lion = { Name = "Lion", Rarity = "Rare", Model = "Lion", CashPerSecond = 270, GrowTime = 135, SellValue = 16_200 },
+	Llama = { Name = "Llama", Rarity = "Uncommon", Model = "Llama", CashPerSecond = 1_000, GrowTime = 30, SellValue = 60_000 },
+	Ostrich = { Name = "Ostrich", Rarity = "Uncommon", Model = "Ostrich", CashPerSecond = 4_500, GrowTime = 40, SellValue = 270_000 },
+	Kangaroo = { Name = "Kangaroo", Rarity = "Uncommon", Model = "Kangaroo", CashPerSecond = 15_500, GrowTime = 60, SellValue = 930_000 },
+	Cobra = { Name = "Cobra", Rarity = "Uncommon", Model = "Cobra", CashPerSecond = 20_000, GrowTime = 120, SellValue = 1_200_000 },
+	Jackal = { Name = "Jackal", Rarity = "Uncommon", Model = "Jackal", CashPerSecond = 25_000, GrowTime = 150, SellValue = 1_500_000 },
+	Zebra = { Name = "Zebra", Rarity = "Uncommon", Model = "Zebra", CashPerSecond = 35_000, GrowTime = 270, SellValue = 2_100_000 },
+	Caracal = { Name = "Caracal", Rarity = "Uncommon", Model = "Caracal", CashPerSecond = 50_000, GrowTime = 360, SellValue = 3_000_000 },
+	Lion = { Name = "Lion", Rarity = "Rare", Model = "Lion", CashPerSecond = 3_500_000, GrowTime = 5400, SellValue = 210_000_000 },
 	-- Zone 5 (Snow)
-	Owl = { Name = "Owl", Rarity = "Rare", Model = "Owl", CashPerSecond = 330, GrowTime = 110, SellValue = 19_800 },
-	Seal = { Name = "Seal", Rarity = "Rare", Model = "Seal", CashPerSecond = 390, GrowTime = 120, SellValue = 23_400 },
-	Wolf = { Name = "Wolf", Rarity = "Rare", Model = "Wolf", CashPerSecond = 460, GrowTime = 135, SellValue = 27_600 },
-	Bear = { Name = "Bear", Rarity = "Rare", Model = "Bear", CashPerSecond = 550, GrowTime = 175, SellValue = 33_000 },
-	Akita = { Name = "Akita", Rarity = "Rare", Model = "Akita", CashPerSecond = 600, GrowTime = 180, SellValue = 36_000 },
-	PolarBear = { Name = "Polar Bear", Rarity = "Rare", Model = "PolarBear", CashPerSecond = 650, GrowTime = 185, SellValue = 39_000 },
-	Fenrir = { Name = "Fenrir", Rarity = "Rare", Model = "Fenrir", CashPerSecond = 715, GrowTime = 190, SellValue = 42_900 },
-	Mammoth = { Name = "Mammoth", Rarity = "Epic", Model = "Mammoth", CashPerSecond = 780, GrowTime = 195, SellValue = 46_800 },
+	Owl = { Name = "Owl", Rarity = "Rare", Model = "Owl", CashPerSecond = 15_000, GrowTime = 45, SellValue = 900_000 },
+	Seal = { Name = "Seal", Rarity = "Rare", Model = "Seal", CashPerSecond = 18_000, GrowTime = 60, SellValue = 1_080_000 },
+	Wolf = { Name = "Wolf", Rarity = "Rare", Model = "Wolf", CashPerSecond = 25_000, GrowTime = 120, SellValue = 1_500_000 },
+	Bear = { Name = "Bear", Rarity = "Rare", Model = "Bear", CashPerSecond = 35_000, GrowTime = 240, SellValue = 2_100_000 },
+	Akita = { Name = "Akita", Rarity = "Rare", Model = "Akita", CashPerSecond = 42_000, GrowTime = 300, SellValue = 2_520_000 },
+	PolarBear = { Name = "Polar Bear", Rarity = "Rare", Model = "PolarBear", CashPerSecond = 400_000, GrowTime = 900, SellValue = 24_000_000 },
+	Fenrir = { Name = "Fenrir", Rarity = "Rare", Model = "Fenrir", CashPerSecond = 5_000_000, GrowTime = 6300, SellValue = 300_000_000 },
+	Mammoth = { Name = "Mammoth", Rarity = "Epic", Model = "Mammoth", CashPerSecond = 65_000_000, GrowTime = 14400, SellValue = 3_900_000_000 },
 	-- Zone 6 (Candy)
-	Parrot = { Name = "Parrot", Rarity = "Rare", Model = "Parrot", CashPerSecond = 920, GrowTime = 150, SellValue = 55_200 },
-	Koala = { Name = "Koala", Rarity = "Rare", Model = "Koala", CashPerSecond = 1_100, GrowTime = 165, SellValue = 66_000 },
-	Capybara = { Name = "Capybara", Rarity = "Rare", Model = "Capybara", CashPerSecond = 1_300, GrowTime = 180, SellValue = 78_000 },
-	Pony = { Name = "Pony", Rarity = "Rare", Model = "Pony", CashPerSecond = 1_600, GrowTime = 255, SellValue = 96_000 },
-	BichonFrise = { Name = "Bichon Frise", Rarity = "Rare", Model = "BichonFrise", CashPerSecond = 1_750, GrowTime = 262, SellValue = 105_000 },
-	Kitsune = { Name = "Kitsune", Rarity = "Epic", Model = "Kitsune", CashPerSecond = 1_900, GrowTime = 270, SellValue = 114_000 },
-	Jackalope = { Name = "Jackalope", Rarity = "Epic", Model = "Jackalope", CashPerSecond = 2_050, GrowTime = 280, SellValue = 123_000 },
-	Unicorn = { Name = "Unicorn", Rarity = "Epic", Model = "Unicorn", CashPerSecond = 2_200, GrowTime = 290, SellValue = 132_000 },
+	Parrot = { Name = "Parrot", Rarity = "Rare", Model = "Parrot", CashPerSecond = 30_000, GrowTime = 60, SellValue = 1_800_000 },
+	Koala = { Name = "Koala", Rarity = "Rare", Model = "Koala", CashPerSecond = 45_000, GrowTime = 90, SellValue = 2_700_000 },
+	Capybara = { Name = "Capybara", Rarity = "Rare", Model = "Capybara", CashPerSecond = 60_000, GrowTime = 180, SellValue = 3_600_000 },
+	Pony = { Name = "Pony", Rarity = "Rare", Model = "Pony", CashPerSecond = 80_000, GrowTime = 240, SellValue = 4_800_000 },
+	BichonFrise = { Name = "Bichon Frise", Rarity = "Rare", Model = "BichonFrise", CashPerSecond = 110_000, GrowTime = 420, SellValue = 6_600_000 },
+	Kitsune = { Name = "Kitsune", Rarity = "Epic", Model = "Kitsune", CashPerSecond = 8_000_000, GrowTime = 7200, SellValue = 480_000_000 },
+	Jackalope = { Name = "Jackalope", Rarity = "Epic", Model = "Jackalope", CashPerSecond = 85_000_000, GrowTime = 16200, SellValue = 5_100_000_000 },
+	Unicorn = { Name = "Unicorn", Rarity = "Epic", Model = "Unicorn", CashPerSecond = 100_000_000, GrowTime = 18000, SellValue = 6_000_000_000 },
 	-- Zone 7 (Lava)
-	Gallimimus = { Name = "Gallimimus", Rarity = "Epic", Model = "Gallimimus", CashPerSecond = 2_600, GrowTime = 210, SellValue = 156_000 },
-	Velociraptor = { Name = "Velociraptor", Rarity = "Epic", Model = "Velociraptor", CashPerSecond = 3_100, GrowTime = 225, SellValue = 186_000 },
-	Ankylosaurus = { Name = "Ankylosaurus", Rarity = "Epic", Model = "Ankylosaurus", CashPerSecond = 3_700, GrowTime = 240, SellValue = 222_000 },
-	Triceratops = { Name = "Triceratops", Rarity = "Epic", Model = "Triceratops", CashPerSecond = 4_400, GrowTime = 375, SellValue = 264_000 },
-	Lindworm = { Name = "Lindworm", Rarity = "Epic", Model = "Lindworm", CashPerSecond = 4_850, GrowTime = 388, SellValue = 291_000 },
-	Spinosaurus = { Name = "Spinosaurus", Rarity = "Epic", Model = "Spinosaurus", CashPerSecond = 5_300, GrowTime = 400, SellValue = 318_000 },
-	Amphiptere = { Name = "Amphiptere", Rarity = "Epic", Model = "Amphiptere", CashPerSecond = 5_800, GrowTime = 415, SellValue = 348_000 },
-	TRex = { Name = "T-Rex", Rarity = "Legendary", Model = "TRex", CashPerSecond = 6_300, GrowTime = 430, SellValue = 378_000 },
+	Gallimimus = { Name = "Gallimimus", Rarity = "Epic", Model = "Gallimimus", CashPerSecond = 150_000, GrowTime = 75, SellValue = 9_000_000 },
+	Velociraptor = { Name = "Velociraptor", Rarity = "Epic", Model = "Velociraptor", CashPerSecond = 225_000, GrowTime = 120, SellValue = 13_500_000 },
+	Ankylosaurus = { Name = "Ankylosaurus", Rarity = "Epic", Model = "Ankylosaurus", CashPerSecond = 300_000, GrowTime = 240, SellValue = 18_000_000 },
+	Triceratops = { Name = "Triceratops", Rarity = "Epic", Model = "Triceratops", CashPerSecond = 450_000, GrowTime = 360, SellValue = 27_000_000 },
+	Cassowary = { Name = "Cassowary", Rarity = "Epic", Model = "Cassowary", CashPerSecond = 700_000, GrowTime = 600, SellValue = 42_000_000 },
+	Spinosaurus = { Name = "Spinosaurus", Rarity = "Epic", Model = "Spinosaurus", CashPerSecond = 9_000_000, GrowTime = 720, SellValue = 540_000_000 },
+	Shoebill = { Name = "Shoebill", Rarity = "Epic", Model = "Shoebill", CashPerSecond = 95_000_000, GrowTime = 8100, SellValue = 5_700_000_000 },
+	TRex = { Name = "T-Rex", Rarity = "Legendary", Model = "TRex", CashPerSecond = 130_000_000, GrowTime = 19800, SellValue = 7_800_000_000 },
 	-- Zone 8 (Ocean)
-	Goldfish = { Name = "Goldfish", Rarity = "Epic", Model = "Goldfish", CashPerSecond = 7_400, GrowTime = 285, SellValue = 444_000 },
-	Crab = { Name = "Crab", Rarity = "Epic", Model = "Crab", CashPerSecond = 8_900, GrowTime = 310, SellValue = 534_000 },
-	Jellyfish = { Name = "Jellyfish", Rarity = "Epic", Model = "Jellyfish", CashPerSecond = 11_000, GrowTime = 335, SellValue = 660_000 },
-	Swordfish = { Name = "Swordfish", Rarity = "Epic", Model = "Swordfish", CashPerSecond = 13_000, GrowTime = 555, SellValue = 780_000 },
-	Blobfish = { Name = "Blobfish", Rarity = "Epic", Model = "Blobfish", CashPerSecond = 14_000, GrowTime = 572, SellValue = 840_000 },
-	Shark = { Name = "Shark", Rarity = "Epic", Model = "Shark", CashPerSecond = 15_000, GrowTime = 590, SellValue = 900_000 },
-	Anglerfish = { Name = "Anglerfish", Rarity = "Epic", Model = "Anglerfish", CashPerSecond = 16_500, GrowTime = 610, SellValue = 990_000 },
-	Whale = { Name = "Whale", Rarity = "Legendary", Model = "Whale", CashPerSecond = 18_000, GrowTime = 630, SellValue = 1_080_000 },
+	Goldfish = { Name = "Goldfish", Rarity = "Epic", Model = "Goldfish", CashPerSecond = 200_000, GrowTime = 90, SellValue = 12_000_000 },
+	Crab = { Name = "Crab", Rarity = "Epic", Model = "Crab", CashPerSecond = 300_000, GrowTime = 180, SellValue = 18_000_000 },
+	Jellyfish = { Name = "Jellyfish", Rarity = "Epic", Model = "Jellyfish", CashPerSecond = 500_000, GrowTime = 300, SellValue = 30_000_000 },
+	Swordfish = { Name = "Swordfish", Rarity = "Epic", Model = "Swordfish", CashPerSecond = 1_200_000, GrowTime = 480, SellValue = 72_000_000 },
+	Blobfish = { Name = "Blobfish", Rarity = "Epic", Model = "Blobfish", CashPerSecond = 1_500_000, GrowTime = 660, SellValue = 90_000_000 },
+	Shark = { Name = "Shark", Rarity = "Epic", Model = "Shark", CashPerSecond = 25_000_000, GrowTime = 9000, SellValue = 1_500_000_000 },
+	Anglerfish = { Name = "Anglerfish", Rarity = "Epic", Model = "Anglerfish", CashPerSecond = 32_000_000, GrowTime = 10800, SellValue = 1_920_000_000 },
+	Whale = { Name = "Whale", Rarity = "Legendary", Model = "Whale", CashPerSecond = 180_000_000, GrowTime = 21600, SellValue = 10_800_000_000 },
 	-- Zone 9 (Space)
-	Tiger = { Name = "Tiger", Rarity = "Legendary", Model = "Tiger", CashPerSecond = 21_000, GrowTime = 420, SellValue = 1_260_000 },
-	Gorilla = { Name = "Gorilla", Rarity = "Legendary", Model = "Gorilla", CashPerSecond = 25_000, GrowTime = 450, SellValue = 1_500_000 },
-	Bull = { Name = "Bull", Rarity = "Legendary", Model = "Bull", CashPerSecond = 30_000, GrowTime = 480, SellValue = 1_800_000 },
-	Giraffe = { Name = "Giraffe", Rarity = "Legendary", Model = "Giraffe", CashPerSecond = 36_000, GrowTime = 820, SellValue = 2_160_000 },
-	Raiju = { Name = "Raiju", Rarity = "Legendary", Model = "Raiju", CashPerSecond = 39_000, GrowTime = 848, SellValue = 2_340_000 },
-	Elephant = { Name = "Elephant", Rarity = "Legendary", Model = "Elephant", CashPerSecond = 42_000, GrowTime = 875, SellValue = 2_520_000 },
-	Brachiosaurus = { Name = "Brachiosaurus", Rarity = "Legendary", Model = "Brachiosaurus", CashPerSecond = 50_000, GrowTime = 935, SellValue = 3_000_000 },
-	Mosasaurus = { Name = "Mosasaurus", Rarity = "Legendary", Model = "Mosasaurus", CashPerSecond = 60_000, GrowTime = 995, SellValue = 3_600_000 },
+	Tiger = { Name = "Tiger", Rarity = "Legendary", Model = "Tiger", CashPerSecond = 1_000_000, GrowTime = 120, SellValue = 60_000_000 },
+	Gorilla = { Name = "Gorilla", Rarity = "Legendary", Model = "Gorilla", CashPerSecond = 1_500_000, GrowTime = 240, SellValue = 90_000_000 },
+	Bull = { Name = "Bull", Rarity = "Legendary", Model = "Bull", CashPerSecond = 2_200_000, GrowTime = 420, SellValue = 132_000_000 },
+	Giraffe = { Name = "Giraffe", Rarity = "Legendary", Model = "Giraffe", CashPerSecond = 3_500_000, GrowTime = 780, SellValue = 210_000_000 },
+	Raiju = { Name = "Raiju", Rarity = "Legendary", Model = "Raiju", CashPerSecond = 45_000_000, GrowTime = 9000, SellValue = 2_700_000_000 },
+	Elephant = { Name = "Elephant", Rarity = "Legendary", Model = "Elephant", CashPerSecond = 60_000_000, GrowTime = 10800, SellValue = 3_600_000_000 },
+	Brachiosaurus = { Name = "Brachiosaurus", Rarity = "Legendary", Model = "Brachiosaurus", CashPerSecond = 250_000_000, GrowTime = 25200, SellValue = 15_000_000_000 },
+	Mosasaurus = { Name = "Mosasaurus", Rarity = "Legendary", Model = "Mosasaurus", CashPerSecond = 1_000_000_000, GrowTime = 43200, SellValue = 60_000_000_000 },
+	-- Shop only: the Dullahan Egg (shopConfig.DullahanEgg). No zone drops these.
+	Chupacabra = { Name = "Chupacabra", Rarity = "Epic", Model = "Chupacabra", CashPerSecond = 1_500_000, GrowTime = 30, SellValue = 90_000_000 },
+	Lindworm = { Name = "Lindworm", Rarity = "Epic", Model = "Lindworm", CashPerSecond = 6_000_000, GrowTime = 60, SellValue = 360_000_000 },
+	Amphiptere = { Name = "Amphiptere", Rarity = "Legendary", Model = "Amphiptere", CashPerSecond = 40_000_000, GrowTime = 120, SellValue = 2_400_000_000 },
+	Dullahan = { Name = "Dullahan", Rarity = "Legendary", Model = "Dullahan", CashPerSecond = 200_000_000, GrowTime = 300, SellValue = 12_000_000_000 },
 }
 
 -- Lowest to highest; the Index lists animals in this order.
@@ -133,12 +138,22 @@ AnimalsConfig.MutationOrder = { "Normal", "Gold", "Toxic", "Ruby", "Diamond" } -
 -- How active animals wander around your plot.
 AnimalsConfig.Plot = {
 	FloorGap = 0.05, -- studs between the floor and an animal's feet
-	Speed = 5, -- studs per second while walking (bigger ones step further: times their size, up to MaxSpeedScale)
-	MaxSpeedScale = 2,
-	TurnSpeed = 4, -- how quickly they turn toward where they're going (higher = snappier)
-	PauseTime = { Min = 1.5, Max = 4 }, -- seconds they stand (playing their idle) between walks
+	-- Walking, like ClimbForAnimals: a straight line to a random spot at a steady speed, turning to face it over the
+	-- first TurnTime seconds, its walk animation at its normal speed; then it stands a while.
+	Speed = 5, -- studs per second while walking (ClimbForAnimals: 5 for every animal)
+	MaxSpeedScale = 1, -- bigger ones walk up to this many times faster (1 = all the same, like ClimbForAnimals)
+	TurnTime = 0.25, -- seconds to turn and face where it's walking
+	WalkAnimationSpeed = 1, -- times its walk animation's normal speed
+	TurnSpeed = 4, -- how quickly they turn to face you while you stand with them (higher = snappier)
+	PauseTime = { Min = 2, Max = 5 }, -- seconds they stand (playing their idle) between walks
 	EdgeMargin = 5, -- studs they keep from the plot's fences
 	MaxMoveDistance = 300, -- animals further than this from your camera don't move (on your screen)
+	-- Each walk heads for a spot with room (picked once as it sets off; on the way it can pass through others).
+	Avoid = {
+		RadiusShare = 0.7, -- how much of its box (half its widest side) counts as its body
+		TargetTries = 6, -- random spots it compares, going for the one furthest from the rest
+	},
+	-- Animals on other players' plots don't walk on your screen: they stand where their owner placed them, idling.
 	-- Sea animals swim this many studs over the floor (bobbing a little) instead of walking on it.
 	Swimmers = { Goldfish = true, Mosasaurus = true, Seal = true, Shark = true, Swordfish = true, Whale = true, Jellyfish = true },
 	SwimHeight = 1.5,
@@ -193,46 +208,87 @@ AnimalsConfig.Size = {
 	MaxSize = 150,
 	MinShown = 0.6,
 	MaxShown = 8,
+	-- Share of the growth from feeding that shows on its size (fully fed = 3x the weight: 0.35 looks 1.7x as big).
+	FedShown = 0.35,
 	BaseKg = { Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6 },
 	Earning = { Cut = 5, Below = 1.7, Above = 1.2 },
 	HatchTime = { Flat = 2, Mid = 6, MidExponent = 1.389, HighExponent = 0.72, HighMultiplier = 4.6, Max = 20 },
 }
 
+-- How likely a size tier is (relative) for a rarity, with sizes no bigger than cap.
+local function sizeTierChance(tier, rarity: string?, cap: number): number
+	if tier.Min > cap then
+		return 0
+	end
+	local boost = rarity and AnimalsConfig.Size.BigBoost[rarity] or 1
+	return tier.Chance * (if tier.Min > 1.05 then boost else 1)
+end
+
 -- Public Methods
--- A new size for one of this animal's eggs (two decimals).
-function AnimalsConfig.RollWeight(animalId: string): number
+-- The odds (0-1) of each size tier for a rarity, in the Tiers' order: what RollWeight rolls with, and what the Lava
+-- Egg's Odds Info shows. (DoubleChance comes after it.)
+function AnimalsConfig.SizeOdds(rarity: string): { { Min: number, Max: number, Chance: number } }
 	local settings = AnimalsConfig.Size
-	local animal = AnimalsConfig.Animals[animalId]
-	local boost = animal and settings.BigBoost[animal.Rarity] or 1
 	local total = 0
 	for _, tier in settings.Tiers do
-		total += tier.Chance * (if tier.Min > 1.05 then boost else 1)
+		total += sizeTierChance(tier, rarity, settings.MaxSize)
+	end
+	local odds = {}
+	for _, tier in settings.Tiers do
+		table.insert(odds, { Min = tier.Min, Max = tier.Max, Chance = sizeTierChance(tier, rarity, settings.MaxSize) / total })
+	end
+	return odds
+end
+
+-- A new size for one of this animal's eggs (two decimals). maxSize (a zone's Egg.MaxSize, zonesConfig): no bigger
+-- than that: tiers starting above it can't be rolled, and doubling stops at it (so the first zones can't hand out
+-- giants that break their economy).
+function AnimalsConfig.RollWeight(animalId: string, maxSize: number?): number
+	local settings = AnimalsConfig.Size
+	local cap = math.min(maxSize or settings.MaxSize, settings.MaxSize)
+	local animal = AnimalsConfig.Animals[animalId]
+	local function weight(tier): number
+		return sizeTierChance(tier, animal and animal.Rarity, cap)
+	end
+	local total = 0
+	for _, tier in settings.Tiers do
+		total += weight(tier)
 	end
 	local pick = math.random() * total
 	local chosen = settings.Tiers[1]
 	for _, tier in settings.Tiers do
-		pick -= tier.Chance * (if tier.Min > 1.05 then boost else 1)
-		if pick <= 0 then
+		pick -= weight(tier)
+		if pick <= 0 and weight(tier) > 0 then
 			chosen = tier
 			break
 		end
 	end
-	local size = chosen.Min + math.random() * (chosen.Max - chosen.Min)
-	while math.random() < settings.DoubleChance and size * 2 <= settings.MaxSize do
+	local size = math.min(chosen.Min + math.random() * (chosen.Max - chosen.Min), cap)
+	while math.random() < settings.DoubleChance and size * 2 <= cap do
 		size *= 2
 	end
 	return math.round(size * 100) / 100
 end
 
--- A new mutation for an egg (a key of Mutations), by their Chances.
-function AnimalsConfig.RollMutation(): string
+-- The odds (0-1) of each mutation: what RollMutation rolls with, and what the Lava Egg's Odds Info shows.
+function AnimalsConfig.MutationOdds(): { [string]: number }
 	local total = 0
 	for _, mutation in AnimalsConfig.Mutations do
 		total += mutation.Chance
 	end
-	local pick = math.random() * total
+	local odds = {}
+	for key, mutation in AnimalsConfig.Mutations do
+		odds[key] = mutation.Chance / total
+	end
+	return odds
+end
+
+-- A new mutation for an egg (a key of Mutations), by their Chances.
+function AnimalsConfig.RollMutation(): string
+	local odds = AnimalsConfig.MutationOdds()
+	local pick = math.random()
 	for _, key in AnimalsConfig.MutationOrder do
-		pick -= AnimalsConfig.Mutations[key].Chance
+		pick -= odds[key]
 		if pick <= 0 then
 			return key
 		end
@@ -265,9 +321,19 @@ function AnimalsConfig.Template(animalId: string, mutation: string?): Model?
 	return (mutated and mutated:FindFirstChild(animal.Model)) or (normal and normal:FindFirstChild(animal.Model)) or nil
 end
 
--- Its scale on the plot at this weight: like ClimbForAnimals, its model's own size times its rolled one.
-function AnimalsConfig.PlotScale(_animalId: string, template: Model, weight: number?): number
-	return template:GetScale() * AnimalsConfig.ShownScale(weight)
+-- Its scale on the plot at this weight: like ClimbForAnimals, its model's own size times its rolled one. Fed
+-- (baseWeight: its size before feeding), only Size.FedShown of what feeding added shows, so a fully fed one looks a
+-- good bit bigger without towering over the plot (its kg and $/s still count the whole weight).
+function AnimalsConfig.PlotScale(_animalId: string, template: Model, weight: number?, baseWeight: number?): number
+	return template:GetScale() * AnimalsConfig.ShownScale(AnimalsConfig.ShownWeight(weight, baseWeight))
+end
+
+-- The weight its size is drawn at: its rolled size plus Size.FedShown of what feeding added.
+function AnimalsConfig.ShownWeight(weight: number?, baseWeight: number?): number?
+	if not weight or not baseWeight or baseWeight <= 0 or weight <= baseWeight then
+		return weight
+	end
+	return baseWeight + (weight - baseWeight) * AnimalsConfig.Size.FedShown
 end
 
 -- How big it looks for its size (the real size clamped to MinShown-MaxShown).

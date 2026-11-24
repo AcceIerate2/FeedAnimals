@@ -11,6 +11,14 @@ AnimalSelectConfig.TouchDistance = 1.5 -- studs between you (your middle) and it
 AnimalSelectConfig.KeepDistance = 5 -- studs from its body you can walk away before it's let go (more, so it doesn't flicker)
 AnimalSelectConfig.CheckInterval = 0.1 -- seconds between looks for the nearest animal
 
+-- The Pets menu cards (StarterGui.SideFrames.Animals, AnimalController): the box behind each animal's picture is its
+-- rarity colour, TopLighten of the way to white at the top and BottomDarken of the way to black at the bottom.
+AnimalSelectConfig.Card = {
+	TopLighten = 0.35,
+	BottomDarken = 0.1,
+	CommonColor = Color3.fromRGB(175, 180, 190), -- Commons (their rarity colour is white) get a soft grey
+}
+
 AnimalSelectConfig.Highlight = {
 	FillColor = Color3.fromRGB(255, 255, 255),
 	FillTransparency = 0.85,

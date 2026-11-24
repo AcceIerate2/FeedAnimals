@@ -2,14 +2,27 @@ local BossEffectsConfig = {}
 
 BossEffectsConfig.Font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 
--- A boss flashes red when it's hit (only where you can see it), then fades back.
+-- A boss flashes red when it's hit (only where you can see it), like Kill To Save Brainrot: half see-through red,
+-- no outline, for a blink.
 BossEffectsConfig.HitFlash = {
-	Color = Color3.fromRGB(255, 35, 35),
-	FillTransparency = 0.3,
-	OutlineTransparency = 0.2,
-	HoldTime = 0.06, -- seconds before it starts fading
-	FadeTime = 0.25,
+	Color = Color3.fromRGB(255, 0, 0),
+	FillTransparency = 0.5,
+	OutlineTransparency = 1,
+	HoldTime = 0.1, -- seconds it stays
+	FadeTime = 0, -- then it's gone (0 = at once)
 }
+
+-- Each of your hits: an impact burst (Kill To Save Brainrot's) where it landed on the boss (its outside facing you, at
+-- about your height). It grows quickly from StartShare of its Size, fading out smoothly over FadeTime.
+BossEffectsConfig.HitBurst = {
+	Image = "rbxassetid://18633496610",
+	Size = 4, -- studs (times the boss's scale, below)
+	StartShare = 0.35,
+	GrowTime = 0.15,
+	FadeTime = 0.3,
+}
+-- Its size was for enemies about Reference studs tall, so on a bigger boss it's that many times bigger (up to MaxScale).
+BossEffectsConfig.Scale = { Reference = 5, MaxScale = 2.5 }
 
 -- A boss reacts to each hit on the spot, with no wind-up: its animation freezes for a split second, it's jolted
 -- away from you tilting back, rattles for a moment, then wobbles back into place (a spring that dies out, so it
@@ -27,6 +40,7 @@ BossEffectsConfig.HitReaction = {
 -- How bosses move (BossAnimationController; the attack's timings are zonesConfig.BossMoves). They play their idle
 -- (turning to face you and attacking over it), and their walk only while roaming (zonesConfig.Roam, on standby).
 BossEffectsConfig.Animation = {
+	WalkRate = 2, -- times the walk that would match its size (animalAnimationsConfig), or they look like they float
 	AttackSpeed = 1, -- times its attack animation's normal speed
 	WalkHold = 0.25, -- seconds it keeps walking after a roaming walk ends (so it doesn't flicker)
 	FadeTime = 0.1, -- seconds to blend from its idle into the attack and back
@@ -47,13 +61,19 @@ BossEffectsConfig.Attack = {
 	},
 }
 
--- The damage you deal, shown on the boss: full size, it floats up while fading out evenly over its Life.
+-- The damage you deal, shown on the boss. Snappy, not bubbly: it punches in a little big and snaps to size (no
+-- wobble), shoots up and stops dead over RiseTime, stays solid for HoldShare of its Life, then fades quickly.
 BossEffectsConfig.DamageNumber = {
-	Color = Color3.fromRGB(255, 255, 255),
-	Size = UDim2.fromScale(6, 2), -- studs, so it reads at a boss's scale
-	Outline = 0.08, -- black outline, scaled to the text
-	Rise = 4, -- studs it floats up
-	Life = 0.9, -- seconds before it's gone
+	Color = Color3.fromRGB(255, 255, 255), -- under the gradient (white shows the gradient's own colours)
+	Gradient = ColorSequence.new(Color3.fromRGB(255, 95, 80), Color3.fromRGB(215, 20, 30)), -- top to bottom (bright red to deep red)
+	Size = UDim2.new(8, 70, 2.6, 22), -- studs (so it reads at a boss's scale) plus pixels (so it still reads far away)
+	Outline = 0.12, -- black outline, scaled to the text
+	Pop = 1.3, -- times its size it appears at, snapping down over PopTime
+	PopTime = 0.08,
+	Rise = 3, -- studs it shoots up
+	RiseTime = 0.25, -- seconds to get there (then it holds still)
+	Life = 0.8, -- seconds before it's gone
+	HoldShare = 0.7, -- of its Life it stays solid before fading
 	Spread = 0, -- how far across the boss it can appear (0 = always the middle)
 }
 

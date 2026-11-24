@@ -1,5 +1,8 @@
 local HotbarConfig = {}
 
+-- Match the inventory's phone layout; larger touchscreens keep the desktop alignment.
+HotbarConfig.MobileTopbarMaxShortSide = 500
+
 --[[
 	How the game's tools look in the hotbar (Satchel). Weapons show the tool itself in 3D instead of a picture.
 	Animals and eggs are text only: their name in the middle in their rarity colour, and

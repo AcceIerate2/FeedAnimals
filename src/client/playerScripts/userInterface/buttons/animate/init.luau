@@ -51,6 +51,8 @@ end
 
 -- [button]: { Base = where it sits at rest, Target = where it was last sent, Tween = its running tween }
 local states = setmetatable({}, { __mode = "k" })
+-- [button]: its last size-only tween (true without one), from being hovered while something else was moving it
+local resized = setmetatable({}, { __mode = "k" })
 
 local function axisRatio(from: UDim, to: UDim): number
 	if from.Scale ~= 0 then
@@ -118,13 +120,16 @@ local function tween(button: GuiButton, scale: Vector2)
 
 	local defaultSize = getDefaultSize(button)
 	local size = scaledSize(defaultSize, scale)
-	-- Another script sliding it (the Moving attribute, like the side menu buttons): only its size changes, so
-	-- the press doesn't fight the slide over where it is.
+	-- Another script moving it (the Moving attribute: the side menu buttons sliding, a panel's pieces popping in):
+	-- only its size changes, so the press doesn't fight that over where it is.
 	if button:GetAttribute("Moving") then
 		if feel.Time <= 0 then
 			button.Size = size
+			resized[button] = true
 		else
-			TweenService:Create(button, _TweenInfo, { Size = size }):Play()
+			local resize = TweenService:Create(button, _TweenInfo, { Size = size })
+			resize:Play()
+			resized[button] = resize
 		end
 		return
 	end
@@ -145,6 +150,9 @@ local function tween(button: GuiButton, scale: Vector2)
 end
 
 local function mouseEnter(button: GuiButton)
+	if not button.Interactable then
+		return -- switched off (under a lock): no grow or hover sound
+	end
 	toggleImageColor(button, "OnHover")
 	tween(button, multipliers.Hover)
 	soundHandler:play(SoundService:WaitForChild("src"):WaitForChild("Sfx"):WaitForChild("UI"):WaitForChild("Hover"), {
@@ -175,6 +183,34 @@ end
 local Animate = {
 	ButtonConnections = {},
 }
+
+-- Puts it straight back where and how big it rests, forgetting any hover or press: call before something else
+-- reads or animates its position (panelAnimations), or a hovered spot gets taken for where it lives.
+function Animate:Rest(button: GuiObject)
+	local state, resize = states[button], resized[button]
+	if not state and not resize then
+		return -- never animated
+	end
+	if state then
+		local playing = state.Tween ~= nil and state.Tween.PlaybackState == Enum.PlaybackState.Playing
+		local base = state.Base
+		if not playing and button.Position ~= state.Target then
+			base += button.Position - state.Target -- something else moved it while it was still
+		end
+		if state.Tween then
+			state.Tween:Cancel()
+		end
+		button.Position = base
+		states[button] = nil
+	end
+	if resize then
+		if resize ~= true then
+			resize:Cancel()
+		end
+		resized[button] = nil
+	end
+	button.Size = getDefaultSize(button)
+end
 
 function Animate:connect(button: GuiButton)
 	getDefaultSize(button)

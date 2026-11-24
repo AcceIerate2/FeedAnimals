@@ -29,6 +29,14 @@ local functions = {
 		knit.GetController("ShopController"):Buy(button:GetAttribute("OfferId"))
 	end,
 
+	DropEgg = function()
+		knit.GetController("CarryController"):DropEgg()
+	end,
+
+	InviteFriends = function()
+		knit.GetController("FriendBoostController"):Invite()
+	end,
+
 	UpgradePlot = function()
 		knit.GetController("PlotController"):RequestUpgrade()
 	end,
@@ -41,6 +49,10 @@ local functions = {
 		knit.GetController("TreeController"):RequestRobuxUpgrade()
 	end,
 
+	BuyFruitBoost = function()
+		knit.GetController("TreeController"):BuyFruitBoost()
+	end,
+
 	StopWatering = function()
 		knit.GetController("WateringController"):Stop()
 	end,
@@ -49,12 +61,28 @@ local functions = {
 		knit.GetController("WateringController"):ClaimBoost(button)
 	end,
 
+	ClaimFreeGift = function()
+		knit.GetController("FreeGiftController"):Claim()
+	end,
+
+	JoinGroup = function()
+		knit.GetController("FreeGiftController"):Join()
+	end,
+
+	FavoriteGame = function()
+		knit.GetController("FreeGiftController"):Favorite()
+	end,
+
+	CloseInventory = function()
+		knit.GetController("InventoryController"):Close()
+	end,
+
 	ClaimOfflineFruits = function()
-		knit.GetController("OfflineFruitsController"):Claim()
+		knit.GetController("OfflineEarningsController"):Claim()
 	end,
 
 	DoubleOfflineFruits = function()
-		knit.GetController("OfflineFruitsController"):Double()
+		knit.GetController("OfflineEarningsController"):Double()
 	end,
 
 	RobuxUpgradePlot = function()
@@ -75,10 +103,6 @@ local functions = {
 
 	UpgradeMaxHealth = function()
 		knit.GetController("StatUpgradeController"):Upgrade("MaxHealth")
-	end,
-
-	UpgradeMaxCarry = function()
-		knit.GetController("StatUpgradeController"):Upgrade("MaxCarry")
 	end,
 
 	SkipTutorial = function()
@@ -102,6 +126,22 @@ local functions = {
 	end,
 	OpenEgg = function(button)
 		knit.GetController("EggController"):Hatch(button:GetAttribute("EggUid"))
+	end,
+
+	SkipEgg = function(button)
+		knit.GetController("EggController"):SkipEgg(button:GetAttribute("EggUid"))
+	end,
+
+	ShowEggOdds = function()
+		knit.GetController("EggOddsController"):Show(true)
+	end,
+
+	HideEggOdds = function()
+		knit.GetController("EggOddsController"):Show(false)
+	end,
+
+	RobuxUpgradeStat = function(button)
+		knit.GetController("StatUpgradeController"):RequestRobuxUpgrade(button:GetAttribute("Stat"))
 	end,
 
 	GrowAllEggs = function()
@@ -136,6 +176,10 @@ local functions = {
 		knit.GetController("SellController"):ToggleCard(button.Name)
 	end,
 
+	FeedFromList = function(button)
+		knit.GetController("AnimalSelectController"):FeedFromList(button:GetAttribute("AnimalUid"))
+	end,
+
 	IndexSelect = function(button)
 		knit.GetController("IndexController"):Select(button:GetAttribute("AnimalId"))
 	end,
@@ -144,8 +188,8 @@ local functions = {
 		knit.GetController("IndexController"):ClaimReward()
 	end,
 
-	IndexClaimAll = function(button)
-		knit.GetController("IndexController"):ClaimZone(button:GetAttribute("ZoneId"))
+	IndexClaimAll = function()
+		knit.GetController("IndexController"):ClaimAll()
 	end,
 }
 

@@ -60,9 +60,25 @@ function FeedingService:Start(player: Player, uid: string)
 		return { Status = false, NotificationData = problem }
 	end
 	self:Stop(player)
-	self.Sessions[player] = { Uid = uid, Model = model, Elapsed = 0 }
+	local session = { Uid = uid, Model = model, Elapsed = 0 }
+	self.Sessions[player] = session
 	model:SetAttribute("FeedingBy", player.UserId)
 	player:SetAttribute("FeedingUid", uid)
+	if feedingConfig.LockTools then
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:UnequipTools() -- hands free to feed; the hotbar stays visible
+			session.ToolWatch = player.Character.ChildAdded:Connect(function(child)
+				if child:IsA("Tool") then
+					task.defer(function()
+						if self.Sessions[player] == session and child.Parent == humanoid.Parent then
+							humanoid:UnequipTools()
+						end
+					end)
+				end
+			end)
+		end
+	end
 	return { Status = true }
 end
 
@@ -73,6 +89,9 @@ function FeedingService:Stop(player: Player, message: { [string]: any }?)
 		return
 	end
 	self.Sessions[player] = nil
+	if session.ToolWatch then
+		session.ToolWatch:Disconnect()
+	end
 	if session.Model.Parent then
 		session.Model:SetAttribute("FeedingBy", nil)
 	end
@@ -133,6 +152,7 @@ function FeedingService:bite(player: Player, session)
 	end
 	local newFed = if eaten >= room then maxFruits else math.min(fed + eaten * perFruit, maxFruits)
 	self.DataService:GetValueObject(player, "Fruits"):Set(fruits - eaten)
+	knit.GetService("MetricsService"):AnimalFed(player) -- the end of their Watering funnel
 	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
 		animals[session.Uid].Fed = newFed
 		animals[session.Uid].BaseWeight = base
@@ -144,6 +164,7 @@ function FeedingService:bite(player: Player, session)
 	model:SetAttribute("Fullness", newFed / maxFruits)
 	model:SetAttribute("Bites", (model:GetAttribute("Bites") or 0) + 1)
 	if newFed >= maxFruits then
+		task.spawn(knit.GetService("BadgeService").Award, knit.GetService("BadgeService"), player, "FullyFed")
 		self:Stop(player, notification(
 			`{notificationConfig.Rarity(animalsConfig.DisplayName(saved.Animal, saved.Mutation), rarityOf(saved))} {notificationConfig.Good("Fully Fed")}!`,
 			feedingConfig.FullSound
@@ -160,7 +181,7 @@ function FeedingService:KnitInit()
 	self.TutorialService = knit.GetService("TutorialService")
 
 	Players.PlayerRemoving:Connect(function(player: Player)
-		self.Sessions[player] = nil
+		self:Stop(player)
 	end)
 end
 

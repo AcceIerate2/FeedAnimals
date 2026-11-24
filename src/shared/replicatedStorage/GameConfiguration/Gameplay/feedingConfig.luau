@@ -21,6 +21,8 @@ FeedingConfig.Rarities = {
 	Epic = { EatPerSecond = 220, MaxFruits = 2_500 },
 	Legendary = { EatPerSecond = 450, MaxFruits = 6_000 },
 }
+-- While feeding: tools are put away and locked until it stops; the hotbar stays visible.
+FeedingConfig.LockTools = true
 FeedingConfig.Interval = 0.25 -- seconds per bite (each bite eats EatPerSecond times this)
 FeedingConfig.FullGrowth = 2 -- fully fed = three times its size before its first bite (and three times its $/s), growing with every bite
 FeedingConfig.SizePower = 0.75

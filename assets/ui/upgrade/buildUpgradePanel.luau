@@ -140,6 +140,8 @@ panel.Header.Gradient.Color = ColorSequence.new(Color3.fromRGB(87, 231, 255), Co
 panel.Header.Title.Text = "Upgrade"
 panel.Header.Icon.Image = I.Upgrade
 panel.Header.Close:SetAttribute("PanelName", "Upgrade")
+panel.Header.Close:SetAttribute("Type", "PanelToggler")
+panel.Header.Close:AddTag("GuiButton")
 
 -- Content
 content = panel.Content

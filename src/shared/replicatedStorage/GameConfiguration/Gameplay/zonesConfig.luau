@@ -28,6 +28,8 @@ local ZonesConfig = {}
 		likely it is. Every egg rolls on its own, and rolls its own mutation and size too.
 		Amount: how many eggs burst out of it.
 		Lifetime: seconds it waits on the ground before it disappears.
+		MaxSize: the biggest size its eggs can roll (animalsConfig.Size; nil = no cap, up to Size.MaxSize). The first
+		zones are capped so a lucky giant can't run away with the early economy; the last zones are open.
 ]]
 --[[
 	Progression tuning (2026-11-14): health is paired with the entry weapon; damage leaves room for
@@ -48,9 +50,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 70,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 15, -- 15s
 		},
-		Egg = { Odds = { Bunny = 28, Hamster = 20, GuineaPig = 14, Frog = 11, Quokka = 9, Snail = 8, MuscovyDuck = 6, Turtle = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Bunny = 28, Hamster = 20, GuineaPig = 14, Frog = 11, Quokka = 9, Snail = 8, MuscovyDuck = 6, Turtle = 4 }, Amount = 5, Lifetime = 10, MaxSize = 4 },
 	},
 	{
 		Zone = "Zone2", -- Farm
@@ -64,9 +66,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 75,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 30, -- 30s
 		},
-		Egg = { Odds = { Chicken = 28, Cat = 20, GoldenRetriever = 14, Goat = 11, Yak = 9, Cow = 8, AustralianCattleDog = 6, Horse = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Chicken = 28, Cat = 20, GoldenRetriever = 14, Goat = 11, Yak = 9, Cow = 8, AustralianCattleDog = 6, Horse = 4 }, Amount = 5, Lifetime = 10, MaxSize = 4 },
 	},
 	{
 		Zone = "Zone3", -- Nuclear Waste Pipe
@@ -79,9 +81,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 60, -- 1 min
 		},
-		Egg = { Odds = { Pigeon = 28, Bat = 20, Lizard = 14, Snake = 11, Hyena = 9, Crocodile = 8, Chupacabra = 6, TripleCobra = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Pigeon = 28, Bat = 20, Lizard = 14, Snake = 11, Hyena = 9, Crocodile = 8, Bunyip = 6, TripleCobra = 4 }, Amount = 5, Lifetime = 10, MaxSize = 6 },
 	},
 	-- Every zone has its own boss, each one bigger than the zone before's.
 	{
@@ -96,9 +98,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 120, -- 2 min
 		},
-		Egg = { Odds = { Llama = 28, Ostrich = 20, Kangaroo = 14, Cobra = 11, Jackal = 9, Zebra = 8, Caracal = 6, Lion = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Llama = 28, Ostrich = 20, Kangaroo = 14, Cobra = 11, Jackal = 9, Zebra = 8, Caracal = 6, Lion = 4 }, Amount = 5, Lifetime = 10, MaxSize = 6 },
 	},
 	{
 		Zone = "Zone5", -- Snow
@@ -112,9 +114,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 210, -- 3.5 min
 		},
-		Egg = { Odds = { Owl = 28, Seal = 20, Wolf = 14, Bear = 11, Akita = 9, PolarBear = 8, Fenrir = 6, Mammoth = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Owl = 28, Seal = 20, Wolf = 14, Bear = 11, Akita = 9, PolarBear = 8, Fenrir = 6, Mammoth = 4 }, Amount = 5, Lifetime = 10, MaxSize = 12 },
 	},
 	{
 		Zone = "Zone6", -- Candy
@@ -128,9 +130,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 390, -- 6.5 min
 		},
-		Egg = { Odds = { Parrot = 28, Koala = 20, Capybara = 14, Pony = 11, BichonFrise = 9, Kitsune = 8, Jackalope = 6, Unicorn = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Parrot = 28, Koala = 20, Capybara = 14, Pony = 11, BichonFrise = 9, Kitsune = 8, Jackalope = 6, Unicorn = 4 }, Amount = 5, Lifetime = 10, MaxSize = 12 },
 	},
 	{
 		Zone = "Zone7", -- Lava
@@ -143,9 +145,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 720, -- 12 min
 		},
-		Egg = { Odds = { Gallimimus = 28, Velociraptor = 20, Ankylosaurus = 14, Triceratops = 11, Lindworm = 9, Spinosaurus = 8, Amphiptere = 6, TRex = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Gallimimus = 28, Velociraptor = 20, Ankylosaurus = 14, Triceratops = 11, Cassowary = 9, Spinosaurus = 8, Shoebill = 6, TRex = 4 }, Amount = 5, Lifetime = 10, MaxSize = 35 },
 	},
 	{
 		Zone = "Zone8", -- Ocean
@@ -158,9 +160,9 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 3,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 1_380, -- 23 min
 		},
-		Egg = { Odds = { Goldfish = 28, Crab = 20, Jellyfish = 14, Swordfish = 11, Blobfish = 9, Shark = 8, Anglerfish = 6, Whale = 4 }, Amount = 5, Lifetime = 15 },
+		Egg = { Odds = { Goldfish = 28, Crab = 20, Jellyfish = 14, Swordfish = 11, Blobfish = 9, Shark = 8, Anglerfish = 6, Whale = 4 }, Amount = 5, Lifetime = 10 },
 	},
 	{
 		Zone = "Zone9", -- Space
@@ -173,12 +175,12 @@ ZonesConfig.Zones = {
 			FaceRadius = 80,
 			HoverHeight = 0,
 			AttackInterval = 2,
-			RespawnTime = 10,
+			RespawnTime = 2_700, -- 45 min
 		},
 		Egg = {
 			Odds = { Tiger = 28, Gorilla = 20, Bull = 14, Giraffe = 11, Raiju = 9, Elephant = 8, Brachiosaurus = 6, Mosasaurus = 4 },
 			Amount = 5,
-			Lifetime = 15,
+			Lifetime = 10,
 		},
 	},
 }

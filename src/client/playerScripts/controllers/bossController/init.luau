@@ -30,6 +30,7 @@ local sfx = SoundService:WaitForChild("src"):WaitForChild("Sfx")
 local timerColor = bossEffectsConfig.EggTimerColor
 local respawnTimerHeight = bossEffectsConfig.RespawnTimerHeight
 local damageNumber = bossEffectsConfig.DamageNumber
+local hitBurst = bossEffectsConfig.HitBurst
 
 -- Helper Functions
 local function makeText(name: string, parent: Instance, position: UDim2, size: UDim2): TextLabel
@@ -67,6 +68,14 @@ local function secondsLeft(timestamp: number): number
 	return math.max(math.ceil(timestamp - workspace:GetServerTimeNow()), 0)
 end
 
+-- "45s", or "12:05" once it's a minute or more (the later zones' bosses take up to 45 minutes to come back).
+local function timeText(seconds: number): string
+	if seconds < 60 then
+		return `{seconds}s`
+	end
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
 -->
 -- Draws the zone bosses from the attributes BossService sets: the health bar at the top of the HUD, the red
 -- flash when they're hit, the damage numbers from your hits, the time left on their eggs and each zone's
@@ -83,6 +92,13 @@ local BossController = knit.CreateController({
 function BossController:flash(highlight: Highlight)
 	highlight.FillTransparency = hitFlash.FillTransparency
 	highlight.OutlineTransparency = hitFlash.OutlineTransparency
+	if hitFlash.FadeTime <= 0 then -- a blink: on, then straight off
+		task.delay(hitFlash.HoldTime, function()
+			highlight.FillTransparency = 1
+			highlight.OutlineTransparency = 1
+		end)
+		return
+	end
 	TweenService:Create(
 		highlight,
 		TweenInfo.new(hitFlash.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, hitFlash.HoldTime),
@@ -90,16 +106,87 @@ function BossController:flash(highlight: Highlight)
 	):Play()
 end
 
--- The damage you just dealt shows in the middle of the boss, floats up and fades away.
+-- How many times bigger the hit burst is on this boss (it was made for smaller enemies).
+local function effectScale(boxSize: Vector3): number
+	local scale = bossEffectsConfig.Scale
+	return math.clamp(boxSize.Y / scale.Reference, 1, scale.MaxScale)
+end
+
+-- Where along a ray (from origin, direction: a unit vector) it enters that box; nil if it misses.
+local function enterBox(origin: Vector3, direction: Vector3, boxCFrame: CFrame, boxSize: Vector3): number?
+	local from, along = boxCFrame:PointToObjectSpace(origin), boxCFrame:VectorToObjectSpace(direction)
+	local enter, leave = -math.huge, math.huge
+	for _, axis in { "X", "Y", "Z" } do
+		local start, step, half = (from :: any)[axis], (along :: any)[axis], (boxSize :: any)[axis] / 2
+		if math.abs(step) < 1e-6 then
+			if math.abs(start) > half then
+				return nil
+			end
+		else
+			local near, far = (-half - start) / step, (half - start) / step
+			if near > far then
+				near, far = far, near
+			end
+			enter, leave = math.max(enter, near), math.min(leave, far)
+		end
+	end
+	return if enter <= leave and leave >= 0 then math.max(enter, 0) else nil
+end
+
+-- Where your hit landed: the spot on the boss's outside facing you, at about your height (kept on its body).
+local function hitSpot(boxCFrame: CFrame, boxSize: Vector3): Vector3
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local center = boxCFrame.Position
+	if not root then
+		return center
+	end
+	local bottom, top = center.Y - boxSize.Y / 2, center.Y + boxSize.Y / 2
+	local height = math.clamp(root.Position.Y + 0.5, bottom + boxSize.Y * 0.15, top - boxSize.Y * 0.15)
+	local aim = Vector3.new(center.X, height, center.Z)
+	local from = Vector3.new(root.Position.X, height, root.Position.Z)
+	local toward = aim - from
+	if toward.Magnitude < 0.05 then
+		return aim
+	end
+	local distance = enterBox(from, toward.Unit, boxCFrame, boxSize)
+	-- (a little short of the box's side, which sits out past the body itself)
+	return if distance then from + toward.Unit * math.min(distance + boxSize.X * 0.1, toward.Magnitude) else aim
+end
+
+-- Your hit: an impact burst where it landed (from Kill To Save Brainrot) and the damage you dealt in the middle
+-- of the boss, pulled out to its surface on the camera's side so the body doesn't hide it.
 function BossController:showDamage(boss: Model, amount: number)
 	local root = boss:FindFirstChild("HumanoidRootPart")
 	if not root then
 		return
 	end
-
-	-- The middle of the boss (or somewhere around it, with Spread), pulled out to its surface on the camera's
-	-- side so the body doesn't hide it (AlwaysOnTop billboards don't render here).
 	local boxCFrame, boxSize = boss:GetBoundingBox()
+
+	-- The burst: grows quickly from small, fading out smoothly as it does (no sudden vanish).
+	local burst = makeBillboard("HitBurst", root, UDim2.fromScale(0, 0), 0)
+	burst.StudsOffsetWorldSpace = hitSpot(boxCFrame, boxSize) - root.Position
+	local picture = Instance.new("ImageLabel")
+	picture.BackgroundTransparency = 1
+	picture.AnchorPoint = Vector2.new(0.5, 0.5)
+	picture.Position = UDim2.fromScale(0.5, 0.5)
+	picture.Size = UDim2.fromScale(1, 1)
+	picture.Rotation = math.random(0, 359) -- each one a little different
+	picture.Image = hitBurst.Image
+	picture.Parent = burst
+	local size = hitBurst.Size * effectScale(boxSize)
+	burst.Size = UDim2.fromScale(size * hitBurst.StartShare, size * hitBurst.StartShare)
+	TweenService:Create(burst, TweenInfo.new(hitBurst.GrowTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.fromScale(size, size),
+	}):Play()
+	TweenService:Create(picture, TweenInfo.new(hitBurst.FadeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+		ImageTransparency = 1,
+	}):Play()
+	task.delay(math.max(hitBurst.GrowTime, hitBurst.FadeTime), function()
+		burst:Destroy()
+	end)
+
+	-- The number.
 	local spread = boxSize * damageNumber.Spread
 	local center = boxCFrame.Position
 		+ Vector3.new(
@@ -118,16 +205,31 @@ function BossController:showDamage(boss: Model, amount: number)
 	local label = makeText("Amount", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
 	label.Text = `-{NumberShortner(math.floor(amount))}`
 	label.TextColor3 = damageNumber.Color
-	-- Full size from the start (no grow-in), its outline scaled with the text; it fades out the whole way up.
+	if damageNumber.Gradient then
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = damageNumber.Gradient
+		gradient.Rotation = 90
+		gradient.Parent = label
+	end
+	-- Its outline scaled with the text.
 	local outline = label.UIStroke
 	outline.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
 	outline.Thickness = damageNumber.Outline
 
+	-- Shows straight away, a little big, snapping down to its size (a punch: no overshoot, no grow-in).
+	local numberSize = damageNumber.Size
+	local pop = damageNumber.Pop or 1
+	gui.Size = UDim2.new(numberSize.X.Scale * pop, numberSize.X.Offset * pop, numberSize.Y.Scale * pop, numberSize.Y.Offset * pop)
+	TweenService:Create(gui, TweenInfo.new(damageNumber.PopTime or 0.08, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = numberSize }):Play()
+
+	-- Shoots up and stops dead, then holds.
 	local life = damageNumber.Life
-	TweenService:Create(gui, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	TweenService:Create(gui, TweenInfo.new(damageNumber.RiseTime or life, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
 		StudsOffsetWorldSpace = offset + Vector3.new(0, damageNumber.Rise, 0),
 	}):Play()
-	local fade = TweenInfo.new(life, Enum.EasingStyle.Linear)
+	-- Solid for a while, then a quick fade.
+	local hold = life * (damageNumber.HoldShare or 0)
+	local fade = TweenInfo.new(life - hold, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, hold)
 	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
 	TweenService:Create(outline, fade, { Transparency = 1 }):Play()
 	task.delay(life, function()
@@ -498,7 +600,7 @@ function BossController:updateRespawn(zoneModel: Instance)
 		self.RespawnLabels[zoneModel] = gui
 	end
 	gui.Enabled = true
-	gui.TimeLeft.Text = `{secondsLeft(respawnAt)}s`
+	gui.TimeLeft.Text = timeText(secondsLeft(respawnAt))
 end
 
 function BossController:updateCountdowns()

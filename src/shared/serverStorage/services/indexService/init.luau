@@ -37,9 +37,14 @@ function Service.Client:ClaimZone(player, zoneId)
 	return self.Server:ClaimZone(player, zoneId)
 end
 
--- CLAIM ALL on a zone's row: every reward in that zone they've discovered and not claimed yet, paid out together.
+function Service.Client:ClaimAll(player)
+	return self.Server:ClaimZone(player, nil)
+end
+
+-- CLAIM ALL: every reward they've discovered and not claimed yet (in one zone, or every zone when zoneId is nil),
+-- paid out together.
 function Service:ClaimZone(player, zoneId)
-	if typeof(zoneId) ~= "string" or not config.Rewards[zoneId] then
+	if zoneId ~= nil and (typeof(zoneId) ~= "string" or not config.Rewards[zoneId]) then
 		return { Status = false, Reason = "Unknown zone." }
 	end
 	local profile = self.DataService:GetProfile(player)
@@ -51,7 +56,7 @@ function Service:ClaimZone(player, zoneId)
 	local nextClaimed = table.clone(claimed)
 	local cash, fruits, count = 0, 0, 0
 	for animalId, reward in config.AnimalRewards do
-		if reward.Zone == zoneId and discovered[animalId] == true and not config.IsClaimed(claimed, animalId) then
+		if (zoneId == nil or reward.Zone == zoneId) and discovered[animalId] == true and not config.IsClaimed(claimed, animalId) then
 			nextClaimed[animalId] = true
 			cash += reward.Cash
 			fruits += reward.Fruits

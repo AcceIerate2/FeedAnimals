@@ -229,9 +229,10 @@ board.Parent = sign
 local stats = create("Frame", "Stats", hud, { BackgroundTransparency = 1 })
 place(stats, Vector2.new(0, 1), UDim2.fromScale(0.012, 0.985), UDim2.fromScale(0.34, 0.22))
 
--- x2 Health dev product: Escape's StopLava button (Robux price, spinning rays, icon button, label).
+-- x2 Fruit dev product: Escape's StopLava button (Robux price, spinning rays, icon button, label).
+-- (Now moved in Studio to the right-hand column above Animals, as Hud.FruitBoost with the apple icon.)
 local boost = reference.LavaHud.Actions.StopLava:Clone()
-boost.Name = "HealthBoost"
+boost.Name = "FruitBoost"
 boost.AnchorPoint = Vector2.new(0, 0)
 boost.Position = UDim2.fromScale(0.07, -0.3)
 boost.Size = UDim2.fromScale(0.36, 0.95)
@@ -247,7 +248,7 @@ boost.Rays:AddTag("SpinningRays")
 boost.Button.Image = I.Heart
 boost.Button.Position = UDim2.fromScale(0.5, 0.48)
 boost.Button.Size = UDim2.fromScale(0.95, 0.62)
-boost.Button:SetAttribute("Action", "BuyHealthBoost")
+boost.Button:SetAttribute("Action", "BuyFruitBoost")
 boost.Label.Text = "x2"
 boost.Label.Position = UDim2.fromScale(0.533, 0.803)
 boost.Label.Size = UDim2.fromScale(1.472, 0.359)

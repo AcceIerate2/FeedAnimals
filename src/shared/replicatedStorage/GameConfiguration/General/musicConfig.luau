@@ -7,7 +7,8 @@ local MusicFolder = SoundService:WaitForChild("src"):WaitForChild("Music"):WaitF
 -->
 local MusicConfig = {}
 
--- In Order
+-- In Order: the tracks that play (from SoundService.src.Music.Background), one after another, then round again.
+-- Add, remove or reorder lines to pick the music.
 MusicConfig.SoundTracks = {
 	[1] = MusicFolder:WaitForChild("Music1"),
 }

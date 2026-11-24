@@ -39,6 +39,16 @@ local jointNames = {
 	RightLowerArm = "RightElbow",
 	RightHand = "RightWrist",
 	LeftUpperArm = "LeftShoulder",
+	LeftLowerArm = "LeftElbow",
+}
+-- The legs, bent on top of whatever they're doing (walking included) when a swing crouches.
+local legJoints = {
+	{ Part = "RightUpperLeg", Joint = "RightHip", Bend = 1 },
+	{ Part = "RightLowerLeg", Joint = "RightKnee", Bend = -2 },
+	{ Part = "RightFoot", Joint = "RightAnkle", Bend = 1 },
+	{ Part = "LeftUpperLeg", Joint = "LeftHip", Bend = 1 },
+	{ Part = "LeftLowerLeg", Joint = "LeftKnee", Bend = -2 },
+	{ Part = "LeftFoot", Joint = "LeftAnkle", Bend = 1 },
 }
 
 -- Helper Functions
@@ -57,19 +67,31 @@ local function posed(changes)
 		RightUpperArm = CFrame.fromEulerAnglesYXZ(rad(arm), rad(sweep), 0),
 		RightLowerArm = CFrame.Angles(rad(changes.Elbow or 0), 0, 0),
 		RightHand = CFrame.Angles(rad(changes.Wrist or 0), 0, 0),
-		LeftUpperArm = CFrame.Angles(rad(changes.Off or 0), 0, rad(-8)),
+		LeftUpperArm = CFrame.fromEulerAnglesYXZ(rad(changes.Off or 0), rad(-(changes.OffSweep or 0)), rad(-8)),
+		LeftLowerArm = CFrame.Angles(rad(changes.OffElbow or 0), 0, 0),
 	}
 end
 
--- Each weapon's swing as { { Time, Ease, Poses } }, worked out once.
+-- Each weapon's moves, each as { { Time, Ease, Poses, Crouch, Step } }, worked out once.
 local swings = {}
 for _, weapon in weaponsConfig.Weapons do
-	if weapon.Swing then
+	local moves = {}
+	for _, move in weaponsConfig.Moves(weapon) do
 		local keys = {}
-		for _, key in weapon.Swing do
-			table.insert(keys, { Time = key[1], Ease = easings[key[2]] or easings.Linear, Poses = posed(key[3]) })
+		for _, key in move do
+			local pose = key[3]
+			table.insert(keys, {
+				Time = key[1],
+				Ease = easings[key[2]] or easings.Linear,
+				Poses = posed(pose),
+				Crouch = pose.Crouch or 0,
+				Step = pose.Step or 0,
+			})
 		end
-		swings[weapon.Id] = keys
+		table.insert(moves, keys)
+	end
+	if #moves > 0 then
+		swings[weapon.Id] = moves
 	end
 end
 
@@ -81,14 +103,15 @@ end
 -- holding the tool), and the knockback tips the upper body back on top of whatever it's doing.
 local CharacterMovesController = knit.CreateController({
 	Name = "CharacterMovesController",
-	Local = nil, -- { At, Weapon } of your own swing, started here before the server hears of it
+	Local = nil, -- { At, Weapon, Step } of your own swing, started here before the server hears of it
+	Legs = setmetatable({}, { __mode = "k" }), -- [character]: its thigh + shin length (for crouching on the spot)
 })
 
 -- Public Methods
--- Starts a swing on your own character now (the server tells everyone else).
-function CharacterMovesController:PlaySwing(character: Model?, weaponId: string)
+-- Starts a swing on your own character now (the server tells everyone else). step: which move of its combo.
+function CharacterMovesController:PlaySwing(character: Model?, weaponId: string, step: number?)
 	if character == player.Character then
-		self.Local = { At = workspace:GetServerTimeNow(), Weapon = weaponId }
+		self.Local = { At = workspace:GetServerTimeNow(), Weapon = weaponId, Step = step or 1 }
 		self:whoosh(character)
 	end
 end
@@ -133,12 +156,14 @@ end
 -- The swing on this character right now: its weapon's keys and how far in, or nil.
 function CharacterMovesController:currentSwing(character: Model, now: number)
 	local at, weaponId = character:GetAttribute("SwingAt"), character:GetAttribute("SwingWeapon")
+	local step = character:GetAttribute("SwingStep") or 1
 	-- Your own swing starts the moment you click; the server's echo of it (a moment later) doesn't restart it.
 	local mine = character == player.Character and self.Local
 	if mine and (not at or at < mine.At + 0.5) then
-		at, weaponId = mine.At, mine.Weapon
+		at, weaponId, step = mine.At, mine.Weapon, mine.Step
 	end
-	local keys = weaponId and swings[weaponId]
+	local moves = weaponId and swings[weaponId]
+	local keys = moves and moves[math.clamp(step, 1, #moves)]
 	if not at or not keys then
 		return nil
 	end
@@ -175,6 +200,12 @@ function CharacterMovesController:animate(character: Model, now: number)
 				joint.Transform = joint.Transform:Lerp(pose, weight)
 			end
 		end
+		-- Its weight: the hips sink (knees bending, so the feet stay put) and it steps in.
+		local crouch = (a.Crouch + (b.Crouch - a.Crouch) * alpha) * weight
+		local step = (a.Step + (b.Step - a.Step) * alpha) * weight
+		if crouch ~= 0 or step ~= 0 then
+			self:brace(character, rad(crouch), step)
+		end
 	end
 
 	local knockedAt = character:GetAttribute("KnockbackAt")
@@ -189,6 +220,30 @@ function CharacterMovesController:animate(character: Model, now: number)
 			waist.Transform *= CFrame.Angles(rad(knockback.Lean) * amount, rad(knockback.Twist) * amount, 0)
 		end
 	end
+end
+
+-- Bends the legs by that angle (hips and ankles one way, knees twice the other) and lowers the body to match, so
+-- the feet stay on the ground; and moves the body forward that many studs.
+function CharacterMovesController:brace(character: Model, angle: number, step: number)
+	local lower = character:FindFirstChild("LowerTorso")
+	local root = lower and lower:FindFirstChild("Root")
+	if not poseable(root) then
+		return
+	end
+	local legs = self.Legs[character]
+	if not legs then
+		local thigh, shin = character:FindFirstChild("RightUpperLeg"), character:FindFirstChild("RightLowerLeg")
+		legs = if thigh and shin and thigh:IsA("BasePart") and shin:IsA("BasePart") then thigh.Size.Y + shin.Size.Y else 2
+		self.Legs[character] = legs
+	end
+	for _, leg in legJoints do
+		local part = character:FindFirstChild(leg.Part)
+		local joint = part and part:FindFirstChild(leg.Joint)
+		if poseable(joint) then
+			joint.Transform *= CFrame.Angles(angle * leg.Bend, 0, 0)
+		end
+	end
+	root.Transform = CFrame.new(0, -legs * (1 - math.cos(angle)), -step) * root.Transform
 end
 
 -- LifeCycle

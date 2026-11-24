@@ -1,0 +1,576 @@
+{
+    "count":  70,
+    "method":  "Built-in image generation from three Studio references per animal",
+    "style":  "Approved Crab-left-outline-v2",
+    "fidelity":  "Reference-guided recreation; not a deterministic mesh render or exact stud-count guarantee",
+    "excluded":  [
+                     "Crab",
+                     "Hamster",
+                     "Chupacabra",
+                     "Lindworm",
+                     "Amphiptere",
+                     "Dullahan"
+                 ],
+    "icons":  [
+                  {
+                      "name":  "Akita",
+                      "file":  "individual/Akita.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "31F23F0AC71DAE10698EF3A34A38A6523D440BAE7664B4B4886852A56F96E888"
+                  },
+                  {
+                      "name":  "Anglerfish",
+                      "file":  "individual/Anglerfish.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "E2A69AA881CEBF6D773D05E7FAD54D460240269C820E0DFF7C64F31E869F9E4A"
+                  },
+                  {
+                      "name":  "Ankylosaurus",
+                      "file":  "individual/Ankylosaurus.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "648FCE8BE9F589CB1130429269EE44F68029742CBA214A1E8F6006710E752D20"
+                  },
+                  {
+                      "name":  "AustralianCattleDog",
+                      "file":  "individual/AustralianCattleDog.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "F7C58E6FB36C9D7AB2669A7F516DBC2D1E8EFDC46431069990690A1DE3809698"
+                  },
+                  {
+                      "name":  "Bat",
+                      "file":  "individual/Bat.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "39DF0C0AC865ED100E69E4592706A3AD9EA949AD7E899A2A204EC636BE1178A9"
+                  },
+                  {
+                      "name":  "Bear",
+                      "file":  "individual/Bear.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "F94A9AA0184B73BD636E87AA56E9127C636BDDC2E637105A1E6A985B3C776B6B"
+                  },
+                  {
+                      "name":  "BichonFrise",
+                      "file":  "individual/BichonFrise.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "6009AE2320A14C95C32CD0BB71269B02AC7C43A7D60E1ABF68F7445C7EB51C3B"
+                  },
+                  {
+                      "name":  "Blobfish",
+                      "file":  "individual/Blobfish.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "41B6250C6F9628D1609019673F869F8671395567910202CA374C3EE35871E36A"
+                  },
+                  {
+                      "name":  "Brachiosaurus",
+                      "file":  "individual/Brachiosaurus.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "65D161C35EBA28750BAE21AE52A613BF195B51A7E64F86E6FE86559222A9C495"
+                  },
+                  {
+                      "name":  "Bull",
+                      "file":  "individual/Bull.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "211D7FFAA44A934C664EA0479F857F26E01CF85A6AD1782645687FCDC51DED93"
+                  },
+                  {
+                      "name":  "Bunny",
+                      "file":  "individual/Bunny.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "3F2B3BF7DBF55B640C09ACAEBC301341126A49447DB8F5E1D62ABA6E37861840"
+                  },
+                  {
+                      "name":  "Bunyip",
+                      "file":  "individual/Bunyip.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "81EEA274776AEEF9CE740CE02785484B2922B8C4C0237C697D918452C3601A57"
+                  },
+                  {
+                      "name":  "Capybara",
+                      "file":  "individual/Capybara.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "698075FE3B41547FD36EDEC3B2772D21BCB986E3740692CCEBCEC76250699408"
+                  },
+                  {
+                      "name":  "Caracal",
+                      "file":  "individual/Caracal.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "B9F6562509B579B72938DA742CAD6A89CA69FADD08DEFE4DAEB033600BC8E326"
+                  },
+                  {
+                      "name":  "Cassowary",
+                      "file":  "individual/Cassowary.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "B5F91EEFB61A5B8081BDF0B5D8D2BF494061CFC0E8333A5AEF93D39E09C0ADA1"
+                  },
+                  {
+                      "name":  "Cat",
+                      "file":  "individual/Cat.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "3CFA20136C241E3B2C4942859017F196FE4B978B6C5F67FDCB29409CF6CE9352"
+                  },
+                  {
+                      "name":  "Chicken",
+                      "file":  "individual/Chicken.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "31D47BD6458937B2B27F05C35CDDCCDE9D09E963FCE47927A5A0906AF09FF4A9"
+                  },
+                  {
+                      "name":  "Cobra",
+                      "file":  "individual/Cobra.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "1D9ADFD4EC094F1C7C323F30BF16A986CC046D7F6FA509CD683290397D121BBB"
+                  },
+                  {
+                      "name":  "Cow",
+                      "file":  "individual/Cow.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "C72BCF7AEBE5A27D48FC7FAD78C0B9E5073BCC5FF13E472B1138E6F63D5A8B7F"
+                  },
+                  {
+                      "name":  "Crocodile",
+                      "file":  "individual/Crocodile.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "8941CA703FE7740149D4A8C2720F210F984E898C617C385C4031130E1CF0D9E4"
+                  },
+                  {
+                      "name":  "Elephant",
+                      "file":  "individual/Elephant.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "A15BA0FB8DE26FF069A3DB9C0260438C7A4497878FB1E2D5C1BC0BDC7A26A0AE"
+                  },
+                  {
+                      "name":  "Fenrir",
+                      "file":  "individual/Fenrir.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "7ED9A34755676F739259B9AA08EFADA4A80D5A04EA94D6F2B6C10DCC6F4210E5"
+                  },
+                  {
+                      "name":  "Frog",
+                      "file":  "individual/Frog.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "1E671927C9EEBA2C7FE375296F61ED9A77A343660C9FA33A674F3A150B47C608"
+                  },
+                  {
+                      "name":  "Gallimimus",
+                      "file":  "individual/Gallimimus.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "4E92EB0C9A2B871D3183AA65554ED4B2B752BCD038433E7AF1980D55A0E7C57E"
+                  },
+                  {
+                      "name":  "Giraffe",
+                      "file":  "individual/Giraffe.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "E8390E004CD3BE2E794F1564E321A6B89838B2F956ECA9BB7C674F0052A888D5"
+                  },
+                  {
+                      "name":  "Goat",
+                      "file":  "individual/Goat.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "DE606E2FAFEF59B3DECB00B45EA8C29D9ABC89D310D414C426B8F2B375109011"
+                  },
+                  {
+                      "name":  "GoldenRetriever",
+                      "file":  "individual/GoldenRetriever.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "0176DD56445D593777A50134309C769E413B5870ECC25A581A50239C28DAF5A8"
+                  },
+                  {
+                      "name":  "Goldfish",
+                      "file":  "individual/Goldfish.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "21E15ACBF72D47EF9CBA66FBEABBF93D2F513587F3667C03BD418B5B9428F1BE"
+                  },
+                  {
+                      "name":  "Gorilla",
+                      "file":  "individual/Gorilla.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "E2D1AD7BA7B5CDF007A1ED90372EB62CBB60A662315BCE955DAD46752241E221"
+                  },
+                  {
+                      "name":  "GuineaPig",
+                      "file":  "individual/GuineaPig.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "08F910D7FC8C3E35B9AFE639F0BC39412EA120475ED311591793A9DA3B7170A9"
+                  },
+                  {
+                      "name":  "Horse",
+                      "file":  "individual/Horse.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "6688E352469513230970FEF2DDBF27470AD25FC0C3727D9D03E09CB49101D479"
+                  },
+                  {
+                      "name":  "Hyena",
+                      "file":  "individual/Hyena.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "36CCED84B2AF3FE93A10A0600FFFDE5B2921C7D0EBC342F4A2F2B1D4CE2BBEDF"
+                  },
+                  {
+                      "name":  "Jackal",
+                      "file":  "individual/Jackal.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "256546BCF71405BBC938723E1873E5DD88809CEC45A05533A588F5C4B945B111"
+                  },
+                  {
+                      "name":  "Jackalope",
+                      "file":  "individual/Jackalope.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "1AFB7A27646467C7E27F8F89A6C9586BA990F21493082C5315F9266C8D847B12"
+                  },
+                  {
+                      "name":  "Jellyfish",
+                      "file":  "individual/Jellyfish.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "2CC2EEFB3A44D2B82625E659821F927A033B9E8D540F999DD6AC3752F8452233"
+                  },
+                  {
+                      "name":  "Kangaroo",
+                      "file":  "individual/Kangaroo.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "1EDC3C2B2E8A451AFD33A98153AED47C73816AC45055ECAAFC8896B77DDA44BA"
+                  },
+                  {
+                      "name":  "Kitsune",
+                      "file":  "individual/Kitsune.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "6CF4692EA0070A720FA0E595A9966941FD6028E45515F400780D3D5A2CF67891"
+                  },
+                  {
+                      "name":  "Koala",
+                      "file":  "individual/Koala.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "5B62B118160B3252D3684F15A9AA7D5C20D2403F5A659C8553EA9B6B26C6784F"
+                  },
+                  {
+                      "name":  "Lion",
+                      "file":  "individual/Lion.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "0847C923252ADF52A0C62A397B785A9E0D6FB19460FD4AE2E79AC808848C24B4"
+                  },
+                  {
+                      "name":  "Lizard",
+                      "file":  "individual/Lizard.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "CDBF4ADEC00F081BF8B152240138589BBF879A3CC5CFB6C751D9FC095EA0C038"
+                  },
+                  {
+                      "name":  "Llama",
+                      "file":  "individual/Llama.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "557E2DB0CF410B426B587D71BB946714BD1D5337D367E5D568BE6F57240BD0A4"
+                  },
+                  {
+                      "name":  "Mammoth",
+                      "file":  "individual/Mammoth.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "A92BCDF82B078A019CAA31BE28D8043E47EFAD6C01D1BE8E60BFBF3BECB0B5FA"
+                  },
+                  {
+                      "name":  "Mosasaurus",
+                      "file":  "individual/Mosasaurus.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "D542E07F060D4402B12658D366FAC8848B10AACDF9E22A2BF33ACA790F416F24"
+                  },
+                  {
+                      "name":  "MuscovyDuck",
+                      "file":  "individual/MuscovyDuck.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "7FC5CB5979B63006CE2919B11512B6D4407066AD8CBF9C8C6A179F7E1D62CADE"
+                  },
+                  {
+                      "name":  "Ostrich",
+                      "file":  "individual/Ostrich.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "8B3371BC6B5999BCCB92F6C43F3610F1FC0ED4282C2C9E79ED15815C064C5C30"
+                  },
+                  {
+                      "name":  "Owl",
+                      "file":  "individual/Owl.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "534BD23C4E14364B17BABEE7779B8221069459DD31D08B084F509D5820EDB630"
+                  },
+                  {
+                      "name":  "Parrot",
+                      "file":  "individual/Parrot.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "615B7AAC89E34D6BF517DA6B49C4744175D9B97C2769B8333BABC63B6033E83C"
+                  },
+                  {
+                      "name":  "Pigeon",
+                      "file":  "individual/Pigeon.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "B8824ACFEE351F7317EDBD0508F801AC433061D86FB2D8FF131E8E236639BDAC"
+                  },
+                  {
+                      "name":  "PolarBear",
+                      "file":  "individual/PolarBear.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "BA348F8EECA93B29683B929174C594D91C62B42130D1951E43323AC0C9461905"
+                  },
+                  {
+                      "name":  "Pony",
+                      "file":  "individual/Pony.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "AC0F6AE830D80CA054667FDA09FD60175265C8581DBE862AA2F01F50EA574464"
+                  },
+                  {
+                      "name":  "Quokka",
+                      "file":  "individual/Quokka.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "D19161C3A87A2C947F6C024BFCC38550B0BE06237AB579C7EA76403C15BC0779"
+                  },
+                  {
+                      "name":  "Raiju",
+                      "file":  "individual/Raiju.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "BDE7D9EAC7CAC4F147859A610F3E2E1983C37871BD7D1838AEE415EB78F8D53D"
+                  },
+                  {
+                      "name":  "Seal",
+                      "file":  "individual/Seal.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "8D3171390EC8ADD3D3D57838FE8FEFD90DB291C63408D182770B3AB581865F68"
+                  },
+                  {
+                      "name":  "Shark",
+                      "file":  "individual/Shark.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "7711DE490935AD4275EE0FE64F38311A262B0E92D4850357E882541AA10E0C96"
+                  },
+                  {
+                      "name":  "Shoebill",
+                      "file":  "individual/Shoebill.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "BE08919A549ABD397FD75C86A973B235EC3673C9C0A17B0D9908552124063D5A"
+                  },
+                  {
+                      "name":  "Snail",
+                      "file":  "individual/Snail.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "C0A30B26B4E1E1FFFDCF345A11F8194A0BA49B3BB98CE3B029A8B0B64A9E691A"
+                  },
+                  {
+                      "name":  "Snake",
+                      "file":  "individual/Snake.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "579D5658C6C370CBE6ECA85C87FC9DE3FC96EAAA36E1B271CB2D0C0F6D5F67D8"
+                  },
+                  {
+                      "name":  "Spinosaurus",
+                      "file":  "individual/Spinosaurus.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "F126A5F5FD38D8AAC3BF383BA0FCB881AD1245F1178167CC1BEF60DB020143A3"
+                  },
+                  {
+                      "name":  "Swordfish",
+                      "file":  "individual/Swordfish.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "70C145A82D95CC1DF2589C97689D0FEBA501F84EA08651A064B75A9614316500"
+                  },
+                  {
+                      "name":  "TRex",
+                      "file":  "individual/TRex.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "A8B75064232546D3E19C6623F4E247E9F1D1EAE84672995484842FE9712A2EE0"
+                  },
+                  {
+                      "name":  "Tiger",
+                      "file":  "individual/Tiger.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "5008712B76B5D91D609E55AE769A47E9BD1494845D3A07D22685C613C132043C"
+                  },
+                  {
+                      "name":  "Triceratops",
+                      "file":  "individual/Triceratops.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "18D54982B3E5E92DFD612E4FCF4B8EFAD1A6A8FF783246FFCD1888EF0E499243"
+                  },
+                  {
+                      "name":  "TripleCobra",
+                      "file":  "individual/TripleCobra.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "233A2BA6AABC794718E3FE471CDC6D19B874C2159298A408AD6764BF9293C0C1"
+                  },
+                  {
+                      "name":  "Turtle",
+                      "file":  "individual/Turtle.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "A5933C0DCB754E433CDEA2E70736AB6F6BCEF482566EA08800EA210C208C6EE0"
+                  },
+                  {
+                      "name":  "Unicorn",
+                      "file":  "individual/Unicorn.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "25CA4344E3A2C1165CB9B70DE09FB045BE5AA969284205F0F8962251363E1B90"
+                  },
+                  {
+                      "name":  "Velociraptor",
+                      "file":  "individual/Velociraptor.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "ECEF3C5B69385F39042D293A73DFB7389BDDD17663DE39A38B36E29BD1820DA4"
+                  },
+                  {
+                      "name":  "Whale",
+                      "file":  "individual/Whale.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "63BF58410263B1EF61B03EEAD6CC00C0EFF78F678500272064EC6DB900436F28"
+                  },
+                  {
+                      "name":  "Wolf",
+                      "file":  "individual/Wolf.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "EDA7CF83C7D1621439EAB7830661DEBBCC4F9C8EF633C48258CCBC6DD26AEF9D"
+                  },
+                  {
+                      "name":  "Yak",
+                      "file":  "individual/Yak.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "6542D706CE6167FF107C5EF1F6DDF91C9CE51CC09144784BB3E4FE9E65FD5708"
+                  },
+                  {
+                      "name":  "Zebra",
+                      "file":  "individual/Zebra.png",
+                      "width":  1024,
+                      "height":  1024,
+                      "transparentBorder":  true,
+                      "sha256":  "2009DDDE14B62026FBA263E9A1F9BDB11AB18878766D9A07E993852DBB81F21F"
+                  }
+              ]
+}

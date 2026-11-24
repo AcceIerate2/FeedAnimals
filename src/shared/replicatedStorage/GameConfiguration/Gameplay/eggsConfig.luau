@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Config
 local animalsConfig = require(script.Parent.animalsConfig)
+local mysteryEggsConfig = require(script.Parent.mysteryEggsConfig)
 local rarityColors = require(script.Parent.Parent.General.rarityColors)
 
 local EggsConfig = {}
@@ -13,6 +14,8 @@ local EggsConfig = {}
 	mutation ("Bear:Gold"). Which animals a boss drops is in zonesConfig (Egg.Odds); the mutation is rolled.
 	Animal / Mutation: what it hatches into. Color: its shell pieces when it hatches (its mutation's colour,
 	or its rarity's for a Normal one).
+	And one egg for each mystery pack (mysteryEggsConfig): Mystery is its pack. It has no Animal: what's inside isn't
+	decided until it hatches, so nothing can show it early. ModelAnimal: whose egg model and icon it wears.
 ]]
 EggsConfig.Eggs = {}
 
@@ -36,6 +39,34 @@ for animalId, animal in animalsConfig.Animals do
 	end
 end
 
+for packId, pack in mysteryEggsConfig.Packs do
+	EggsConfig.Eggs[pack.EggId] = {
+		Mystery = packId,
+		ModelAnimal = pack.ModelAnimal,
+		Mutation = "Normal",
+		Name = pack.Name,
+		Rarity = pack.Rarity,
+		SkipRarity = pack.SkipRarity,
+		Color = pack.Color,
+		GrowTime = pack.GrowTime,
+	}
+end
+
+-- Whose egg model and icon it wears.
+function EggsConfig.LooksLike(eggId: string): string?
+	local egg = EggsConfig.Eggs[eggId]
+	return egg and (egg.ModelAnimal or egg.Animal)
+end
+
+-- Its weight as shown: "???" for a mystery egg (its size is rolled when it hatches).
+function EggsConfig.WeightText(eggId: string, weight: number?): string
+	local egg = EggsConfig.Eggs[eggId]
+	if egg and egg.Mystery then
+		return "???"
+	end
+	return animalsConfig.WeightText(if egg then egg.Animal else "", weight)
+end
+
 -- Like ClimbForAnimals, every egg shows at its own model's size (ReplicatedStorage.Assets.Eggs), times its rolled
 -- size. Size is a normal egg, for eggs with no model yet; plot spots are saved as where its middle sits.
 EggsConfig.Size = Vector3.new(2.7, 3, 2.7)
@@ -46,9 +77,18 @@ EggsConfig.PromptHeight = 2
 function EggsConfig.PromptOffset(height: number): Vector3
 	return Vector3.new(0, -height / 2 + math.min(EggsConfig.PromptHeight, height / 2), 0)
 end
-EggsConfig.MaxPlaced = 8 -- eggs growing on your plot at once
+EggsConfig.MaxPlaced = nil -- eggs growing on your plot at once (nil: no limit, like ClimbForAnimals; room on the plot is the only limit)
+
+-- How many eggs this player can grow at once (math.huge: no limit).
+function EggsConfig.MaxPlacedFor(_player: Player?): number
+	return EggsConfig.MaxPlaced or math.huge
+end
 EggsConfig.Spacing = 1.8 -- studs kept clear between placed eggs' sides (bigger eggs need more room)
 EggsConfig.EdgeMargin = 2 -- studs eggs keep from the plot's fences
+-- Pointing at a spot that's too close to another egg (or the fence) puts it at the nearest free spot within this many
+-- studs instead (the see-through egg shows where); only when there's none is it "No Room".
+EggsConfig.SnapRadius = 14
+EggsConfig.SnapStep = 0.75 -- studs between the spots it tries, outwards from where they point
 EggsConfig.PreviewTransparency = 0.5 -- the see-through egg showing where it'll go while you hold one
 -- Like ClimbForAnimals: a placed egg goes down at its own size and grows over its countdown to Multiplier times
 -- that, a springy step each StepTime seconds (on each player's screen).
@@ -136,14 +176,44 @@ EggsConfig.Reveal = {
 	},
 }
 
--- Seconds from tapping Hatch until the animal is out on the plot (the whole hatch and reveal).
-function EggsConfig.RevealDuration(): number
+-- Seconds a mystery egg's roll adds between the pop and the reveal (0 for any other egg).
+function EggsConfig.RollTime(eggId: string?): number
+	local egg = eggId and EggsConfig.Eggs[eggId]
+	return if egg and egg.Mystery then mysteryEggsConfig.RollDuration() else 0
+end
+
+-- Seconds from tapping Hatch until the animal is out on the plot (the whole hatch, its roll, and the reveal).
+function EggsConfig.RevealDuration(eggId: string?): number
 	local reveal = EggsConfig.Reveal
 	local hatch = EggsConfig.Hatch
-	return EggsConfig.ShakeDuration() + hatch.PopTime + hatch.RevealDelay + reveal.RiseTime + reveal.FloatTime + reveal.LandTime
+	return EggsConfig.RollTime(eggId) + EggsConfig.ShakeDuration() + hatch.PopTime + hatch.RevealDelay + reveal.RiseTime + reveal.FloatTime + reveal.LandTime
 end
 -- Developer Product that finishes every growing egg at once (the Eggs frame's Grow All). 0 = not set up yet.
-EggsConfig.GrowAllProductId = 0
+EggsConfig.GrowAllProductId = 3734147950
+EggsConfig.GrowAllDisplayPrice = 199 -- shown only while there's no product
+
+-- Skipping ONE growing egg: it finishes and hatches on the spot. One Developer Product per rarity (rarer eggs grow
+-- longer, so cost more). Bought from the egg's "Hatch Now / Skip" prompt on the plot, or its card's Skip button in
+-- the Eggs frame. 0 = not set up yet.
+EggsConfig.Skip = {
+	Common = { ProductId = 3734147888, DisplayPrice = 9 },
+	Uncommon = { ProductId = 3734147900, DisplayPrice = 19 },
+	Rare = { ProductId = 3734147915, DisplayPrice = 39 },
+	Epic = { ProductId = 3734147928, DisplayPrice = 79 },
+	Legendary = { ProductId = 3734147943, DisplayPrice = 129 },
+}
+
+-- The skip product for this egg (by its rarity), or nil.
+function EggsConfig.SkipFor(eggId: string)
+	local key = EggsConfig.SkipKey(eggId)
+	return key and EggsConfig.Skip[key]
+end
+
+-- The rarity its Skip goes by (a mystery egg's is its pack's, not what's inside).
+function EggsConfig.SkipKey(eggId: string): string?
+	local egg = EggsConfig.Eggs[eggId]
+	return egg and (egg.SkipRarity or egg.Rarity)
+end
 
 -- Picks an animal id from odds like { Bunny = 35, Hamster = 25 }. Weights don't need to add up to 100.
 function EggsConfig.Roll(odds: { [string]: number }, random: Random?): string
@@ -163,10 +233,15 @@ function EggsConfig.Roll(odds: { [string]: number }, random: Random?): string
 	return last
 end
 
--- How long this egg takes to grow at its size (bigger ones longer, animalsConfig.Size.HatchTime).
-function EggsConfig.GrowTimeFor(eggId: string, weight: number?): number
+-- How long this egg takes to grow at its size (bigger ones longer, animalsConfig.Size.HatchTime), for this player
+-- (the x2 Growth pass halves it: shopConfig).
+function EggsConfig.GrowTimeFor(eggId: string, weight: number?, player: Player?): number
 	local egg = EggsConfig.Eggs[eggId]
-	return if egg then egg.GrowTime * animalsConfig.HatchMultiplier(weight) else 0
+	if not egg then
+		return 0
+	end
+	local shopConfig = require(script.Parent.Parent.Economy.shopConfig)
+	return egg.GrowTime * animalsConfig.HatchMultiplier(weight) / shopConfig.PassMultiplier(player, "DoubleGrowth", "GrowthMultiplier")
 end
 
 -- Its egg model: ReplicatedStorage.Assets.Eggs.<mutation>.<animal>Egg, or the Normal one if that mutation has
@@ -177,7 +252,7 @@ function EggsConfig.Template(eggId: string): BasePart?
 	if not egg or not folder then
 		return nil
 	end
-	local name = `{egg.Animal}Egg`
+	local name = `{EggsConfig.LooksLike(eggId)}Egg`
 	local mutated = folder:FindFirstChild(egg.Mutation)
 	local normal = folder:FindFirstChild("Normal")
 	return (mutated and mutated:FindFirstChild(name)) or (normal and normal:FindFirstChild(name)) or nil

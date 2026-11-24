@@ -56,6 +56,10 @@ function SellService:Sell(player: Player, selection)
 		if typeof(eggId) ~= "string" or typeof(weights) ~= "table" then
 			continue
 		end
+		local kind = self.EggService.Config.Eggs[eggId]
+		if not kind or kind.Mystery then
+			continue -- mystery eggs aren't for selling
+		end
 		local held = self.EggService:heldWeights(player, eggId)
 		local picked = {}
 		for _, weight in weights do

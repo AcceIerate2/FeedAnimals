@@ -95,16 +95,11 @@ function ShowcaseController:setPrice(label: TextLabel, weapon)
 		label.Text = `${withCommas(weapon.Price)}`
 		return
 	end
-	label.Text = `{robuxGlyph} {withCommas(weapon.DisplayPrice)}`
-	if weapon.ProductId == 0 then
-		return
+	local function show()
+		label.Text = `{robuxGlyph} {self.MonetizationController:PriceText("Product", weapon.ProductId, weapon.DisplayPrice)}`
 	end
-	task.spawn(function()
-		local product = self.MonetizationController:getMonetizationItemInfo("Product", weapon.ProductId)
-		if product and product.PriceInRobux then
-			label.Text = `{robuxGlyph} {withCommas(product.PriceInRobux)}`
-		end
-	end)
+	self.MonetizationController.PriceChanged:Connect(show)
+	show()
 end
 
 function ShowcaseController:refreshPrompts()

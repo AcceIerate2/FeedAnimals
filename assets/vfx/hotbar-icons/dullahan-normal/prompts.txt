@@ -1,0 +1,10 @@
+Generated using the built-in imagegen tool, referenced from the normal models in AnimalPack4.0.rbxl.
+These are reference-based generated render-style illustrations, not direct exports of the mesh renderer.
+
+Shared prompt: Match the original normal variant model design, proportions and colors as a polished low-poly 3D UI render. Slightly richer colors and studio highlights. Full object with padding. Transparent background, no text, percentages, ground or cast shadow. Remove Studio selection boxes, rig markers and other objects.
+
+DullahanEgg.png: Central black voxel Dullahan egg; charcoal and crimson armor, fiery lower rim, bright neck opening, diagonal dark red scythe handle and pale silver curved blade on the right.
+Chupacabra.png: Sage green lean canine creature; pointed ears, round red eyes, dark long muzzle, spine ridge, long legs and charcoal clawed feet.
+Lindworm.png: Yellow squat wingless reptile; broad head, round black eyes, two long ivory fangs, white spots, small clawed limbs and tapering tail.
+Amphiptere.png: Pale pink and cream legless serpentine dragon; yellow underside, apricot bat wings with pale struts, dark muzzle and swept-back horns, curled body.
+Dullahan.png: Black horse and headless armored rider with silver scythe; red eyes and ear interiors, dark legs transitioning through orange to bright yellow hooves.

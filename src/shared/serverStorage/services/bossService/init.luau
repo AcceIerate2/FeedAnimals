@@ -80,6 +80,9 @@ function BossService:DamageBoss(player: Player, boss: Model, damage: number)
 	boss:SetAttribute("Health", math.max(boss:GetAttribute("Health") - amount, 0))
 	self.LastHit[boss] = os.clock() -- holds off its regen
 	self.Hitters[boss] = self.Hitters[boss] or {}
+	if not self.Hitters[boss][player] then
+		knit.GetService("MetricsService"):BossHit(player, boss, boss:GetAttribute("Zone")) -- their Boss Fight funnel
+	end
 	self.Hitters[boss][player] = true
 end
 
@@ -403,8 +406,8 @@ end
 
 function BossService:killBoss(zone, boss: Model)
 	local zoneModel = boss.Parent
+	boss:SetAttribute("DiedAt", workspace:GetServerTimeNow()) -- (first: screens read it when Dead changes)
 	boss:SetAttribute("Dead", true)
-	boss:SetAttribute("DiedAt", workspace:GetServerTimeNow())
 	zoneModel:SetAttribute("RespawnAt", workspace:GetServerTimeNow() + zone.Boss.RespawnTime)
 
 	-- The eggs burst out of its body the moment it dies (BossController plays the reward sound). Each rolls its
@@ -414,7 +417,7 @@ function BossService:killBoss(zone, boss: Model)
 	for _ = 1, zone.Egg.Amount or 1 do
 		local animalId = self.EggService.Config.Roll(self.Config.EggOdds(zone))
 		local eggId = self.EggService.Config.EggId(animalId, animalsConfig.RollMutation())
-		self:LayEgg(zone, zoneModel, middle, eggId, animalsConfig.RollWeight(animalId))
+		self:LayEgg(zone, zoneModel, middle, eggId, animalsConfig.RollWeight(animalId, zone.Egg.MaxSize))
 	end
 	local hitters = {}
 	for player in self.Hitters[boss] or {} do
@@ -423,6 +426,7 @@ function BossService:killBoss(zone, boss: Model)
 		end
 	end
 	self.Hitters[boss] = nil
+	knit.GetService("MetricsService"):BossKilled(boss, zone.Zone, hitters)
 	self.BossKilled:Fire(zone, hitters)
 
 	-- Then it's gone (a moment later, so every screen gets its last hit: the flash and the defeat sound).
@@ -463,7 +467,7 @@ function BossService:eggFacing(): number
 	return self.EggFacing
 end
 
-function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string, weight: number, lifetime: number?)
+function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string, weight: number, lifetime: number?, placeImmediately: boolean?)
 	local flight = self.Config.EggFlight
 	local ground = zoneModel.Ground
 	lifetime = lifetime or zone.Egg.Lifetime
@@ -475,6 +479,10 @@ function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 	local distance = flight.MinDistance + math.random() * (flight.MaxDistance - flight.MinDistance)
 		+ (size.X - normal.X) / 2
 	local landing = Vector3.new(from.X + math.cos(angle) * distance, groundY, from.Z + math.sin(angle) * distance)
+	if placeImmediately then
+		landing = Vector3.new(from.X, groundY, from.Z)
+	end
+	local flightTime = if placeImmediately then 0 else flight.Time
 
 	local eggConfig = self.EggService.Config.Eggs[eggId]
 	local egg = self.EggService:MakeEggPart(eggId, size)
@@ -485,7 +493,7 @@ function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 	egg:SetAttribute("EggId", eggId)
 	egg:SetAttribute("EggName", eggConfig.Name)
 	egg:SetAttribute("Zone", zone.Zone)
-	egg:SetAttribute("ExpiresAt", workspace:GetServerTimeNow() + flight.Time + lifetime)
+	egg:SetAttribute("ExpiresAt", workspace:GetServerTimeNow() + flightTime + lifetime)
 
 	-- Trail between two points across the egg, thin at both ends of the streak.
 	local top = Instance.new("Attachment")
@@ -516,6 +524,7 @@ function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 	prompt.ActionText = "Pick Up"
 	prompt.ObjectText = `{eggConfig.Name} Egg`
 	prompt.HoldDuration = carryConfig.PickupTime
+	prompt:AddTag(carryConfig.PickupPromptTag) -- owners of the Fast Pick pass hold it for less (CarryController)
 	prompt.MaxActivationDistance = self.Config.PickupDistance + (size.X - normal.X) / 2 -- from its side
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
@@ -529,8 +538,21 @@ function BossService:LayEgg(zone, zoneModel: Model, from: Vector3, eggId: string
 		self.CarryService:PickUp(player, egg, eggId, weight)
 	end)
 
+	if placeImmediately then
+		egg.CFrame = CFrame.new(landing) * CFrame.Angles(0, self:eggFacing(), 0)
+		trail.Enabled = false
+		prompt.Enabled = true
+	end
 	egg:AddTag("BossEgg")
 	egg.Parent = zoneModel
+
+	if placeImmediately then
+		-- No Flight attributes: EggVisualController leaves this egg exactly where it was placed.
+		task.delay(lifetime, function()
+			if egg.Parent then egg:Destroy() end
+		end)
+		return
+	end
 
 	-- Flies up and over, tumbling whole turns so it lands upright. Each player's screen plays the flight from
 	-- these (EggVisualController), so it's smooth; here it just lands when it's over.

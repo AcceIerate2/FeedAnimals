@@ -25,7 +25,7 @@ local eggIcons = require(ReplicatedStorage.src.GameConfiguration.General.eggIcon
 -- Essentials
 local player = Players.LocalPlayer
 local font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
-local readyColor = Color3.fromRGB(105, 255, 38)
+local readyColor = Color3.fromRGB(81, 255, 0)
 local robuxGlyph = utf8.char(0xE002)
 
 -- Helper Functions
@@ -67,24 +67,109 @@ local EggController = knit.CreateController({
 	WorldEggs = {}, -- [egg part]: its time left label
 	Growing = {}, -- [egg part]: { Placed (its size), Bottom, Gui, NextStep } while it grows over its countdown
 	Rows = {}, -- [uid]: its row in the Eggs frame
+	SkipPrompts = {}, -- [your egg part]: its Skip prompt
 })
 
 -- Public Methods
 function EggController:Hatch(uid: string)
-	self.EggService:Hatch(uid):andThen(function(response)
-		if TypeCheck.table(response) and TypeCheck.table(response.NotificationData) then
-			self.NotificationController:Push(response.NotificationData)
-		end
-	end):catch(warn)
+	self.EggService
+		:Hatch(uid)
+		:andThen(function(response)
+			if TypeCheck.table(response) and TypeCheck.table(response.NotificationData) then
+				self.NotificationController:Push(response.NotificationData)
+			end
+		end)
+		:catch(warn)
 end
 
 function EggController:GrowAll()
-	local productId = eggsConfig.GrowAllProductId
-	if not productId or productId == 0 then
-		self.NotificationController:Push(notificationConfig.Make(`Grow All {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
+	if not self:anyGrowing() then
+		self.NotificationController:Push(
+			notificationConfig.Make(`No Eggs {notificationConfig.Highlight("Growing")}!`, "Decline")
+		)
 		return
 	end
-	self.MonetizationController:promptPurchase("Product", productId)
+	if self:skipCredits("All") > 0 then
+		self.EggService:UseGrowAllCredit():catch(warn) -- one they're owed: free
+		return
+	end
+	local productId = eggsConfig.GrowAllProductId
+	if not productId or productId == 0 then
+		self.NotificationController:Push(
+			notificationConfig.Make(`Grow All {notificationConfig.Highlight("Coming Soon")}!`, "Generic")
+		)
+		return
+	end
+	self.MonetizationController:promptPurchase("Product", productId, "EggSkip")
+end
+
+-- Skips one growing egg for Robux (eggsConfig.Skip, priced by its rarity): it finishes and hatches on the spot.
+function EggController:SkipEgg(uid: string?)
+	local placed = self.DataController:GetValue("PlacedEggs") or {}
+	local data = uid and placed[uid]
+	local skip = data and eggsConfig.SkipFor(data.Egg)
+	if not skip then
+		return
+	end
+	if secondsLeft(data.PlacedAt + eggsConfig.GrowTimeFor(data.Egg, data.Weight, player)) <= 0 then
+		self:Hatch(uid) -- finished already: nothing to pay for
+		return
+	end
+	-- Skipping hatches it, and a mystery egg can't hatch for them: don't take their Robux for it.
+	if eggsConfig.Eggs[data.Egg].Mystery and player:GetAttribute("PaidRandomItemsRestricted") ~= false then
+		self.NotificationController:Push(
+			notificationConfig.Make(`Mystery Eggs {notificationConfig.Bad("Unavailable")}!`, "Decline")
+		)
+		return
+	end
+	if self:skipCredits(eggsConfig.SkipKey(data.Egg)) > 0 then
+		self.EggService:UseSkipCredit(uid):catch(warn) -- one they're owed: free
+		return
+	end
+	if skip.ProductId == 0 then
+		self.NotificationController:Push(
+			notificationConfig.Make(`Skip {notificationConfig.Highlight("Coming Soon")}!`, "Generic")
+		)
+		return
+	end
+	-- The server needs to know which egg before the purchase goes through.
+	self.EggService:SetSkipTarget(uid):await()
+	self.MonetizationController:promptPurchase("Product", skip.ProductId, "EggSkip")
+end
+
+-- Free Skips they're owed (key = a rarity, or "All" for Grow All).
+function EggController:skipCredits(key: string): number
+	return (self.DataController:GetValue("SkipCredits") or {})[key] or 0
+end
+
+function EggController:anyGrowing(): boolean
+	for _, data in self.DataController:GetValue("PlacedEggs") or {} do
+		if secondsLeft(data.PlacedAt + eggsConfig.GrowTimeFor(data.Egg, data.Weight, player)) > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- "Skip ⏣19", or "Skip FREE" while they're owed one of that rarity.
+function EggController:skipText(eggId: string): string?
+	local skip = eggsConfig.SkipFor(eggId)
+	if not skip then
+		return nil
+	end
+	if self:skipCredits(eggsConfig.SkipKey(eggId)) > 0 then
+		return "Skip FREE"
+	end
+	return `Skip {robuxGlyph}{self.MonetizationController:PriceText("Product", skip.ProductId, skip.DisplayPrice)}`
+end
+
+function EggController:growAllText(): string
+	if self:skipCredits("All") > 0 then
+		return "Grow All FREE"
+	end
+	local price =
+		self.MonetizationController:PriceText("Product", eggsConfig.GrowAllProductId, eggsConfig.GrowAllDisplayPrice)
+	return `Grow All {robuxGlyph}{price}`
 end
 
 -- Private Methods
@@ -92,11 +177,20 @@ function EggController:setupWorldEgg(egg: Instance)
 	if not egg:IsA("BasePart") then
 		return
 	end
-	-- Only the owner can hatch it.
+	-- Only the owner can hatch it (or skip it).
 	if egg:GetAttribute("OwnerUserId") ~= player.UserId then
-		local prompt = egg:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if prompt then
-			prompt:Destroy()
+		for _, prompt in egg:GetDescendants() do
+			if prompt:IsA("ProximityPrompt") then
+				prompt:Destroy()
+			end
+		end
+	else
+		local skipPrompt = egg:FindFirstChild("SkipPrompt", true) :: ProximityPrompt?
+		if skipPrompt then
+			self.SkipPrompts[egg] = skipPrompt -- its text is kept right by updateWorldEggs
+			skipPrompt.Triggered:Connect(function()
+				self:SkipEgg(egg:GetAttribute("EggUid"))
+			end)
 		end
 	end
 
@@ -112,11 +206,12 @@ function EggController:setupWorldEgg(egg: Instance)
 	local rarityLabel = makeText("Rarity", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.25))
 	rarityLabel.Text = rarity
 	rarityLabel.TextColor3 = rarityColors[rarity] or rarityColors.Common
-	makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3)).Text = egg:GetAttribute("EggName") :: string? or "Egg"
+	makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3)).Text = egg:GetAttribute(
+			"EggName"
+		) :: string? or "Egg"
 	-- Its weight (rolled when it was dropped), which its animal will have too.
-	local eggConfig = eggsConfig.Eggs[egg:GetAttribute("EggId") or ""]
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
-		animalsConfig.WeightText(if eggConfig then eggConfig.Animal else "", egg:GetAttribute("Weight") :: number?)
+		eggsConfig.WeightText(egg:GetAttribute("EggId") or "", egg:GetAttribute("Weight") :: number?)
 	self.WorldEggs[egg] = makeText("TimeLeft", gui, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25))
 	-- The clock just left of the countdown (updateWorldEggs keeps it beside the text).
 	local clock = Instance.new("ImageLabel")
@@ -163,11 +258,12 @@ local function pop(egg: BasePart)
 	for _ = 1, hatch.Pieces do
 		local piece = Instance.new("Part")
 		piece.Name = "EggPiece"
-		piece.Size = size * Vector3.new(
-			between(hatch.PieceSize.Min.X, hatch.PieceSize.Max.X),
-			between(hatch.PieceSize.Min.Y, hatch.PieceSize.Max.Y),
-			between(hatch.PieceSize.Min.Z, hatch.PieceSize.Max.Z)
-		)
+		piece.Size = size
+			* Vector3.new(
+				between(hatch.PieceSize.Min.X, hatch.PieceSize.Max.X),
+				between(hatch.PieceSize.Min.Y, hatch.PieceSize.Max.Y),
+				between(hatch.PieceSize.Min.Z, hatch.PieceSize.Max.Z)
+			)
 		piece.Color = egg.Color
 		piece.Material = egg.Material
 		piece.CanQuery = false
@@ -181,7 +277,14 @@ local function pop(egg: BasePart)
 		piece.Parent = workspace
 		TweenService:Create(
 			piece,
-			TweenInfo.new(hatch.PieceFadeTime, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, hatch.PieceLife - hatch.PieceFadeTime),
+			TweenInfo.new(
+				hatch.PieceFadeTime,
+				Enum.EasingStyle.Linear,
+				Enum.EasingDirection.In,
+				0,
+				false,
+				hatch.PieceLife - hatch.PieceFadeTime
+			),
 			{ Transparency = 1 }
 		):Play()
 		Debris:AddItem(piece, hatch.PieceLife)
@@ -216,7 +319,9 @@ function EggController:hatch(egg: BasePart)
 			if not egg.Parent then
 				return
 			end
-			local angle = math.rad(shake.Angle.Min + math.random() * (shake.Angle.Max - shake.Angle.Min) + (index - 1) * shake.Grow)
+			local angle = math.rad(
+				shake.Angle.Min + math.random() * (shake.Angle.Max - shake.Angle.Min) + (index - 1) * shake.Grow
+			)
 			angle *= if math.random() < 0.5 then -1 else 1
 			local tilt = if math.random() < 0.5 then CFrame.Angles(0, 0, angle) else CFrame.Angles(angle, 0, 0)
 
@@ -240,8 +345,18 @@ function EggController:hatch(egg: BasePart)
 		local position = egg.Position - Vector3.new(0, egg.Size.Y / 2, 0) -- its bottom, where the animal stands
 		local eggId, ownerUserId = egg:GetAttribute("EggId"), egg:GetAttribute("OwnerUserId")
 		local weight = egg:GetAttribute("Weight") :: number?
+		-- A mystery egg's result, read now as the server takes the egg away once it's popped.
+		local kind = eggId and eggsConfig.Eggs[eggId]
+		local result, resultWeight = egg:GetAttribute("Result"), egg:GetAttribute("ResultWeight")
 		pop(egg)
 		task.wait(hatch.PopTime + hatch.RevealDelay)
+		if kind and kind.Mystery then
+			if typeof(result) ~= "string" then
+				return
+			end
+			self.EggRollController:Play(kind.Mystery, result, position, Players:GetPlayerByUserId(ownerUserId or 0))
+			eggId, weight = result, resultWeight
+		end
 		self:reveal(eggId, ownerUserId, position, weight)
 	end)
 end
@@ -268,7 +383,10 @@ function EggController:makeRevealShine(model: Model): BasePart?
 			emitter.Enabled = false
 			local points = {}
 			for _, point in emitter.Size.Keypoints do
-				table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale))
+				table.insert(
+					points,
+					NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale)
+				)
 			end
 			emitter.Size = NumberSequence.new(points)
 			emitter.Speed = NumberRange.new(emitter.Speed.Min * scale, emitter.Speed.Max * scale)
@@ -486,7 +604,9 @@ function EggController:growEgg(egg: BasePart)
 	end
 	growing.NextStep = now + grow.StepTime
 	local weight = egg:GetAttribute("Weight") :: number?
-	local growTime = eggsConfig.GrowTimeFor(egg:GetAttribute("EggId") :: string? or "", weight)
+	-- Grown at its owner's speed (their x2 Growth pass).
+	local owner = Players:GetPlayerByUserId(egg:GetAttribute("OwnerUserId") or 0)
+	local growTime = eggsConfig.GrowTimeFor(egg:GetAttribute("EggId") :: string? or "", weight, owner)
 	local left = (egg:GetAttribute("ReadyAt") or 0) - workspace:GetServerTimeNow()
 	local progress = if growTime > 0 then math.clamp(1 - left / growTime, 0, 1) else 1
 	Spring.target(egg, grow.Damping, grow.Frequency, {
@@ -495,6 +615,20 @@ function EggController:growEgg(egg: BasePart)
 end
 
 function EggController:updateWorldEggs()
+	for egg, prompt in self.SkipPrompts do
+		if not egg.Parent then
+			self.SkipPrompts[egg] = nil
+		else
+			local left = secondsLeft(egg:GetAttribute("ReadyAt") or 0)
+			-- The button itself shows the countdown it skips: "Skip 4:59 · R$19".
+			local skipText = self:skipText(egg:GetAttribute("EggId") or "") or "Skip"
+			prompt.ActionText = if left > 0 and not egg:GetAttribute("Hatching")
+				then (string.gsub(skipText, "^Skip", `Skip {formatTime(left)} ·`, 1))
+				else skipText
+			prompt.ObjectText = if egg:GetAttribute("Hatching") then "Hatching!"
+				elseif left > 0 then `Hatches in {formatTime(left)}` else "Ready!"
+		end
+	end
 	for egg, label in self.WorldEggs do
 		if not egg.Parent then
 			self.WorldEggs[egg] = nil
@@ -516,14 +650,15 @@ function EggController:updateWorldEggs()
 	end
 end
 
--- "Hatched Rare Bear!" in its rarity colour, with confetti.
+-- "Hatched Rare Bear!" in its rarity colour.
 function EggController:revealAnimal(eggId: string)
 	local egg = eggsConfig.Eggs[eggId]
 	if not egg then
 		return
 	end
-	self.NotificationController:Push(notificationConfig.Make(`Hatched {notificationConfig.Rarity(`{egg.Rarity} {egg.Name}`, egg.Rarity)}!`, "Accept"))
-	knit.GetController("CelebrationController"):Confetti()
+	self.NotificationController:Push(
+		notificationConfig.Make(`Hatched {notificationConfig.Rarity(`{egg.Rarity} {egg.Name}`, egg.Rarity)}!`, "Accept")
+	)
 end
 
 -- Eggs frame ---------------------------------------------------------------------------------------------
@@ -546,14 +681,6 @@ function EggController:setupFrame()
 	growAll:SetAttribute("Type", "Action")
 	growAll:SetAttribute("Action", "GrowAllEggs")
 	growAll:AddTag("GuiButton")
-	if eggsConfig.GrowAllProductId ~= 0 then
-		task.spawn(function()
-			local info = self.MonetizationController:getMonetizationItemInfo("Product", eggsConfig.GrowAllProductId)
-			if info and info.PriceInRobux then
-				growAll.Label.Text = `Grow All {robuxGlyph}{info.PriceInRobux}`
-			end
-		end)
-	end
 end
 
 -- Its egg model (eggsConfig.Template), front on to the camera.
@@ -563,7 +690,7 @@ function EggController:makePreview(row: Frame, eggId: string)
 	if not egg then
 		return
 	end
-	row.Icon.Image = eggIcons[egg.Animal] or ""
+	row.Icon.Image = eggIcons[eggsConfig.LooksLike(eggId)] or ""
 	mutationBadge.Set(row.Icon, egg.Mutation)
 end
 
@@ -572,18 +699,21 @@ function EggController:makeRow(uid: string, data, ready: boolean): Frame
 	row.Name = uid
 	row:SetAttribute("Ready", ready)
 	row.Burst.Visible = ready
+	-- Ready: Open. Growing: Skip (for Robux, by rarity).
+	local button = if ready then row:FindFirstChild("Open") else row:FindFirstChild("Skip")
 	if ready then
 		row.Burst:AddTag("SpinningRays")
-		local open = row.Open
-		open:SetAttribute("Type", "Action")
-		open:SetAttribute("Action", "OpenEgg")
-		open:SetAttribute("EggUid", uid)
-		open:AddTag("GuiButton")
+	end
+	if button then
+		button:SetAttribute("Type", "Action")
+		button:SetAttribute("Action", if ready then "OpenEgg" else "SkipEgg")
+		button:SetAttribute("EggUid", uid)
+		button:AddTag("GuiButton")
 	end
 	self:makePreview(row, data.Egg)
 	row.Parent = self.List
-	if ready then
-		self.ButtonsController:Link(row.Open)
+	if button then
+		self.ButtonsController:Link(button)
 	end
 	return row
 end
@@ -595,10 +725,13 @@ function EggController:refreshFrame()
 
 	for uid, row in self.Rows do
 		local data = placed[uid]
-		local ready = data and now >= data.PlacedAt + eggsConfig.GrowTimeFor(data.Egg, data.Weight)
+		local ready = data and now >= data.PlacedAt + eggsConfig.GrowTimeFor(data.Egg, data.Weight, player)
 		if not data or row:GetAttribute("Ready") ~= ready then
-			if row:FindFirstChild("Open") then
-				self.ButtonsController:Destroy(row.Open)
+			for _, name in { "Open", "Skip" } do
+				local button = row:FindFirstChild(name)
+				if button then
+					self.ButtonsController:Destroy(button)
+				end
 			end
 			row:Destroy()
 			self.Rows[uid] = nil
@@ -613,7 +746,7 @@ function EggController:refreshFrame()
 			continue
 		end
 		count += 1
-		local growTime = eggsConfig.GrowTimeFor(data.Egg, data.Weight) -- bigger eggs take longer
+		local growTime = eggsConfig.GrowTimeFor(data.Egg, data.Weight, player) -- bigger eggs take longer
 		local readyAt = data.PlacedAt + growTime
 		table.insert(order, { Uid = uid, ReadyAt = readyAt })
 		local row = self.Rows[uid]
@@ -625,6 +758,10 @@ function EggController:refreshFrame()
 			local grown = math.clamp(1 - (readyAt - now) / growTime, 0, 1)
 			row.GrowthProgress.Fill.Size = UDim2.fromScale(grown, 1)
 			row.GrowthProgress.TimeRemaining.Text = formatTime(secondsLeft(readyAt))
+			local skipButton = row:FindFirstChild("Skip")
+			if skipButton then
+				skipButton.Label.Text = self:skipText(data.Egg) or "Skip"
+			end
 		end
 	end
 
@@ -635,7 +772,9 @@ function EggController:refreshFrame()
 	for index, entry in order do
 		self.Rows[entry.Uid].LayoutOrder = index
 	end
-	self.Frame.Header.Title.Text = `Growing Eggs ({count}/{eggsConfig.MaxPlaced})`
+	local max = eggsConfig.MaxPlacedFor(player)
+	self.Frame.Header.Title.Text = if max == math.huge then `Growing Eggs ({count})` else `Growing Eggs ({count}/{max})`
+	self.Frame.Header.GrowAll.Label.Text = self:growAllText()
 end
 
 -- LifeCycle
@@ -645,6 +784,7 @@ function EggController:KnitInit()
 	self.ButtonsController = knit.GetController("ButtonsController")
 	self.NotificationController = knit.GetController("NotificationController")
 	self.MonetizationController = knit.GetController("MonetizationController")
+	self.EggRollController = knit.GetController("EggRollController")
 end
 
 function EggController:KnitStart()
@@ -653,6 +793,9 @@ function EggController:KnitStart()
 	end
 	CollectionService:GetInstanceAddedSignal("PlacedEgg"):Connect(function(egg)
 		self:setupWorldEgg(egg)
+	end)
+	self.EggService.Notify:Connect(function(notificationData)
+		self.NotificationController:Push(notificationData)
 	end)
 	self.EggService.Hatched:Connect(function(eggId: string)
 		self:revealAnimal(eggId)

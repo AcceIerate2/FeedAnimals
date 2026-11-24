@@ -126,7 +126,9 @@ function SellController:makePreview(card: GuiObject, entry)
 	if not model then
 		return
 	end
-	model:PivotTo(CFrame.new())
+	-- Upright by its main part (some pivots are turned, like the Chupacabra's, which would tip it over).
+	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	model:PivotTo(if primary and not entry.Egg then primary.CFrame:Inverse() * model:GetPivot() else CFrame.new())
 	model.Parent = viewport.WorldModel
 	local boxCFrame, boxSize = model:GetBoundingBox()
 	local camera = viewport.CurrentCamera or Instance.new("Camera")
@@ -202,7 +204,7 @@ function SellController:refresh()
 	end
 	local eggs, eggWeights = self.DataController:GetValue("Eggs") or {}, self.DataController:GetValue("EggWeights")
 	for eggId in eggs do
-		if eggsConfig.Eggs[eggId] then
+		if eggsConfig.Eggs[eggId] and not eggsConfig.Eggs[eggId].Mystery then -- (those can't be sold)
 			-- One card per egg, with its own weight (in its key, so a card always shows the egg it's for).
 			for index, weight in eggsConfig.HeldWeights(eggs, eggWeights, eggId) do
 				table.insert(entries, {

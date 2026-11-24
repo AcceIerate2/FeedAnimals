@@ -173,6 +173,27 @@ function SideFrameController:KnitInit()
 		local list = frame:FindFirstChild("List")
 		if list and list:IsA("ScrollingFrame") then
 			fitCanvas(list)
+			-- Its scrollbar scales with the list (pixels only, so set from its width), with matching room beside the cards.
+			-- The gap between its cards too: a share of its width in pixels. (As a Scale it would be a share of the
+			-- canvas's height, which fitCanvas sets from the content: circular, so the last card got cut off.)
+			-- The padding below already leaves room for the bar, so it must not also shrink the cards: with an inset the
+			-- cards (aspect-locked) get shorter when the bar shows, fit, hide the bar, grow back, and shake forever.
+			list.VerticalScrollBarInset = Enum.ScrollBarInset.None
+			local padding = list:FindFirstChildOfClass("UIPadding")
+			local layout = list:FindFirstChildOfClass("UIListLayout")
+			local function sizeBar()
+				local width = list.AbsoluteSize.X
+				local thickness = math.max(math.round(width * feel.ScrollBar), feel.MinScrollBar)
+				list.ScrollBarThickness = thickness
+				if padding then
+					padding.PaddingRight = UDim.new(0, thickness)
+				end
+				if layout then
+					layout.Padding = UDim.new(0, math.max(math.round(width * feel.CardGap), 2))
+				end
+			end
+			sizeBar()
+			list:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeBar)
 		end
 	end
 end

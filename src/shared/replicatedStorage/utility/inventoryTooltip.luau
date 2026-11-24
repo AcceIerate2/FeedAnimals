@@ -70,12 +70,13 @@ local function fill(tool)
 	local animal=kind and Animals.Animals[kind]
 	local weaponId=tool:GetAttribute("WeaponId")
 	local weapon=weaponId and Weapons.Get(weaponId)
-	local rarity=(animal and animal.Rarity) or (weapon and weapon.Rarity) or "Common"
+	local mystery=egg and egg.Mystery
+	local rarity=(animal and animal.Rarity) or (weapon and weapon.Rarity) or (mystery and egg.Rarity) or "Common"
 	local tint=Colors[rarity] or Color3.new(1,1,1)
-	title.Text=(animal and animal.Name or weapon and weapon.Name or tool.Name)..(egg and " Egg" or "")
+	title.Text=mystery and egg.Name.." Egg" or (animal and animal.Name or weapon and weapon.Name or tool.Name)..(egg and " Egg" or "")
 	subtitle.Text=rarity
 	subtitle.TextColor3=tint border.Color=tint accent.BackgroundColor3=tint
-	icon.Image=(kind and (egg and EggIcons[kind] or AnimalIcons[kind])) or (weapon and weapon.Icon) or ""
+	icon.Image=(mystery and EggIcons[egg.ModelAnimal]) or (kind and (egg and EggIcons[kind] or AnimalIcons[kind])) or (weapon and weapon.Icon) or ""
 	icon.Visible=icon.Image~=""
 	title.Position=UDim2.fromOffset(icon.Visible and 58 or 10,8)
 	title.Size=UDim2.fromOffset(icon.Visible and 140 or 188,28)
@@ -84,7 +85,10 @@ local function fill(tool)
 	Badge.Set(panel,mutation)
 	panel.MutationBadge.Size=UDim2.fromOffset(23,23)
 	panel.MutationBadge.Position=UDim2.new(1,-5,0,7)
-	if animal then
+	if mystery then
+		row("Weight","???")
+		row("Grow time",tostring(egg.GrowTime).."s")
+	elseif animal then
 		row("Weight",Animals.WeightText(kind,tool:GetAttribute("Weight")))
 		if egg then
 			row("Grow time",tostring(egg.GrowTime).."s")

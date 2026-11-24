@@ -24,7 +24,7 @@ local BossAnimationController = knit.CreateController({
 -- Public Methods
 -- Walking while it moves (speed: studs/s), its idle while it stands.
 function BossAnimationController:SetMoving(boss: Model, moving: boolean, speed: number?)
-	self.AnimalAnimationController:SetMoving(boss, moving, speed)
+	self.AnimalAnimationController:SetMoving(boss, moving, speed, look.WalkRate)
 end
 
 -- Holds its animation still for a moment (a hit's freeze).

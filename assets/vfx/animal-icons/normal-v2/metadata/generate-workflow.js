@@ -1,0 +1,19 @@
+(async function(names) {
+ const root="E:/Projects/BeeGame/assets/vfx/animal-icons/normal-v2";
+ const style="E:/Projects/BeeGame/assets/vfx/animal-previews/crab/Crab-left-outline-v2.png";
+ await Promise.allSettled(names.map(async name=>{
+  try {
+   const prompt="Create ONE faithful transparent PNG inventory icon of the EXACT NORMAL "+name+" model in Studio reference images 1-3. IMAGE 1 is the primary front three-quarter view, IMAGE 2 the other side, IMAGE 3 back/elevated. These determine ALL geometry, proportions, original color patches and texture. IMAGE 4 is the APPROVED CRAB, used ONLY for the lighting, color richness, black stroke and slight left-facing camera finish. NEVER copy crab anatomy, red color, eyes, claws or legs into this animal. Faithfully reproduce the actual "+name+" as shown, not a generic stock interpretation of its species. Preserve blocky/faceted mesh edges, exact head/body ratio, body length, eye shape and color, muzzle, ears, teeth/tusks/horns, appendage count, tails, wings/fins/feet, original pose and markings. Keep EVERY square stud texture's original shape, spacing, size and placement; if a region of the source is smooth keep it smooth. Do not replace square studs with circles, invent scales, add fur strands, round the geometry or exaggerate cuteness. Preserve all original species-specific features from all three views. Match approved crab lighting: bright punchy neutral/warm key light, rich original colors without recoloring to a new variant, clear sculptural planes and defined but readable shadows, satin plastic model finish. NO washed-out white highlights, pastel haze, neon outline, colored glow or metallic/chrome finish. Add a clean thick EVEN BLACK stroke around the entire outer silhouette and transparent gaps, about 7-9 pixels at 1024 size, same weight as crab. Face slightly toward SCREEN LEFT, about 15 degrees yaw from frontal (not canvas tilt), with small elevated viewpoint so top stud details show. For long-bodied creatures choose enough left-facing three-quarter angle to keep their entire original body/tail recognizable, never squash perspective or proportions. Keep the model itself exactly identifiable. Remove gray-blue capture backdrop, all surrounding scene and any blue/purple spherical rig markers, which are not part of model. Only one complete animal centered, all protruding parts visible, ~85% frame with safe padding, 1024x1024 PNG and true alpha transparency. No text, numbers, UI, frame, floor, ground shadow, particles or extra objects. Quality priority: reference fidelity first, then matching the crab's approved lighting and outline. Do not reinterpret subject identity.";
+   const refs=["primary","side","back"].map(v=>root+"/refs/"+name+"-"+v+".png");refs.push(style);
+   const r=await tools.image_gen__imagegen({referenced_image_paths:refs,transparent_background:true,prompt});
+   const source=r.output_hint?.match(/ as (.*?) by default\./s)?.[1];if(!source)throw new Error("Missing output path");
+   const entry={name,source,prompt,references:refs,method:"built-in imagegen",output:"individual/"+name+".png"};
+   await tools.apply_patch("*** Begin Patch\n*** Add File: "+root+"/metadata/"+name+"-generation.json\n+"+JSON.stringify(entry)+"\n*** End Patch");
+   const cmd="& '"+root+"/export-one.ps1' -Source '"+source.replace(/'/g,"''")+"' -Name '"+name+"'";
+   const exp=await tools.exec_command({cmd,max_output_tokens:400});if(exp.exit_code!==0)throw new Error(exp.output);
+   notify({completed:name,verification:exp.output.trim()});
+   store("animal_result_"+name,r);
+  }catch(e){notify({FAILED:name,error:String(e)});await tools.apply_patch("*** Begin Patch\n*** Add File: "+root+"/metadata/"+name+"-error.txt\n+"+String(e).replace(/\n/g,"\n+")+"\n*** End Patch");}
+ }));
+ text({batchFinished:names});
+})

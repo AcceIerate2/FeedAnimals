@@ -62,6 +62,7 @@ local WeaponController = knit.CreateController({
 	Config = weaponsConfig,
 	Cards = {}, -- [weaponId]: its card in the panel
 	LastSwing = 0,
+	ComboStep = 0, -- the last move of the combo they did (weaponsConfig Combo)
 })
 
 -- Public Methods
@@ -76,11 +77,19 @@ function WeaponController:BuyWithRobux(weaponId: string)
 	if not weapon then
 		return
 	end
+	-- Never for one they own, or one that's free to them right now.
+	if self:owns(weaponId) then
+		self:Equip(weaponId)
+		return
+	elseif self.TutorialController:IsFree(`Weapon:{weaponId}`) then
+		self:Buy(weaponId)
+		return
+	end
 	if weapon.ProductId == 0 then
 		self.NotificationController:Push(notificationConfig.Make(`Weapon {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
-	self.MonetizationController:promptPurchase("Product", weapon.ProductId)
+	self.MonetizationController:promptPurchase("Product", weapon.ProductId, "WeaponStand")
 end
 
 function WeaponController:Equip(weaponId: string)
@@ -123,7 +132,6 @@ function WeaponController:buildCards()
 		self:makePreview(card, weapon.Id)
 		card.Damage.Value.Text = `<font color="{damageColor}">{NumberShortner(weapon.Damage)}</font> Damage`
 		card.BuyCash.Label.Text = `${NumberShortner(weapon.Price or 0)}`
-		card.BuyRobux.Label.Text = `{robuxGlyph} {NumberShortner(weapon.DisplayPrice)}`
 		-- Owned weapons get one wide Equip button where the two buy buttons were.
 		card.Action.Size = UDim2.new(
 			card.BuyRobux.Position.X.Scale + card.BuyRobux.Size.X.Scale - card.Action.Position.X.Scale,
@@ -258,17 +266,14 @@ function WeaponController:outlinePreview(viewport: ViewportFrame, model: Model, 
 	end
 end
 
--- The real Robux price once the product is set up.
+-- Roblox's live price, or the config's DisplayPrice while there's no product.
 function WeaponController:loadRobuxPrice(card: Frame, weapon)
-	if weapon.ProductId == 0 then
-		return
+	local function show()
+		local price = self.MonetizationController:PriceText("Product", weapon.ProductId, weapon.DisplayPrice)
+		card.BuyRobux.Label.Text = `{robuxGlyph} {price}`
 	end
-	task.spawn(function()
-		local info = self.MonetizationController:getMonetizationItemInfo("Product", weapon.ProductId)
-		if info and info.PriceInRobux then
-			card.BuyRobux.Label.Text = `{robuxGlyph} {NumberShortner(info.PriceInRobux)}`
-		end
-	end)
+	self.MonetizationController.PriceChanged:Connect(show)
+	show()
 end
 
 -- Not owned: cash and Robux buttons. Owned: one wide green Equip button, a red "Equipped" on the one in hand
@@ -317,16 +322,34 @@ function WeaponController:findTarget(range: number): Model?
 	return nearest
 end
 
--- Swings (the R15 tool slash) and hits the nearest boss in reach.
+-- Starts a swing: the hit lands when it strikes (weaponsConfig HitTime).
 function WeaponController:swing(tool: Tool)
 	local now = os.clock()
 	if now - self.LastSwing < (tool:GetAttribute("Cooldown") or 0.5) then
 		return
 	end
+	local weapon = self.Config.Get(tool:GetAttribute("WeaponId"))
+	-- Soon after the last one, it's the next move of its combo.
+	local step = if weapon then self.Config.NextStep(weapon, self.ComboStep, now - self.LastSwing) else 1
 	self.LastSwing = now
+	self.ComboStep = step
 
-	self:playSwing(tool)
+	self:playSwing(tool, step)
 
+	local hitAt = if weapon then self.Config.HitTime(weapon, step) else 0
+	local lead = math.clamp(player:GetNetworkPing(), 0, self.Config.Strike.MaxLead)
+	local character = player.Character
+	task.delay(math.max(hitAt - lead, 0), function()
+		-- Only if they are still alive and swinging that weapon when it comes down.
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if player.Character == character and tool.Parent == character and humanoid and humanoid.Health > 0 then
+			self:strike(tool)
+		end
+	end)
+end
+
+-- The weapon comes down: it hits whatever is in reach now, not what was there at the click.
+function WeaponController:strike(tool: Tool)
 	local boss = self:findTarget(tool:GetAttribute("Range") or 0)
 	if boss then
 		self.WeaponService:Hit(boss)
@@ -340,13 +363,13 @@ end
 
 -- The weapon's own swing (weaponsConfig Swing, animated in code): straight away on your screen, and the server
 -- tells everyone else's (CharacterMovesController).
-function WeaponController:playSwing(tool: Tool)
+function WeaponController:playSwing(tool: Tool, step: number)
 	local weapon = self.Config.Get(tool:GetAttribute("WeaponId"))
 	if not weapon then
 		return
 	end
-	self.CharacterMovesController:PlaySwing(player.Character, weapon.Id)
-	self.WeaponService:Swing()
+	self.CharacterMovesController:PlaySwing(player.Character, weapon.Id, step)
+	self.WeaponService:Swing(step)
 end
 
 -- The nearest other player in reach, while you're both in the PvP area (WeaponService checks it again).
@@ -398,6 +421,7 @@ function WeaponController:KnitInit()
 	self.NotificationController = knit.GetController("NotificationController")
 	self.MonetizationController = knit.GetController("MonetizationController")
 	self.CharacterMovesController = knit.GetController("CharacterMovesController")
+	self.TutorialController = knit.GetController("TutorialController")
 end
 
 function WeaponController:KnitStart()

@@ -2,6 +2,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local SoundService = game:GetService("SoundService")
 
 -- Packages
 local knit = require(ReplicatedStorage.src.Packages.knit)
@@ -13,11 +16,15 @@ local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 -- Config
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local shopConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.shopConfig)
+local treesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.treesConfig)
+local statUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.statUpgradeConfig)
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
+local eggIcons = require(ReplicatedStorage.src.GameConfiguration.General.eggIconsConfig)
+local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local weaponsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.weaponsConfig)
+local animalIcons = require(ReplicatedStorage.src.GameConfiguration.General.animalIconsConfig)
 local scrollTweenInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local tabTweenInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local sectionTopPadding = 6
-local activeTabScale = 1.15
-local activeTabColor = Color3.fromRGB(255, 210, 31)
 local robuxGlyph = utf8.char(0xE002)
 
 -->
@@ -26,7 +33,7 @@ local ShopController = knit.CreateController({
 	PanelName = "Shop",
 	Config = shopConfig,
 	ScrollTween = nil,
-	ActiveTab = nil :: string?,
+	SlotIcons = {}, -- the egg card's animal pictures
 })
 
 -- Public Methods
@@ -44,6 +51,15 @@ function ShopController:Buy(offerId: string)
 		warn(`[ShopController] No shop offer named {offerId}`)
 		return
 	end
+	-- Never prompt for what they can't have: paid random items where they're restricted, a one-time pack twice.
+	if offer.Grant and offer.Grant.Type == "ShopEgg" and Players.LocalPlayer:GetAttribute("PaidRandomItemsRestricted") ~= false then
+		self.NotificationController:Push(notificationConfig.Make(`Lava Eggs {notificationConfig.Bad("Unavailable")}!`, "Decline"))
+		return
+	end
+	if offer.OneTime and self.StarterAvailable ~= true then
+		self.NotificationController:Push(notificationConfig.Make(`Starter Pack {notificationConfig.Bad("Unavailable")}!`, "Decline"))
+		return
+	end
 
 	local isPass = offer.PassId ~= nil
 	local id = if isPass then offer.PassId else offer.ProductId
@@ -51,7 +67,7 @@ function ShopController:Buy(offerId: string)
 		self.NotificationController:Push(notificationConfig.Make(`Item {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
 		return
 	end
-	self.MonetizationController:promptPurchase(if isPass then "GamePass" else "Product", id)
+	self.MonetizationController:promptPurchase(if isPass then "GamePass" else "Product", id, "Shop")
 end
 
 -- Private Methods
@@ -98,72 +114,18 @@ function ShopController:scrollTo(sectionName: string)
 	self.ScrollTween:Play()
 end
 
--- The section being looked at: the last one whose title has scrolled to the top, or the last one once the list hits the bottom.
-function ShopController:getCurrentSection(offers: ScrollingFrame, tabs: { GuiButton }): string?
-	local maxY = math.max(offers.AbsoluteCanvasSize.Y - offers.AbsoluteWindowSize.Y, 0)
-	if offers.CanvasPosition.Y >= maxY - 1 then
-		return tabs[#tabs].Name
-	end
-
-	local current = tabs[1].Name
-	for _, tab in tabs do
-		local section = offers:FindFirstChild(tab.Name)
-		if section then
-			local top = self:getSectionTop(offers, section)
-			if top.AbsolutePosition.Y - offers.AbsolutePosition.Y <= sectionTopPadding + 1 then
-				current = tab.Name
-			end
-		end
-	end
-	return current
-end
-
-function ShopController:setActiveTab(tabs: { GuiButton }, sectionName: string?)
-	if sectionName == self.ActiveTab then
-		return
-	end
-	self.ActiveTab = sectionName
-
-	for _, tab in tabs do
-		local active = tab.Name == sectionName
-		local scale = tab:FindFirstChildOfClass("UIScale")
-		if not scale then
-			scale = Instance.new("UIScale")
-			scale.Parent = tab
-		end
-		TweenService:Create(scale, tabTweenInfo, { Scale = if active then activeTabScale else 1 }):Play()
-		TweenService:Create(tab.Label, tabTweenInfo, { TextColor3 = if active then activeTabColor else Color3.new(1, 1, 1) }):Play()
-	end
-end
-
--- Highlights the tab for the section in view as the list scrolls.
-function ShopController:bindTabs(offers: ScrollingFrame)
-	local tabsFrame = offers.Parent:WaitForChild("Tabs")
-	local tabs = {}
-	for _, tab in tabsFrame:GetChildren() do
-		if tab:IsA("GuiButton") then
-			table.insert(tabs, tab)
-		end
-	end
-	table.sort(tabs, function(a, b)
-		return a.LayoutOrder < b.LayoutOrder
-	end)
-
-	local function refresh()
-		self:setActiveTab(tabs, self:getCurrentSection(offers, tabs))
-	end
-	offers:GetPropertyChangedSignal("CanvasPosition"):Connect(refresh)
-	offers:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(refresh)
-	refresh()
-end
-
 -- Rows are aspect-locked, so the canvas follows the layout instead of a size baked at build time.
 function ShopController:fitCanvas(offers: ScrollingFrame)
 	fitCanvas(offers)
 end
 
--- Shows the real Robux price once the product/pass is set up, otherwise the config's DisplayPrice.
+-- Roblox's live prices (each offer with no product yet shows its DisplayPrice), and the tags worked out from them.
 function ShopController:loadPrices(offers: ScrollingFrame)
+	local function priceOf(offer): number?
+		local isPass = offer.PassId ~= nil
+		return self.MonetizationController:GetBasePrice(if isPass then "GamePass" else "Product", if isPass then offer.PassId else offer.ProductId)
+	end
+	local priced = {}
 	for _, button in offers:GetDescendants() do
 		local offerId = button:GetAttribute("OfferId")
 		local offer = offerId and self.Config.Offers[offerId]
@@ -171,35 +133,778 @@ function ShopController:loadPrices(offers: ScrollingFrame)
 		if not label then
 			continue
 		end
-
-		label.Text = `{robuxGlyph} {NumberShortner(offer.DisplayPrice)}`
-		local isPass = offer.PassId ~= nil
-		local id = if isPass then offer.PassId else offer.ProductId
-		if id ~= 0 then
-			task.spawn(function()
-				local info = self.MonetizationController:getMonetizationItemInfo(if isPass then "GamePass" else "Product", id)
-				if info and info.PriceInRobux then
-					label.Text = `{robuxGlyph} {NumberShortner(info.PriceInRobux)}`
+		local tile = button.Parent
+		table.insert(priced, { Offer = offer, Label = label, Save = button:FindFirstChild("Save"), Bonus = tile and tile:FindFirstChild("Bonus") })
+		-- Its tile's tag (POPULAR / BEST VALUE) comes from the config.
+		local tag = tile and tile:FindFirstChild("Tag")
+		if tag and tag:FindFirstChild("Label") then
+			tag.Visible = offer.Tag ~= nil
+			if offer.Tag then
+				tag.Label.Text = offer.Tag
+			end
+		end
+	end
+	local function show()
+		for _, entry in priced do
+			local offer = entry.Offer
+			local isPass = offer.PassId ~= nil
+			local id = if isPass then offer.PassId else offer.ProductId
+			local price = self.MonetizationController:PriceText(if isPass then "GamePass" else "Product", id, offer.DisplayPrice)
+			entry.Label.Text = `{robuxGlyph} {price}`
+			-- Bundles wear a "SAVE 25%" tag.
+			if entry.Save and entry.Save:FindFirstChild("Label") then
+				local save = self.Config.LiveSave(offer, priceOf)
+				entry.Save.Visible = save ~= nil
+				if save then
+					entry.Save.Label.Text = `SAVE {save}%`
 				end
+			end
+			-- Scaling packs show how much more they give per Robux than the cheapest ("+80% MORE!").
+			if entry.Bonus and entry.Bonus:IsA("TextLabel") then
+				local bonus = self.Config.LiveBonus(offer, priceOf)
+				entry.Bonus.Visible = bonus ~= nil
+				entry.Bonus.Text = `+{bonus or 0}% MORE!`
+			end
+		end
+	end
+	self.MonetizationController.PriceChanged:Connect(show)
+	show()
+end
+
+-- Packs that scale with you (Cash, Fruits, Health) show what they'd give you right now ("+$4.2M"), kept up to date
+-- while the shop is open: the same sum the server pays (shopConfig.ScaledAmount).
+function ShopController:liveAmounts(offers: ScrollingFrame)
+	local player = Players.LocalPlayer
+	local panel = offers.Parent :: GuiObject
+	local tiles = {}
+	for _, button in offers:GetDescendants() do
+		local offer = self.Config.Offers[button:GetAttribute("OfferId") or ""]
+		local amount = offer and offer.Grant and button.Parent and button.Parent:FindFirstChild("Amount")
+		if amount and amount:IsA("TextLabel") and (offer.Grant.Type == "Cash" or offer.Grant.Type == "Fruits" or offer.Grant.Type == "Health") then
+			table.insert(tiles, { Label = amount, Grant = offer.Grant })
+		end
+	end
+	task.spawn(function()
+		while panel.Parent do
+			if panel.Visible then
+				local cps = player:GetAttribute("CashPerSecond") or 0
+				local fruits = treesConfig.GetLevel(player:GetAttribute("TreeLevel") or 1).Amount
+				-- From their Health upgrades only (bought health doesn't compound), like the server.
+				local baseHealth = statUpgradeConfig.GetHealth(self.DataController:GetValue(statUpgradeConfig.Stats.Health.DataKey))
+				for _, tile in tiles do
+					local value = self.Config.ScaledAmount(tile.Grant, cps, fruits, baseHealth)
+					tile.Label.Text = if tile.Grant.Type == "Cash" then `+${NumberShortner(value)}` else `+{NumberShortner(value)}`
+				end
+			end
+			task.wait(1)
+		end
+	end)
+end
+
+-- The Starter Pack card shows only while it's on offer to you (your first days, until bought), with a countdown on
+-- its ONE TIME badge; gone for good after.
+function ShopController:watchStarterPack(offers: ScrollingFrame)
+	local card = offers:FindFirstChild("StarterPack")
+	if not card then
+		return
+	end
+	local offer = card:FindFirstChild("Offer")
+	local badge = offer and offer:FindFirstChild("Limited")
+	local badgeLabel = badge and badge:FindFirstChild("Label")
+	local state: { Available: boolean?, EndsAt: number? } = { Available = false }
+	local function refresh()
+		local ok, result = self.ShopService:GetStarterPack():await()
+		if ok and typeof(result) == "table" then
+			state = result
+		end
+		card.Visible = state.Available == true
+		self.StarterAvailable = state.Available == true
+	end
+	refresh()
+	self.ShopService.Purchased:Connect(function(offerId: string)
+		if offerId == "StarterPack" then
+			refresh()
+		end
+	end)
+	task.spawn(function()
+		while card.Parent do
+			if state.Available and badgeLabel then
+				local left = math.max((state.EndsAt or 0) - workspace:GetServerTimeNow(), 0)
+				if left <= 0 then
+					card.Visible = false
+				end
+				local days, hours, minutes = left // 86400, (left % 86400) // 3600, (left % 3600) // 60
+				badgeLabel.Text = if days >= 1 then `ENDS {days}d {hours}h` else string.format("ENDS %d:%02d", hours, minutes)
+			end
+			task.wait(1)
+		end
+	end)
+end
+
+-- A slot's Icon (made in Studio; made here in the same spot if it's missing), with the old 3D preview hidden.
+local function slotIcon(slot: GuiObject): ImageLabel
+	local preview = slot:FindFirstChild("PetPreview")
+	if preview then
+		preview.Visible = false
+	end
+	local icon = slot:FindFirstChild("Icon") :: ImageLabel?
+	if not icon then
+		local made = Instance.new("ImageLabel")
+		made.Name = "Icon"
+		made.BackgroundTransparency = 1
+		made.AnchorPoint = Vector2.new(0.5, 0.5)
+		made.Position = UDim2.fromScale(0.5, 0.5)
+		made.Size = UDim2.fromScale(0.86, 0.86)
+		made.ScaleType = Enum.ScaleType.Fit
+		made.ZIndex = 9
+		made.Parent = slot
+		icon = made
+	end
+	return icon :: ImageLabel
+end
+
+-- The limited egg's card (Offers.Eggs.Offer, made in Studio): its egg's picture (EggArt), and each animal it can
+-- hatch with its chance (shopConfig.DullahanEgg), shown as its picture (Pet<n>.Icon).
+function ShopController:fillEggCard(offers: ScrollingFrame)
+	local card = offers:FindFirstChild("Eggs")
+	local offer = card and card:FindFirstChild("Offer")
+	if not offer then
+		return
+	end
+	local egg = shopConfig.DullahanEgg
+	local tip = offer:FindFirstChild("Tooltip")
+	if tip then
+		tip.Visible = false -- until a slot is hovered (hookSlotHover)
+	end
+	local art = offer:FindFirstChild("EggArt")
+	if art and eggIcons[egg.EggId] then
+		art.Image = eggIcons[egg.EggId]
+	end
+	for index, entry in egg.Odds do
+		local slot = offer:FindFirstChild(`Pet{index}`)
+		if not slot then
+			continue
+		end
+		-- (Its chance is the player's true one for their next egg, which the pity changes: EggOddsController.)
+		-- Its picture (animalIconsConfig) in the slot's Icon.
+		local icon = slotIcon(slot)
+		icon.Image = animalIcons[entry.Animal] or ""
+		table.insert(self.SlotIcons, icon)
+		self:hookSlotHover(offer, slot, entry.Animal)
+	end
+	self:wobbleIcons(offers)
+end
+
+-- The animal pictures sway gently from side to side, out of step with each other (shopConfig.SlotIconWobble).
+function ShopController:wobbleIcons(offers: ScrollingFrame)
+	local settings = shopConfig.SlotIconWobble
+	local panel = offers.Parent :: GuiObject
+	RunService.RenderStepped:Connect(function()
+		if not panel.Visible then
+			return
+		end
+		local now = os.clock()
+		for index, icon in self.SlotIcons do
+			icon.Rotation = math.sin(now * settings.Speed + index * 1.3) * settings.Angle
+			-- Its outlines are exact copies of where it is right now (sway, pop, press), so they never drift off it.
+			local iconScale = icon:FindFirstChildOfClass("UIScale")
+			for _, name in { "Highlight", "BlackOutline" } do
+				local outline = icon.Parent and icon.Parent:FindFirstChild(name)
+				if outline then
+					outline.AnchorPoint = icon.AnchorPoint
+					outline.Position = icon.Position
+					outline.Size = icon.Size
+					outline.Rotation = icon.Rotation
+					local outlineScale = outline:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", outline)
+					outlineScale.Scale = if iconScale then iconScale.Scale else 1
+				end
+			end
+		end
+	end)
+end
+
+-- A card's big picture (the egg, the Starter Pack's chest) floating up and down (its shadow shrinking as it rises)
+-- and now and then shaking, with its corner twinkles (Offer.BigSparkles) pulsing, while the shop is open
+-- (shopConfig.EggFloat / BigSparkles).
+function ShopController:floatEgg(offers: ScrollingFrame, cardName: string?, artName: string?, shadowName: string?)
+	local card = offers:FindFirstChild(cardName or "Eggs")
+	local offer = card and card:FindFirstChild("Offer")
+	local egg = offer and offer:FindFirstChild(artName or "EggArt")
+	if not egg then
+		return
+	end
+	local settings = shopConfig.EggFloat
+	local shadow = offer:FindFirstChild(shadowName or "EggShadow")
+	local panel = offers.Parent :: GuiObject
+	local eggRest, shadowSize = egg.Position, shadow and shadow.Size
+	local random = Random.new()
+	-- The big corner twinkles (shopConfig.BigSparkles), each starting at a different point of its pulse.
+	local twinkle = shopConfig.BigSparkles
+	local bigSparkles = {}
+	local folder = offer:FindFirstChild("BigSparkles")
+	for index, sparkle in if folder then folder:GetChildren() else {} do
+		if sparkle:IsA("GuiObject") then
+			table.insert(bigSparkles, { Gui = sparkle, Size = sparkle.Size, Phase = index * 0.37 })
+		end
+	end
+	local nextShake = os.clock() + random:NextNumber(settings.ShakeEvery.Min, settings.ShakeEvery.Max)
+	local shakeStart = -math.huge
+	RunService.RenderStepped:Connect(function()
+		if not panel.Visible then
+			return
+		end
+		local now = os.clock()
+		-- 0 at the bottom of the bob, 1 at the top.
+		local up = (math.sin(now * math.pi * 2 / settings.Period) + 1) / 2
+		egg.Position = eggRest - UDim2.fromScale(0, settings.Height * up)
+		if shadow then
+			local shrink = 1 - 0.12 * up
+			shadow.Size = UDim2.fromScale(shadowSize.X.Scale * shrink, shadowSize.Y.Scale * shrink)
+			shadow.ImageTransparency = 0.55 + 0.15 * up
+		end
+		if now >= nextShake then
+			shakeStart = now
+			nextShake = now + settings.ShakeTime + random:NextNumber(settings.ShakeEvery.Min, settings.ShakeEvery.Max)
+		end
+		for _, sparkle in bigSparkles do
+			-- 0 at its smallest, 1 at full size.
+			local pulse = (math.sin((now / twinkle.Period + sparkle.Phase) * math.pi * 2) + 1) / 2
+			local size = twinkle.MinScale + (1 - twinkle.MinScale) * pulse
+			sparkle.Gui.Size = UDim2.fromScale(sparkle.Size.X.Scale * size, sparkle.Size.Y.Scale * size)
+			sparkle.Gui.Rotation = (pulse - 0.5) * twinkle.Spin
+			sparkle.Gui.ImageTransparency = twinkle.MinAlpha * (1 - pulse)
+		end
+		local t = (now - shakeStart) / settings.ShakeTime
+		if t < 1 then
+			-- Side to side, Shakes times, dying down.
+			egg.Rotation = math.sin(t * math.pi * 2 * settings.Shakes) * settings.ShakeAngle * (1 - t)
+		else
+			egg.Rotation = 0
+		end
+	end)
+end
+
+-- Hovering (or tapping) an animal's slot: only its picture pops up, and the Tooltip shows what it is
+-- (shopConfig.EggSlotHover).
+function ShopController:hookSlotHover(offer: GuiObject, slot: GuiObject, animalId: string)
+	local settings = shopConfig.EggSlotHover
+	local tip = offer:FindFirstChild("Tooltip")
+	local preview = slot:FindFirstChild("Icon")
+	local animal = animalsConfig.Animals[animalId]
+	if not tip or not preview or not animal then
+		return
+	end
+	local scale = preview:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	scale.Parent = preview
+	local rest, restZ = preview.Position, preview.ZIndex
+	local info = TweenInfo.new(settings.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local fade = TweenInfo.new(settings.Time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local token = 0
+	-- The silhouettes laid just behind it (made in Studio): its black outline (BlackOutline, always shown) and a wider
+	-- white one (Highlight) that only shows while hovered, as a white ring round the black. They copy its position,
+	-- size, sway and scale every frame (wobbleIcons), so here they only change layer and fade.
+	local followers = {}
+	for _, name in { "Highlight", "BlackOutline" } do
+		local gui = slot:FindFirstChild(name) :: ImageLabel?
+		if gui then
+			table.insert(followers, { Gui = gui, Z = gui.ZIndex, Hover = name == "Highlight" })
+			if name == "Highlight" then
+				gui.ImageTransparency = 1
+			end
+		end
+	end
+
+	-- With a mouse: the tooltip sits just below and to the left of the cursor (x, y in screen pixels).
+	-- Mouse events count from the very top of the screen; a ScreenGui that keeps clear of the top bar measures its
+	-- frames from below it, so take the bar's height off.
+	local screen = offer:FindFirstAncestorOfClass("ScreenGui")
+	local function followMouse(x: number, y: number)
+		local gap = settings.CursorGap
+		local inset = if screen and not screen.IgnoreGuiInset then GuiService:GetGuiInset() else Vector2.zero
+		tip.AnchorPoint = Vector2.new(1, 0)
+		tip.Position = UDim2.fromOffset(
+			x - inset.X - offer.AbsolutePosition.X - gap,
+			y - inset.Y - offer.AbsolutePosition.Y + gap
+		)
+	end
+
+	local function show()
+		token += 1
+		self.HoveredSlot = slot
+		TweenService:Create(scale, info, { Scale = settings.Scale }):Play()
+		TweenService:Create(preview, info, { Position = rest - UDim2.fromScale(0, settings.Lift) }):Play()
+		preview.ZIndex = 20
+		for _, follower in followers do
+			-- Behind it, the same order as at rest (white ring under the black outline under the picture).
+			follower.Gui.ZIndex = 20 - (restZ - follower.Z)
+			if follower.Hover then
+				TweenService:Create(follower.Gui, fade, { ImageTransparency = 0 }):Play()
+			end
+		end
+		tip.AnimalName.Text = animal.Name
+		tip.Rarity.Text = animal.Rarity
+		tip.Rarity.TextColor3 = rarityColors[animal.Rarity] or rarityColors.Common
+		tip.Income.Text = animalsConfig.IncomeText(animalsConfig.Income(animalId, 1, "Normal"))
+		-- Beside the slot (not above, where the popped-up animal is): to its right, or its left for the last slot.
+		-- (With a mouse it then follows the cursor instead: followMouse.)
+		local left = slot.Position.X.Scale
+		local right = left + slot.Size.X.Scale
+		local middle = slot.Position.Y.Scale + slot.Size.Y.Scale / 2
+		if right + tip.Size.X.Scale > 1 then
+			tip.AnchorPoint = Vector2.new(1, 0.5)
+			tip.Position = UDim2.fromScale(left - 0.008, middle)
+		else
+			tip.AnchorPoint = Vector2.new(0, 0.5)
+			tip.Position = UDim2.fromScale(right + 0.008, middle)
+		end
+		tip.Visible = true
+	end
+	local function hide()
+		TweenService:Create(scale, info, { Scale = 1 }):Play()
+		TweenService:Create(preview, info, { Position = rest }):Play()
+		preview.ZIndex = restZ
+		for _, follower in followers do
+			follower.Gui.ZIndex = follower.Z
+			if follower.Hover then
+				TweenService:Create(follower.Gui, fade, { ImageTransparency = 1 }):Play()
+			end
+		end
+		if self.HoveredSlot == slot then
+			self.HoveredSlot = nil
+			tip.Visible = false
+		end
+	end
+
+	slot.MouseEnter:Connect(function(x: number, y: number)
+		show()
+		followMouse(x, y)
+	end)
+	slot.MouseMoved:Connect(function(x: number, y: number)
+		if self.HoveredSlot == slot then
+			followMouse(x, y)
+		end
+	end)
+	slot.MouseLeave:Connect(hide)
+
+	-- A click (or tap) squashes it down and springs it back up like a pressed button, with the UI click.
+	local squash = TweenInfo.new(settings.PressTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local spring = TweenInfo.new(settings.ReleaseTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local function press()
+		for _, each in { scale } do -- (its outlines copy its scale every frame)
+			local down = TweenService:Create(each, squash, { Scale = settings.Scale * settings.PressSquash })
+			down.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed and self.HoveredSlot == slot then
+					TweenService:Create(each, spring, { Scale = settings.Scale }):Play()
+				end
+			end)
+			down:Play()
+		end
+		local click = SoundService:FindFirstChild("src")
+		click = click and click:FindFirstChild("Sfx")
+		click = click and click:FindFirstChild("UI")
+		click = click and click:FindFirstChild("Click")
+		if click and click:IsA("Sound") then
+			local sound = click:Clone()
+			sound.PlaybackSpeed = Random.new():NextNumber(0.95, 1.1)
+			sound.Parent = SoundService
+			sound:Play()
+			sound.Ended:Once(function()
+				sound:Destroy()
 			end)
 		end
 	end
+
+	slot.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if self.HoveredSlot == slot then
+				press()
+			end
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			show()
+			press()
+			local mine = token
+			task.delay(settings.TapTime, function()
+				if token == mine then
+					hide()
+				end
+			end)
+		end
+	end)
+end
+
+-- Twinkles floating up around a card's big picture (Offer.EggSparkles / ChestSparkles) while the shop is open: each
+-- pops in, drifts up with a little sway and spin, and fades out (shopConfig.EggSparkles).
+function ShopController:runEggSparkles(offers: ScrollingFrame, cardName: string?, areaName: string?)
+	local card = offers:FindFirstChild(cardName or "Eggs")
+	local area = card and card:FindFirstChild(areaName or "EggSparkles", true)
+	if not area then
+		return
+	end
+	local settings = shopConfig.EggSparkles
+	local panel = offers.Parent
+	local random = Random.new()
+	task.spawn(function()
+		while area.Parent do
+			task.wait(1 / settings.Rate)
+			if not (panel :: GuiObject).Visible then
+				continue
+			end
+			local life = random:NextNumber(settings.Life.Min, settings.Life.Max)
+			local size = random:NextNumber(settings.Size.Min, settings.Size.Max)
+			local x, y = random:NextNumber(0.05, 0.95), random:NextNumber(0.25, 0.95)
+			local sparkle = Instance.new("ImageLabel")
+			sparkle.Name = "Sparkle"
+			sparkle.BackgroundTransparency = 1
+			sparkle.Image = settings.Image
+			sparkle.ImageColor3 = settings.Colors[random:NextInteger(1, #settings.Colors)]
+			sparkle.AnchorPoint = Vector2.new(0.5, 0.5)
+			sparkle.SizeConstraint = Enum.SizeConstraint.RelativeXX
+			sparkle.Size = UDim2.fromScale(0, 0)
+			sparkle.Position = UDim2.fromScale(x, y)
+			sparkle.Rotation = random:NextNumber(-30, 30)
+			sparkle.ZIndex = area.ZIndex
+			sparkle.Parent = area
+			local rise = random:NextNumber(settings.Rise.Min, settings.Rise.Max)
+			local sway = random:NextNumber(-0.06, 0.06)
+			TweenService:Create(sparkle, TweenInfo.new(life * 0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Size = UDim2.fromScale(size, size),
+			}):Play()
+			TweenService:Create(sparkle, TweenInfo.new(life, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+				Position = UDim2.fromScale(x + sway, y - rise),
+				Rotation = sparkle.Rotation + random:NextNumber(-90, 90),
+			}):Play()
+			TweenService:Create(sparkle, TweenInfo.new(life * 0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, life * 0.6), {
+				ImageTransparency = 1,
+				Size = UDim2.fromScale(size * 0.4, size * 0.4),
+			}):Play()
+			task.delay(life + 0.05, function()
+				sparkle:Destroy()
+			end)
+		end
+	end)
 end
 
 -- LifeCycle
 function ShopController:KnitInit()
 	self.PanelController = knit.GetController("PanelController")
 	self.MonetizationController = knit.GetController("MonetizationController")
+	self.DataController = knit.GetController("DataController")
 	self.NotificationController = knit.GetController("NotificationController")
+	self.ShopService = knit.GetService("ShopService")
 end
 
 function ShopController:KnitStart()
+	self.ShopService.Notify:Connect(function(notificationData)
+		if typeof(notificationData) == "table" then
+			self.NotificationController:Push(notificationData)
+		end
+	end)
 	task.spawn(function()
 		local offers = self:getOffers()
 		self:fitCanvas(offers)
 		self:loadPrices(offers)
-		self:bindTabs(offers)
+		self:fillEggCard(offers)
+		self:liveAmounts(offers)
+		self:watchStarterPack(offers)
+		self:runEggSparkles(offers)
+		self:floatEgg(offers)
+		-- The Starter Pack: its chest floats and sparkles the same way, and its items sway and pop.
+		self:runEggSparkles(offers, "StarterPack", "ChestSparkles")
+		self:floatEgg(offers, "StarterPack", "ChestArt", "ChestShadow")
+		self:animateStarterItems(offers)
+		self:animateCurrencyTiles(offers)
+		self:scrollToTopOnOpen(offers)
 	end)
+end
+
+-- Every time the shop opens it starts at the top (a shortcut to a section, OpenSection, scrolls on from there).
+function ShopController:scrollToTopOnOpen(offers: ScrollingFrame)
+	self.PanelController.PanelStateChanged:Connect(function(state)
+		if state.PanelName == self.PanelName and state.Visible then
+			if self.ScrollTween then
+				self.ScrollTween:Cancel()
+			end
+			offers.CanvasPosition = Vector2.zero
+		end
+	end)
+end
+
+-- The Health, Fruits and Cash tiles' pictures (Tile.Art, with its drop shadow Tile.ArtShadow): they sway gently out
+-- of step, pop up while hovered, and squash with the UI click when pressed (shopConfig.EggSlotHover / SlotIconWobble).
+function ShopController:animateCurrencyTiles(offers: ScrollingFrame)
+	local settings = shopConfig.EggSlotHover
+	local wobble = shopConfig.SlotIconWobble
+	local pop = TweenInfo.new(settings.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local squash = TweenInfo.new(settings.PressTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local spring = TweenInfo.new(settings.ReleaseTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local panel = offers.Parent :: GuiObject
+	local swaying = {}
+	for _, sectionName in { "Health", "Fruits", "Cash" } do
+		local section = offers:FindFirstChild(sectionName)
+		for index = 1, 5 do
+			local tile = section and section:FindFirstChild(sectionName .. index)
+			local art = tile and tile:FindFirstChild("Art")
+			if not art then
+				continue
+			end
+			local shadow = tile:FindFirstChild("ArtShadow")
+			local parts = { art }
+			if shadow then
+				table.insert(parts, shadow)
+			end
+			local scales, rests = {}, {}
+			for _, part in parts do
+				local scale = part:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+				scale.Parent = part
+				table.insert(scales, scale)
+				rests[part] = part.Position
+			end
+			table.insert(swaying, { Parts = parts, Phase = #swaying * 1.1 })
+			local hovered = false
+			local function setScale(info: TweenInfo, value: number)
+				for _, scale in scales do
+					TweenService:Create(scale, info, { Scale = value }):Play()
+				end
+			end
+			tile.MouseEnter:Connect(function()
+				hovered = true
+				setScale(pop, settings.Scale)
+				for part, rest in rests do
+					TweenService:Create(part, pop, { Position = rest - UDim2.fromScale(0, settings.Lift) }):Play()
+				end
+			end)
+			tile.MouseLeave:Connect(function()
+				hovered = false
+				setScale(pop, 1)
+				for part, rest in rests do
+					TweenService:Create(part, pop, { Position = rest }):Play()
+				end
+			end)
+			-- Pressed anywhere on the tile: its picture pops in and back out.
+			local lastPress = -math.huge
+			local function press()
+				if os.clock() - lastPress < settings.PressTime then
+					return -- the same press, heard by both the tile and its Buy button
+				end
+				lastPress = os.clock()
+				local target = if hovered then settings.Scale else 1
+				for _, scale in scales do
+					local down = TweenService:Create(scale, squash, { Scale = target * settings.PressSquash })
+					down.Completed:Once(function(state)
+						if state == Enum.PlaybackState.Completed then
+							TweenService:Create(scale, spring, { Scale = if hovered then settings.Scale else 1 }):Play()
+						end
+					end)
+					down:Play()
+				end
+			end
+			tile.InputBegan:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					press()
+				end
+			end)
+			-- The Buy button swallows its own clicks and taps, so the tile never hears those.
+			local buy = tile:FindFirstChild("Buy")
+			if buy and buy:IsA("GuiButton") then
+				buy.MouseButton1Down:Connect(press)
+			end
+		end
+	end
+	RunService.RenderStepped:Connect(function()
+		if not panel.Visible then
+			return
+		end
+		local now = os.clock()
+		for _, entry in swaying do
+			local angle = math.sin(now * wobble.Speed + entry.Phase) * wobble.Angle
+			for _, part in entry.Parts do
+				part.Rotation = angle
+			end
+		end
+	end)
+end
+
+-- What a Starter Pack item's tooltip says, by what it is (a shopConfig Grant item): a title, a coloured middle line
+-- and a bottom line. Cash: its amount; an animal: its mutation and rarity, and what it earns; a weapon: its rarity and
+-- damage; the x2 Fruit boost: how long, and what it does.
+local function starterItemLines(grant): { Title: string, Middle: string, MiddleColor: Color3, Bottom: string, BottomColor: Color3 }?
+	local white, green, gold = Color3.new(1, 1, 1), Color3.fromRGB(110, 255, 90), Color3.fromRGB(255, 215, 60)
+	if grant.Type == "Cash" then
+		return { Title = `${NumberShortner(grant.Amount)} Cash`, Middle = "Instant!", MiddleColor = gold, Bottom = "Spend it on upgrades", BottomColor = green }
+	elseif grant.Type == "Animal" then
+		local animal = animalsConfig.Animals[grant.Animal]
+		if not animal then
+			return nil
+		end
+		local mutation = grant.Mutation or "Normal"
+		local mutationInfo = animalsConfig.Mutations[mutation]
+		local name = animalsConfig.DisplayName(grant.Animal, mutation)
+		-- Each word in its own colour (rich text): the mutation in its colour, the rarity in its.
+		local rarityColor = rarityColors[animal.Rarity] or white
+		local rarityText = `<font color="#{rarityColor:ToHex()}">{animal.Rarity}</font>`
+		return {
+			Title = name,
+			Middle = if mutationInfo and mutation ~= "Normal"
+				then `<font color="#{mutationInfo.Color:ToHex()}">{mutation}</font> {rarityText}`
+				else rarityText,
+			MiddleColor = white,
+			Bottom = animalsConfig.IncomeText(animalsConfig.Income(grant.Animal, 1, mutation)),
+			BottomColor = green,
+		}
+	elseif grant.Type == "Weapon" then
+		local weapon = weaponsConfig.Get(grant.Weapon)
+		if not weapon then
+			return nil
+		end
+		return {
+			Title = weapon.Name,
+			Middle = weapon.Rarity,
+			MiddleColor = rarityColors[weapon.Rarity] or white,
+			Bottom = `{NumberShortner(weapon.Damage)} Damage`,
+			BottomColor = Color3.fromRGB(255, 110, 90),
+		}
+	elseif grant.Type == "FruitBoost" then
+		return {
+			Title = "x2 Fruits",
+			Middle = `{math.floor(grant.Seconds / 60)} minutes`,
+			MiddleColor = gold,
+			Bottom = "Double fruit from watering",
+			BottomColor = green,
+		}
+	end
+	return nil
+end
+
+-- The Starter Pack's items (Offer.Item<n>.Icon): they sway with the egg card's animals (wobbleIcons), pop up while
+-- hovered and squash with a click when pressed (shopConfig.EggSlotHover), just for fun.
+function ShopController:animateStarterItems(offers: ScrollingFrame)
+	local card = offers:FindFirstChild("StarterPack")
+	local offer = card and card:FindFirstChild("Offer")
+	if not offer then
+		return
+	end
+	local settings = shopConfig.EggSlotHover
+	local pop = TweenInfo.new(settings.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local squash = TweenInfo.new(settings.PressTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local spring = TweenInfo.new(settings.ReleaseTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local tip = offer:FindFirstChild("Tooltip")
+	if tip then
+		tip.Visible = false
+	end
+	local pack = shopConfig.Offers.StarterPack
+	local grants = pack and pack.Grant and pack.Grant.Items or {}
+	local screen = offer:FindFirstAncestorOfClass("ScreenGui")
+	local hoveredSlot = nil
+	local tapToken = 0
+	for _, slot in offer:GetChildren() do
+		local icon = slot:IsA("GuiObject") and slot.Name:match("^Item%d") and slot:FindFirstChild("Icon")
+		if not icon then
+			continue
+		end
+		-- Item<n> shows the pack's n-th item: its tooltip says what that is.
+		local grant = grants[tonumber(slot.Name:match("%d+"))]
+		local lines = grant and starterItemLines(grant)
+		table.insert(self.SlotIcons, icon)
+		local scale = icon:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+		scale.Parent = icon
+		local rest = icon.Position
+		local hovered = false
+		local function show()
+			hovered = true
+			hoveredSlot = slot
+			TweenService:Create(scale, pop, { Scale = settings.Scale }):Play()
+			TweenService:Create(icon, pop, { Position = rest - UDim2.fromScale(0, settings.Lift) }):Play()
+			if tip and lines then
+				tip.AnimalName.Text = lines.Title
+				tip.Rarity.RichText = true
+				tip.Rarity.Text = lines.Middle
+				tip.Rarity.TextColor3 = lines.MiddleColor
+				tip.Income.Text = lines.Bottom
+				tip.Income.TextColor3 = lines.BottomColor
+				-- Beside the slot (taps); a mouse then moves it next to the cursor (followMouse).
+				local right = slot.Position.X.Scale + slot.Size.X.Scale
+				local middle = slot.Position.Y.Scale + slot.Size.Y.Scale / 2
+				if right + tip.Size.X.Scale > 1 then
+					tip.AnchorPoint = Vector2.new(1, 0.5)
+					tip.Position = UDim2.fromScale(slot.Position.X.Scale - 0.008, middle)
+				else
+					tip.AnchorPoint = Vector2.new(0, 0.5)
+					tip.Position = UDim2.fromScale(right + 0.008, middle)
+				end
+				tip.Visible = true
+			end
+		end
+		local function hide()
+			hovered = false
+			TweenService:Create(scale, pop, { Scale = 1 }):Play()
+			TweenService:Create(icon, pop, { Position = rest }):Play()
+			if hoveredSlot == slot then
+				hoveredSlot = nil
+				if tip then
+					tip.Visible = false
+				end
+			end
+		end
+		-- With a mouse: the tooltip sits just below and to the left of the cursor, like the egg card's.
+		local function followMouse(x: number, y: number)
+			if not tip then
+				return
+			end
+			local inset = if screen and not screen.IgnoreGuiInset then GuiService:GetGuiInset() else Vector2.zero
+			tip.AnchorPoint = Vector2.new(1, 0)
+			tip.Position = UDim2.fromOffset(
+				x - inset.X - offer.AbsolutePosition.X - settings.CursorGap,
+				y - inset.Y - offer.AbsolutePosition.Y + settings.CursorGap
+			)
+		end
+		local function press()
+			local down = TweenService:Create(scale, squash, { Scale = settings.Scale * settings.PressSquash })
+			down.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed then
+					TweenService:Create(scale, spring, { Scale = if hovered then settings.Scale else 1 }):Play()
+				end
+			end)
+			down:Play()
+			local click = SoundService:FindFirstChild("src")
+			click = click and click:FindFirstChild("Sfx")
+			click = click and click:FindFirstChild("UI")
+			click = click and click:FindFirstChild("Click")
+			if click and click:IsA("Sound") then
+				local sound = click:Clone()
+				sound.PlaybackSpeed = Random.new():NextNumber(0.95, 1.1)
+				sound.Parent = SoundService
+				sound:Play()
+				sound.Ended:Once(function()
+					sound:Destroy()
+				end)
+			end
+		end
+		slot.MouseEnter:Connect(function(x: number, y: number)
+			show()
+			followMouse(x, y)
+		end)
+		slot.MouseMoved:Connect(function(x: number, y: number)
+			if hoveredSlot == slot then
+				followMouse(x, y)
+			end
+		end)
+		slot.MouseLeave:Connect(hide)
+		slot.InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				press()
+			elseif input.UserInputType == Enum.UserInputType.Touch then
+				show()
+				press()
+				tapToken += 1
+				local mine = tapToken
+				task.delay(settings.TapTime, function()
+					if tapToken == mine then
+						hide()
+					end
+				end)
+			end
+		end)
+	end
 end
 
 return ShopController

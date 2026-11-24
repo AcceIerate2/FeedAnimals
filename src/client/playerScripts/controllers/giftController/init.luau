@@ -93,7 +93,7 @@ function GiftController:gift(otherPlayerUserId: number)
 				return
 			end
 
-			self.MonetizationController:promptPurchase(self.PurchaseType, self.Id)
+			self.MonetizationController:promptPurchase(self.PurchaseType, self.Id, "Gift")
 			self.Locked = false
 		end)
 		:catch(warn)

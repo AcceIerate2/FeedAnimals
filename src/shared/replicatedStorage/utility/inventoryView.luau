@@ -47,6 +47,9 @@ local function button(parent, name, value, x, y, w, h, red)
 			if child:IsA("UIAspectRatioConstraint") or child:IsA("LuaSourceContainer") then child:Destroy() end
 		end
 		b.Label.Text=value b.Label.TextScaled=true
+		-- It's the Weapon panel's X: none of its wiring comes along.
+		for attribute in b:GetAttributes() do b:SetAttribute(attribute,nil) end
+		b:RemoveTag("GuiButton")
 		b.Parent=parent
 		return b
 	end
@@ -78,7 +81,8 @@ function View.Create(parent, preview)
 	local gui=make("ScreenGui",parent,"AnimalInventory",{ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=12,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
 	local canvas=make("Frame",gui,"Canvas",{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-26),Size=UDim2.fromOffset(1000,560),BackgroundTransparency=1})
 	make("UIScale",canvas,"Scale",{Scale=.8})
-	button(canvas,"Close","X",938,20,62,62,true)
+	local close=button(canvas,"Close","X",938,20,62,62,true)
+	close:SetAttribute("Type","Action") close:SetAttribute("Action","CloseInventory") close:AddTag("GuiButton")
 	for i,category in {"Animals","Eggs"} do
 		local tab=button(canvas,category,category,0,94+(i-1)*100,94,92,false)
 		tab.Label.Position=UDim2.fromScale(0,.69) tab.Label.Size=UDim2.fromScale(1,.29)
@@ -97,7 +101,7 @@ function View.Create(parent, preview)
 	make("UIGridLayout",list,"Grid",{CellSize=UDim2.fromOffset(122,120),CellPadding=UDim2.fromOffset(21,18),SortOrder=Enum.SortOrder.LayoutOrder})
 	local hint=text(canvas,"Hint","Select an item to equip",UDim2.fromOffset(110,465),UDim2.fromOffset(890,22),16)
 	hint.Visible=false
-	local bar=make("Frame",canvas,"HotbarPreview",{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,18),Size=UDim2.fromOffset(645,60),BackgroundTransparency=1,Visible=preview==true})
+	local bar=make("Frame",canvas,"HotbarPreview",{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,18),Size=UDim2.fromOffset(645,60),BackgroundTransparency=1,Visible=false}) -- hidden in Studio too (the real hotbar is Satchel); set Visible to check the layout
 	make("UIScale",bar,"DefaultSize",{Scale=1/canvas.Scale.Scale})
 	make("UIListLayout",bar,"Layout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder})
 	if preview then

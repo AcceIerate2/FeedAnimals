@@ -14,6 +14,7 @@ local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
+local mysteryEggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.mysteryEggsConfig)
 local testingConfig = require(ReplicatedStorage.src.GameConfiguration.General.testingConfig)
 
 -- Helper Functions
@@ -33,9 +34,11 @@ local EggService = knit.CreateService({
 	Name = "EggService",
 	Client = {
 		Hatched = knit.CreateSignal(), -- (eggId, animalId) to the player who hatched it, for the reveal
+		Notify = knit.CreateSignal(), -- (notificationData) to the player
 	},
 	Config = eggsConfig,
 	PlacedParts = {}, -- [player]: { [uid]: the egg on their plot }
+	SkipTargets = {}, -- [player]: the egg uid they're about to buy a skip for
 })
 
 -- Client Exposed Methods
@@ -45,6 +48,23 @@ end
 
 function EggService.Client:Hatch(player: Player, uid: string)
 	return self.Server:Hatch(player, uid)
+end
+
+-- A Skip they're owed (SkipCredits), used on one of their growing eggs of that rarity.
+function EggService.Client:UseSkipCredit(player: Player, uid: string)
+	return self.Server:UseSkipCredit(player, uid)
+end
+
+-- A Grow All they're owed.
+function EggService.Client:UseGrowAllCredit(player: Player)
+	return self.Server:UseGrowAllCredit(player)
+end
+
+-- Which egg their next Skip purchase is for (a product can't carry it, so the screen says just before prompting).
+function EggService.Client:SetSkipTarget(player: Player, uid: string)
+	if typeof(uid) == "string" then
+		self.Server.SkipTargets[player] = uid
+	end
 end
 
 -- Public Methods
@@ -72,7 +92,9 @@ function EggService:GiveEgg(player: Player, eggId: string, amount: number?, weig
 	amount = amount or 1
 	local held = self:heldWeights(player, eggId)
 	for _ = 1, amount do
-		table.insert(held, weight or animalsConfig.RollWeight(self.Config.Eggs[eggId].Animal))
+		local egg = self.Config.Eggs[eggId]
+		-- A mystery egg is always a normal size: its animal's is rolled when it hatches.
+		table.insert(held, if egg.Mystery then 1 else weight or animalsConfig.RollWeight(egg.Animal))
 	end
 	self.DataService:GetValueObject(player, "EggWeights"):Update(function(weights)
 		weights[eggId] = held
@@ -140,8 +162,8 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 	for _ in placed do
 		count += 1
 	end
-	if count >= self.Config.MaxPlaced then
-		return notify(`Max {notificationConfig.Highlight(`{self.Config.MaxPlaced} Eggs`)} Growing!`, false)
+	if count >= self.Config.MaxPlacedFor(player) then
+		return notify(`Max {notificationConfig.Highlight(`{self.Config.MaxPlacedFor(player)} Eggs`)} Growing!`, false)
 	end
 
 	-- On the floor, all of it inside the fences, and clear of the other eggs (by their sizes).
@@ -166,10 +188,11 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		Offset = { offset.X, offset.Y, offset.Z },
 		PlacedAt = os.time(),
 		Weight = weight,
+		Session = knit.GetService("MetricsService"):EggPlaced(player, eggId, weight), -- its Egg Loop funnel (nil: not one being followed)
 	}
 	-- Their tutorial egg grows in moments (tutorialConfig.TutorialGrowTime).
 	if self.TutorialService:GetGoal(player) == "PlaceEgg" then
-		local growTime = self.Config.GrowTimeFor(eggId, weight)
+		local growTime = self.Config.GrowTimeFor(eggId, weight, player)
 		data.PlacedAt -= math.max(growTime - self.TutorialService.Config.TutorialGrowTime, 0)
 	end
 	self:TakeEggs(player, eggId, { weight })
@@ -186,30 +209,96 @@ function EggService:Hatch(player: Player, uid: string)
 	if not part or not data or part:GetAttribute("Hatching") then
 		return { Status = false }
 	end
-	if os.time() < data.PlacedAt + self.Config.GrowTimeFor(data.Egg, data.Weight) then
+	if os.time() < data.PlacedAt + self.Config.GrowTimeFor(data.Egg, data.Weight, player) then
 		return notify(`Egg Not {notificationConfig.Highlight("Ready")} Yet!`, false)
+	end
+	local egg = self.Config.Eggs[data.Egg]
+	-- A mystery egg is the random roll, so not for anyone Roblox says can't have those (or before it's said): it waits.
+	if egg.Mystery and player:GetAttribute("PaidRandomItemsRestricted") ~= false then
+		return notify(`Mystery Eggs {notificationConfig.Bad("Unavailable")}!`, false)
+	end
+
+	-- What's in it: a mystery egg's is decided here, not a moment sooner.
+	local hatched = if egg.Mystery
+		then self:rollMystery(player, egg.Mystery)
+		else { Animal = egg.Animal, Mutation = egg.Mutation, Weight = data.Weight }
+	local resultId = self.Config.EggId(hatched.Animal, hatched.Mutation)
+	if egg.Mystery then
+		-- Saved now, but out of sight (their animals, the Index, the message) until the roll has landed.
+		self.DataService:GetValueObject(player, "PendingHatches"):Update(function(pending)
+			pending[uid] = hatched
+		end)
+		part:SetAttribute("Result", resultId)
+		part:SetAttribute("ResultWeight", hatched.Weight)
 	end
 
 	-- The animal is theirs straight away (saved even if they leave mid-hatch); the clients rock the egg, burst
 	-- it, and show the animal rising out and flying to them; its tool shows up as it arrives.
 	part:SetAttribute("Hatching", true)
+	knit.GetService("MetricsService"):EggHatched(player, data.Session)
+	task.spawn(knit.GetService("BadgeService").Award, knit.GetService("BadgeService"), player, "FirstHatch")
 	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
 		eggs[uid] = nil
 	end)
-	local egg = self.Config.Eggs[data.Egg]
 	-- Once the reveal's over it lands where its egg was, out on their plot (in their backpack if the plot's full).
-	self.AnimalService:GiveAnimal(player, egg.Animal, self.Config.RevealDuration(), data.Weight, egg.Mutation, part.Position)
+	local position, landsIn = part.Position, self.Config.RevealDuration(data.Egg)
+	if egg.Mystery then
+		task.delay(landsIn, function()
+			self:landPending(player, uid, position)
+		end)
+	else
+		self.AnimalService:GiveAnimal(player, hatched.Animal, landsIn, hatched.Weight, hatched.Mutation, position)
+	end
 	task.delay(self.Config.HatchTime, function()
 		local parts = self.PlacedParts[player]
 		if parts then
 			parts[uid] = nil
 		end
 		part:Destroy()
+	end)
+	task.delay(self.Config.HatchTime + self.Config.RollTime(data.Egg), function()
 		if player.Parent == Players then
-			self.Client.Hatched:Fire(player, data.Egg, egg.Animal)
+			self.Client.Hatched:Fire(player, resultId, hatched.Animal)
 		end
 	end)
 	return { Status = true }
+end
+
+-- What a mystery egg hatches: its animal by the pack's odds (with their pity), then its mutation and size.
+function EggService:rollMystery(player: Player, packId: string): { Animal: string, Mutation: string, Weight: number }
+	local pity = mysteryEggsConfig.Packs[packId].Pity
+	local count = if pity then self.DataService:GetValueObject(player, pity.DataKey) else nil
+	local misses = if count then count:Get() or 0 else 0
+	local odds = {}
+	for _, entry in mysteryEggsConfig.Odds(packId, misses) do
+		if entry.Chance > 0 then
+			odds[entry.Animal] = entry.Chance
+		end
+	end
+	local animalId = self.Config.Roll(odds)
+	local hatched = { Animal = animalId, Mutation = animalsConfig.RollMutation(), Weight = animalsConfig.RollWeight(animalId) }
+	if count then
+		count:Set(if pity.Lucky[animalId] then 0 else misses + 1)
+	end
+	return hatched
+end
+
+-- A mystery hatch's animal becomes theirs (once only). position: where it lands; none = into their backpack.
+function EggService:landPending(player: Player, uid: string, position: Vector3?)
+	if player.Parent ~= Players or not self.DataService:GetProfile(player) then
+		return -- still saved: they get it when they're back (loadPlot)
+	end
+	local value = self.DataService:GetValueObject(player, "PendingHatches")
+	local hatched = (value:Get() or {})[uid]
+	if not hatched then
+		return
+	end
+	value:Update(function(pending)
+		pending[uid] = nil
+	end)
+	if animalsConfig.Animals[hatched.Animal] then
+		self.AnimalService:GiveAnimal(player, hatched.Animal, 0, hatched.Weight, hatched.Mutation, position)
+	end
 end
 
 -- Every growing egg finishes now (the Grow All product).
@@ -217,15 +306,112 @@ function EggService:GrowAll(player: Player)
 	local now = os.time()
 	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
 		for _, egg in eggs do
-			egg.PlacedAt = math.min(egg.PlacedAt, now - self.Config.GrowTimeFor(egg.Egg, egg.Weight))
+			egg.PlacedAt = math.min(egg.PlacedAt, now - self.Config.GrowTimeFor(egg.Egg, egg.Weight, player))
 		end
 	end)
 	for uid, egg in self.DataService:GetValue(player, "PlacedEggs") do
 		local part = self.PlacedParts[player] and self.PlacedParts[player][uid]
 		if part then
-			part:SetAttribute("ReadyAt", egg.PlacedAt + self.Config.GrowTimeFor(egg.Egg, egg.Weight))
+			part:SetAttribute("ReadyAt", egg.PlacedAt + self.Config.GrowTimeFor(egg.Egg, egg.Weight, player))
 		end
 	end
+end
+
+-- One growing egg finishes now and hatches straight away (a Skip product). Returns whether it did.
+function EggService:Skip(player: Player, uid: string): boolean
+	local placed = self.DataService:GetValue(player, "PlacedEggs")
+	local data = placed and placed[uid]
+	if not data then
+		return false
+	end
+	local now = os.time()
+	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
+		local egg = eggs[uid]
+		if egg then
+			-- A second to spare, so rounding can't leave Hatch a hair short of ready.
+			egg.PlacedAt = math.min(egg.PlacedAt, now - self.Config.GrowTimeFor(egg.Egg, egg.Weight, player) - 1)
+		end
+	end)
+	local part = self.PlacedParts[player] and self.PlacedParts[player][uid]
+	if part then
+		part:SetAttribute("ReadyAt", now)
+	end
+	self:Hatch(player, uid)
+	return true
+end
+
+-- Whether this placed egg is still growing.
+function EggService:isGrowing(player: Player, data): boolean
+	return os.time() < data.PlacedAt + self.Config.GrowTimeFor(data.Egg, data.Weight, player)
+end
+
+function EggService:anyGrowing(player: Player): boolean
+	for _, data in self.DataService:GetValue(player, "PlacedEggs") or {} do
+		if self.Config.Eggs[data.Egg] and self:isGrowing(player, data) then
+			return true
+		end
+	end
+	return false
+end
+
+-- A paid Skip (key = its rarity) or Grow All (key = "All"). It only ever does what was bought: if there's nothing
+-- left for it to do (the egg finished while they paid), they get it back as a free one (SkipCredits), never nothing
+-- and never some other egg.
+function EggService:boughtSkip(player: Player, rarity: string)
+	local uid = self.SkipTargets[player]
+	self.SkipTargets[player] = nil
+	local data = uid and (self.DataService:GetValue(player, "PlacedEggs") or {})[uid]
+	local egg = data and self.Config.Eggs[data.Egg]
+	local theirs = egg ~= nil and self.Config.SkipKey(data.Egg) == rarity
+	if theirs and self:isGrowing(player, data) then
+		self:Skip(player, uid)
+		return
+	end
+	self:addSkipCredit(player, rarity)
+	if theirs then
+		self:Hatch(player, uid) -- it's ready: hatch it as well, that's what they wanted
+	end
+end
+
+function EggService:addSkipCredit(player: Player, key: string)
+	self.DataService:GetValueObject(player, "SkipCredits"):Update(function(credits)
+		credits[key] = (credits[key] or 0) + 1
+	end)
+	local what = if key == "All" then "Grow All" else `{key} Skip`
+	self.Client.Notify:Fire(player, notificationConfig.Make(`Saved: {notificationConfig.Good(`Free {what}`)}!`, "Accept"))
+end
+
+-- Takes one of their credits. Returns whether they had one.
+function EggService:takeSkipCredit(player: Player, key: string): boolean
+	local value = self.DataService:GetValueObject(player, "SkipCredits")
+	if (value:Get()[key] or 0) <= 0 then
+		return false
+	end
+	value:Update(function(credits)
+		credits[key] -= 1
+	end)
+	return true
+end
+
+function EggService:UseSkipCredit(player: Player, uid: string)
+	if typeof(uid) ~= "string" or not self.DataService:GetProfile(player) then
+		return { Status = false }
+	end
+	local data = (self.DataService:GetValue(player, "PlacedEggs") or {})[uid]
+	local egg = data and self.Config.Eggs[data.Egg]
+	if not egg or not self:isGrowing(player, data) or not self:takeSkipCredit(player, self.Config.SkipKey(data.Egg)) then
+		return { Status = false }
+	end
+	self:Skip(player, uid)
+	return { Status = true }
+end
+
+function EggService:UseGrowAllCredit(player: Player)
+	if not self.DataService:GetProfile(player) or not self:anyGrowing(player) or not self:takeSkipCredit(player, "All") then
+		return { Status = false }
+	end
+	self:GrowAll(player)
+	return { Status = true }
 end
 
 -- Private Methods
@@ -245,9 +431,9 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 	part:SetAttribute("EggUid", uid)
 	part:SetAttribute("EggId", data.Egg)
 	part:SetAttribute("Weight", weight)
-	part:SetAttribute("EggName", egg.Name)
+	part:SetAttribute("EggName", if egg.Mystery then `{egg.Name} Egg` else egg.Name)
 	part:SetAttribute("OwnerUserId", player.UserId)
-	part:SetAttribute("ReadyAt", data.PlacedAt + self.Config.GrowTimeFor(data.Egg, weight))
+	part:SetAttribute("ReadyAt", data.PlacedAt + self.Config.GrowTimeFor(data.Egg, weight, player))
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Hatch"
@@ -265,9 +451,27 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 	prompt.Parent = spot
 	prompt.Triggered:Connect(function(triggeredBy: Player)
 		if triggeredBy == player then
-			self:Hatch(player, uid)
+			local result = self:Hatch(player, uid)
+			if not result.Status and result.NotificationData then
+				self.Client.Notify:Fire(player, result.NotificationData)
+			end
 		end
 	end)
+
+	-- While it grows: "Hatch Now / Skip" (the owner's screen opens the purchase: EggController).
+	local skip = self.Config.SkipFor(data.Egg)
+	if skip then
+		local skipPrompt = Instance.new("ProximityPrompt")
+		skipPrompt.Name = "SkipPrompt"
+		skipPrompt.ObjectText = "Hatch Now"
+		skipPrompt.ActionText = "Skip" -- each player's screen adds their price (EggController)
+		skipPrompt.HoldDuration = 0
+		skipPrompt.MaxActivationDistance = prompt.MaxActivationDistance
+		skipPrompt.RequiresLineOfSight = false
+		skipPrompt.Enabled = false -- on while it's growing (updatePrompts)
+		skipPrompt:SetAttribute("EggUid", uid)
+		skipPrompt.Parent = spot
+	end
 
 	part:AddTag("PlacedEgg")
 	part.Parent = self:getFolder(plot, "PlacedEggs")
@@ -323,7 +527,7 @@ function EggService:syncTools(player: Player)
 			local tool = Instance.new("Tool")
 			tool.Name = `{egg.Name} Egg`
 			tool.CanBeDropped = false
-			tool.ToolTip = `{egg.Name} Egg · {egg.Rarity} · {animalsConfig.WeightText(egg.Animal, weight)}`
+			tool.ToolTip = `{egg.Name} Egg · {egg.Rarity} · {self.Config.WeightText(eggId, weight)}`
 			tool:SetAttribute("EggId", eggId)
 			tool:SetAttribute("Weight", weight)
 			local handle = self:MakeEggPart(eggId, self.Config.ShownSize(eggId, weight) * self.Config.HeldScale)
@@ -337,14 +541,21 @@ function EggService:syncTools(player: Player)
 	end
 end
 
--- Turns on each egg's Hatch prompt as it finishes growing.
+-- Turns on each egg's Hatch prompt as it finishes growing (and its Skip prompt off).
 function EggService:updatePrompts()
 	local now = workspace:GetServerTimeNow()
 	for _, parts in self.PlacedParts do
 		for _, part in parts do
-			local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
-			if prompt then
-				prompt.Enabled = now >= part:GetAttribute("ReadyAt") and not part:GetAttribute("Hatching")
+			local spot = part:FindFirstChild("PromptSpot")
+			if not spot then
+				continue
+			end
+			local hatching = part:GetAttribute("Hatching") == true
+			local ready = now >= part:GetAttribute("ReadyAt")
+			for _, prompt in spot:GetChildren() do
+				if prompt:IsA("ProximityPrompt") then
+					prompt.Enabled = not hatching and (if prompt.Name == "SkipPrompt" then not ready else ready)
+				end
 			end
 		end
 	end
@@ -366,6 +577,15 @@ function EggService:loadPlot(player: Player, plot: Model)
 	for uid, data in self.DataService:GetValue(player, "PlacedEggs") or {} do
 		self:spawnPlacedEgg(player, plot, uid, data)
 	end
+
+	-- Mystery eggs they left in the middle of.
+	local waiting = {}
+	for uid in self.DataService:GetValue(player, "PendingHatches") or {} do
+		table.insert(waiting, uid)
+	end
+	for _, uid in waiting do
+		self:landPending(player, uid)
+	end
 end
 
 function EggService:unloadPlot(player: Player)
@@ -373,16 +593,7 @@ function EggService:unloadPlot(player: Player)
 		part:Destroy()
 	end
 	self.PlacedParts[player] = nil
-end
-
-function EggService:registerProducts()
-	local productId = self.Config.GrowAllProductId
-	if productId and productId ~= 0 then
-		self.MonetizationService.ProductIds[productId] = function(player: Player)
-			self:GrowAll(player)
-			return true
-		end
-	end
+	self.SkipTargets[player] = nil
 end
 
 -- LifeCycle
@@ -390,6 +601,23 @@ end
 function EggService:giveTestEgg(player: Player)
 	local settings = testingConfig.EggOnJoin
 	if not settings.Enabled or (settings.StudioOnly and not RunService:IsStudio()) then
+		return
+	end
+	if settings.Egg == "Mix" then
+		-- That many different kinds, picked at random (round again if there are fewer kinds than that).
+		local kinds = {}
+		for eggId in self.Config.Eggs do
+			table.insert(kinds, eggId)
+		end
+		local shuffle = Random.new()
+		for i = #kinds, 2, -1 do
+			local j = shuffle:NextInteger(1, i)
+			kinds[i], kinds[j] = kinds[j], kinds[i]
+		end
+		for i = 1, settings.Amount or 1 do
+			self:GiveEgg(player, kinds[(i - 1) % #kinds + 1], 1, settings.Weight)
+		end
+		self:syncTools(player)
 		return
 	end
 	if not self.Config.Eggs[settings.Egg] then
@@ -400,14 +628,36 @@ function EggService:giveTestEgg(player: Player)
 	self:syncTools(player)
 end
 
+-- Testing (testingConfig.AnimalsOnJoin): that many different animals (kind and mutation) every time they join.
+function EggService:giveTestAnimals(player: Player)
+	local settings = testingConfig.AnimalsOnJoin
+	if not settings or not settings.Enabled or (settings.StudioOnly and not RunService:IsStudio()) then
+		return
+	end
+	local kinds = {}
+	for _, egg in self.Config.Eggs do
+		if egg.Animal then
+			table.insert(kinds, egg)
+		end
+	end
+	local shuffle = Random.new()
+	for i = #kinds, 2, -1 do
+		local j = shuffle:NextInteger(1, i)
+		kinds[i], kinds[j] = kinds[j], kinds[i]
+	end
+	for i = 1, settings.Amount or 1 do
+		local kind = kinds[(i - 1) % #kinds + 1]
+		self.AnimalService:GiveAnimal(player, kind.Animal, nil, animalsConfig.RollWeight(kind.Animal), kind.Mutation)
+	end
+	self.AnimalService:syncTools(player)
+end
+
 function EggService:KnitInit()
 	self.DataService = knit.GetService("DataService")
 	self.PlotService = knit.GetService("PlotService")
 	self.PlayerService = knit.GetService("PlayerService")
 	self.AnimalService = knit.GetService("AnimalService")
-	self.MonetizationService = knit.GetService("MonetizationService")
 	self.TutorialService = knit.GetService("TutorialService")
-	self:registerProducts()
 
 	self.PlotService.PlotLoaded:Connect(function(player: Player, plot: Model)
 		self:loadPlot(player, plot)
@@ -415,6 +665,7 @@ function EggService:KnitInit()
 			self:syncTools(player)
 		end)
 		self:giveTestEgg(player)
+		self:giveTestAnimals(player)
 	end)
 	self.PlotService.PlotUnloaded:Connect(function(player: Player)
 		self:unloadPlot(player)
@@ -424,6 +675,19 @@ function EggService:KnitInit()
 	end)
 end
 
+-- Their placed eggs' timers (ReadyAt) again: after buying x2 Growth, the eggs already growing finish sooner.
+function EggService:refreshReadyTimes(player: Player)
+	if not self.DataService:GetProfile(player) then
+		return
+	end
+	for uid, egg in self.DataService:GetValue(player, "PlacedEggs") or {} do
+		local part = self.PlacedParts[player] and self.PlacedParts[player][uid]
+		if part then
+			part:SetAttribute("ReadyAt", egg.PlacedAt + self.Config.GrowTimeFor(egg.Egg, egg.Weight, player))
+		end
+	end
+end
+
 function EggService:KnitStart()
 	task.spawn(function()
 		while true do
@@ -431,6 +695,15 @@ function EggService:KnitStart()
 			task.wait(0.5)
 		end
 	end)
+	local function watch(player: Player)
+		player:GetAttributeChangedSignal("DoubleGrowth"):Connect(function()
+			self:refreshReadyTimes(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
 end
 
 return EggService

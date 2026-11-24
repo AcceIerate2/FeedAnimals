@@ -268,6 +268,15 @@ end
 function CounterDisplayController:onChanged(counter, value: number, passive: boolean?)
 	local change = value - counter.Current
 	counter.Current = value
+	-- Infinite (or not a number) amounts can't count up: infinity minus infinity is nothing. Shown as they are.
+	if change ~= change or math.abs(value) == math.huge then
+		if counter.CountConnection then
+			counter.CountConnection:Disconnect()
+			counter.CountConnection = nil
+		end
+		self:setDisplayed(counter, value)
+		return
+	end
 	if change == 0 then
 		return
 	end

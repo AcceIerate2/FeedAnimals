@@ -10,7 +10,6 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Config
 local carryConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.carryConfig)
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
-local statUpgradeConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.statUpgradeConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
 
 -- Helper Functions
@@ -29,21 +28,60 @@ end
 -->
 -- Boss eggs you've picked up but not brought home yet (carryConfig): held in your arms while you're in the
 -- zones, into your egg inventory once you're out of them (the last one picked up goes in your hand), dropped
--- where you die. How many at once: the Max Carry upgrade.
+-- where you die. As many at once as they can grab (dropped eggs vanish after a while, so that's the limit).
 local CarryService = knit.CreateService({
 	Name = "CarryService",
 	Client = {
 		Notify = knit.CreateSignal(), -- (notificationData) for the local player's NotificationController
 	},
+	LastDrop = {}, -- [player]: os.clock() of their last Drop Egg press
 	Config = carryConfig,
 	Carried = {}, -- [player]: { { EggId, Weight, Part } } in the order they were picked up
 	PickedUp = Signal.new(), -- (player, eggId)
 	Delivered = Signal.new(), -- (player, count)
 })
 
+-- Client Exposed Methods
+function CarryService.Client:DropOne(player: Player)
+	return self.Server:DropOne(player)
+end
+
 -- Public Methods
-function CarryService:GetCapacity(player: Player): number
-	return statUpgradeConfig.GetCarry(self.StatUpgradeService:GetLevel(player, "MaxCarry"))
+-- The Drop Egg button: the egg they picked up last goes straight onto the ground at their position (in the zone, where it
+-- can be picked up again until it vanishes). Returns whether it dropped one.
+function CarryService:DropOne(player: Player): boolean
+	local carried = self.Carried[player]
+	local settings = self.Config.DropButton
+	local now = os.clock()
+	if not carried or #carried == 0 or now - (self.LastDrop[player] or 0) < settings.Cooldown then
+		return false
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	local spot = root.Position
+	local zone, model = self:zoneAt(spot)
+	if not zone or not model then
+		return false
+	end
+	self.LastDrop[player] = now
+	local entry = carried[#carried]
+	self.BossService:LayEgg(zone, model, spot, entry.EggId, entry.Weight, self.Config.DroppedLifetime, true)
+	table.remove(carried) -- the most recent one
+	entry.Part:Destroy()
+	if #carried == 0 then
+		self.Carried[player] = nil
+	end
+	self:restack(player)
+	self:refresh(player)
+	local config = self.EggService.Config.Eggs[entry.EggId]
+	self.Client.Notify:Fire(player, notification(
+		`{notificationConfig.Rarity(`{config.Name} Egg`, config.Rarity)} {notificationConfig.Bad("Dropped")}!`,
+		"Generic"
+	))
+	return true
 end
 
 function CarryService:GetCarried(player: Player): number
@@ -63,25 +101,22 @@ function CarryService:PickUp(player: Player, egg: BasePart, eggId: string, weigh
 	end
 	local carried = self.Carried[player] or {}
 	self.Carried[player] = carried
-	local capacity = self:GetCapacity(player)
-	if #carried >= capacity then
-		local maxed = self.StatUpgradeService:GetLevel(player, "MaxCarry") >= statUpgradeConfig.Stats.MaxCarry.MaxLevel
-		self.Client.Notify:Fire(player, notification(if maxed
-			then `Hands {notificationConfig.Bad("Full")}! {notificationConfig.Highlight("Leave The Zone")}`
-			else `Hands {notificationConfig.Bad("Full")}! Upgrade {notificationConfig.Highlight("Max Carry")}`, "Decline"))
-		return false
-	end
+	local zoneName = egg.Parent and egg.Parent.Name
 	egg:Destroy() -- first, so a second trigger finds it gone
 
 	local entry = { EggId = eggId, Weight = weight, Part = self:makeStackEgg(eggId, weight) }
+	entry.Session = knit.GetService("MetricsService"):EggPickedUp(player, eggId, zoneName) -- its Egg Loop funnel
 	table.insert(carried, entry)
+	if self.Config.HandsFull then
+		humanoid:UnequipTools() -- hands full: no weapon or pet out while carrying (watchCharacter keeps it that way)
+	end
 	self:restack(player)
 	self:refresh(player)
 	self.PickedUp:Fire(player, eggId)
 
 	local config = self.EggService.Config.Eggs[eggId]
 	self.Client.Notify:Fire(player, notification(
-		`{notificationConfig.Rarity(`{config.Name} Egg`, config.Rarity)} Grabbed! {notificationConfig.Highlight(`{#carried}/{capacity}`)}`,
+		`{notificationConfig.Rarity(`{config.Name} Egg`, config.Rarity)} Grabbed! {notificationConfig.Highlight(`x{#carried}`)}`,
 		"Accept"
 	))
 	return true
@@ -135,10 +170,9 @@ function CarryService:restack(player: Player)
 	end
 end
 
--- How many they carry, out of how many, on the player (CarryController shows it).
+-- How many they carry, on the player.
 function CarryService:refresh(player: Player)
 	player:SetAttribute("CarriedEggs", self:GetCarried(player))
-	player:SetAttribute("CarryCapacity", self:GetCapacity(player))
 end
 
 function CarryService:clear(player: Player): { any }
@@ -176,6 +210,7 @@ function CarryService:deliver(player: Player)
 	end
 	for _, entry in carried do
 		self.EggService:GiveEgg(player, entry.EggId, 1, entry.Weight)
+		knit.GetService("MetricsService"):EggDelivered(player, entry.EggId, entry.Weight, entry.Session)
 	end
 	self.EggService:syncTools(player)
 
@@ -243,6 +278,16 @@ function CarryService:watchCharacter(player: Player, character: Model)
 		return
 	end
 	local root = character:FindFirstChild("HumanoidRootPart")
+	-- Hands full: a tool equipped while carrying goes straight back in the backpack.
+	character.ChildAdded:Connect(function(child)
+		if self.Config.HandsFull and child:IsA("Tool") and self:GetCarried(player) > 0 then
+			task.defer(function()
+				if child.Parent == character and self:GetCarried(player) > 0 then
+					humanoid:UnequipTools()
+				end
+			end)
+		end
+	end)
 	humanoid.Died:Connect(function()
 		self:drop(player, root and root.Position)
 	end)
@@ -259,7 +304,6 @@ function CarryService:KnitInit()
 	self.EggService = knit.GetService("EggService")
 	self.BossService = knit.GetService("BossService")
 	self.PlayerService = knit.GetService("PlayerService")
-	self.StatUpgradeService = knit.GetService("StatUpgradeService")
 	self.Zones = workspace:WaitForChild("Zones")
 
 	self.PlayerService.CharacterAdded:Connect(function(player: Player, character: Model)

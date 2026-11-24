@@ -46,6 +46,11 @@ function LeaderboardService:score(player: Player, board): number?
 	local value
 	if board.Stat == "CashPerSecond" then
 		value = self.AnimalService:GetCashPerSecond(player)
+	elseif board.Stat == "MaxHealth" then
+		-- Their max health: the Health upgrade level plus Health packs (the saved "Health" value is never updated).
+		if self.DataService:GetProfile(player) then
+			value = knit.GetService("StatUpgradeService"):GetMaxHealth(player)
+		end
 	elseif self.DataService:GetProfile(player) then
 		value = self.DataService:GetValue(player, board.Stat)
 	end
@@ -71,7 +76,10 @@ function LeaderboardService:save(player: Player)
 			return -- try again next time
 		end
 		local store = DataStoreService:GetOrderedDataStore(board.Store)
-		local ok, err = pcall(store.SetAsync, store, tostring(player.UserId), score)
+		-- Their best ever: a lower score never replaces a higher one already on the board.
+		local ok, err = pcall(store.UpdateAsync, store, tostring(player.UserId), function(old)
+			return math.max(if typeof(old) == "number" then old else 0, score)
+		end)
 		if ok then
 			written[name] = score
 		else

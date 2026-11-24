@@ -19,6 +19,7 @@ end
 function Text.ForTool(tool)
 	local eggId=tool:GetAttribute("EggId")
 	local egg=eggId and Eggs.Eggs[eggId]
+	if egg and egg.Mystery then return escape(egg.Name).." Egg (???)","" end
 	local kind=tool:GetAttribute("AnimalId") or (egg and egg.Animal)
 	if not kind then return escape(tool.Name),"" end
 	local animal=Animals.Animals[kind]
