@@ -151,6 +151,35 @@ function LeaderboardService:fetch(name: string, board)
 	return entries or (cached and cached.Entries) or self.Shown[name]
 end
 
+-- The List scrolls once there are more rows than fit: its canvas grows with the row count, all in Scale (no pixel
+-- sizes), rows keeping the size they're made at in Studio (RowTemplate's height and the layout's gap are shares of
+-- the List itself).
+function LeaderboardService:fitCanvas(list: Instance, template: GuiObject, count: number)
+	if not list:IsA("ScrollingFrame") then
+		return
+	end
+	local layout = list:FindFirstChildWhichIsA("UIListLayout")
+	local rowShare = template:GetAttribute("BaseHeight") or template.Size.Y.Scale
+	template:SetAttribute("BaseHeight", rowShare)
+	local gapShare = 0
+	if layout then
+		gapShare = layout:GetAttribute("BaseGap") or layout.Padding.Scale
+		layout:SetAttribute("BaseGap", gapShare)
+	end
+	-- How tall the rows are together, in Lists.
+	local content = math.max(count * rowShare + math.max(count - 1, 0) * gapShare, 1)
+	-- (CanvasSize's Scale is a share of the List's parent; its children's, a share of the canvas.)
+	list.CanvasSize = UDim2.fromScale(0, list.Size.Y.Scale * content)
+	for _, row in list:GetChildren() do
+		if row:IsA("GuiObject") and (row.Name == "Row" or row == template) then
+			row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, rowShare / content, 0)
+		end
+	end
+	if layout then
+		layout.Padding = UDim.new(gapShare / content, 0)
+	end
+end
+
 -- Fills the board's rows from its RowTemplate.
 function LeaderboardService:render(name: string, board, entries)
 	local model = workspace:FindFirstChild("Leaderboards") and workspace.Leaderboards:FindFirstChild(name)
@@ -179,6 +208,7 @@ function LeaderboardService:render(name: string, board, entries)
 		row.Value.Text = formatScore(board.Format, entry.Score)
 		row.Parent = list
 	end
+	self:fitCanvas(list, template, #(entries or {}))
 	local empty = background:FindFirstChild("Empty")
 	if empty then
 		empty.Visible = not entries or #entries == 0

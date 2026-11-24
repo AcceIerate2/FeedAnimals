@@ -1,9 +1,11 @@
 local LeaderstatsConfig = {}
 
--- Data keys to show on the leaderboard (these keys must map to numbers in the player's data table).
+-- What the player list shows, in order: a data key (a number in the player's data), or { Name, Attribute } for a
+-- number the server keeps as a player attribute (Health: their real max health, upgrades + Health packs; the
+-- saved "Health" key is never updated).
 LeaderstatsConfig.ValuesToDisplay = {
 	"Cash",
-	"Health",
+	{ Name = "Health", Attribute = "MaxHealth" },
 }
 
 return LeaderstatsConfig

@@ -16,7 +16,19 @@ function Leaderstats:Setup(player: Player, playerData)
 	self.PlayerConnections[player] = {}
 	local playerConnectionsFolder = self.PlayerConnections[player]
 
-	for _, valueName: string in pairs(self.Config.ValuesToDisplay) do
+	for _, entry in ipairs(self.Config.ValuesToDisplay) do
+		-- { Name, Attribute }: a player attribute the server keeps up to date.
+		if typeof(entry) == "table" then
+			local stat = InstanceCreator("NumberValue", entry.Name, leaderstatsFolder) :: NumberValue
+			local function refresh()
+				local value = player:GetAttribute(entry.Attribute)
+				stat.Value = if typeof(value) == "number" then value else 0
+			end
+			playerConnectionsFolder[entry.Name] = player:GetAttributeChangedSignal(entry.Attribute):Connect(refresh)
+			refresh()
+			continue
+		end
+		local valueName: string = entry
 		local leaderstatsValueInstance: NumberValue =
 			InstanceCreator("NumberValue", valueName, leaderstatsFolder) :: NumberValue
 

@@ -4,6 +4,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 -- Packages
@@ -28,6 +29,45 @@ local red = {
 }
 
 -- Helper Functions
+-- The sign's tree name on one line: at its Studio text size, or smaller when it's too long for the room beside the
+-- icon ("Dragon Fruit Cactus ▶ Cherry Blossom Tree"). Widths are measured once per text.
+local nameSizes: { [string]: number } = {}
+local function setSignName(label: TextLabel, text: string)
+	local maxSize = label:GetAttribute("MaxTextSize") or label.TextSize
+	label:SetAttribute("MaxTextSize", maxSize)
+	label.Text = text
+	local cached = nameSizes[text]
+	if cached then
+		label.TextSize = cached
+		return
+	end
+	label.TextSize = maxSize
+	task.spawn(function()
+		local slots = label.Parent
+		local icon = slots and slots:FindFirstChild("Icon")
+		local layout = slots and slots:FindFirstChildWhichIsA("UIListLayout")
+		if not slots or not slots:IsA("GuiObject") then
+			return
+		end
+		local room = slots.Size.X.Offset
+			- (if icon and icon.Visible then icon.Size.X.Offset else 0)
+			- (if layout then layout.Padding.Offset else 0)
+		local params = Instance.new("GetTextBoundsParams")
+		params.Text = text
+		params.Font = label.FontFace
+		params.Size = maxSize
+		params.Width = math.huge
+		local ok, bounds = pcall(TextService.GetTextBoundsAsync, TextService, params)
+		if not ok or bounds.X <= 0 or room <= 0 then
+			return
+		end
+		local size = math.min(maxSize, math.floor(maxSize * room * 0.95 / bounds.X)) -- (a little spare: rendering runs a hair wider)
+		nameSizes[text] = size
+		if label.Text == text then
+			label.TextSize = size
+		end
+	end)
+end
 local function colorButton(button: GuiButton, gradient: ColorSequence, depth: Color3)
 	button.Gradient.Color = gradient
 	button.Depth3D.BackgroundColor3 = depth
@@ -464,11 +504,9 @@ function TreeController:refreshSign(plot: Model)
 	local current = self.Config.GetLevel(level)
 	local nextLevel = self.Config.Levels[level + 1]
 
-	gui.Slots.Label.Text = if nextLevel and isMine then nextLevel.Name else current.Name
+	-- The tree the plot has now ("Pumpkin Patch"; the sign's own Icon is beside it), or "No Tree Yet".
+	setSignName(gui.Slots.Label, if level <= 0 then "No Tree Yet" else current.Name)
 	if not isMine then
-		if level <= 0 then
-			gui.Slots.Label.Text = "No Tree Yet"
-		end
 		gui.Title.Text = `Tree Lvl {level}`
 		gui.Upgrade.Visible = false
 		gui.Robux.Visible = false

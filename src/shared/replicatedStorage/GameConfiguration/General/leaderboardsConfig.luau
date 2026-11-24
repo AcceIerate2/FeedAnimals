@@ -23,7 +23,7 @@ LeaderboardsConfig.Boards = {
 	Health = { Store = "Leaderboard_Health_v1", Stat = "MaxHealth", Format = "Number" }, -- (MaxHealth: upgrades + Health packs)
 }
 
-LeaderboardsConfig.Top = 10 -- rows on each board
+LeaderboardsConfig.Top = 50 -- rows on each board (its List scrolls: about 10 show at once)
 LeaderboardsConfig.WriteInterval = 120 -- seconds between saves of one player's score (only if it changed)
 LeaderboardsConfig.RefreshInterval = 60 -- seconds between updates of the boards
 LeaderboardsConfig.MemoryStoreName = "Leaderboards"

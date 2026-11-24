@@ -10,12 +10,16 @@ local knit = require(ReplicatedStorage.src.Packages.knit)
 -- Utility
 local NumberShortner = require(ReplicatedStorage.src.utility.NumberShortner)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
+local fitCanvas = require(ReplicatedStorage.src.utility.fitCanvas)
 
 -- Config
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local feedingConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.feedingConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
+local animalIcons = require(ReplicatedStorage.src.GameConfiguration.General.animalIconsConfig)
+local eggIcons = require(ReplicatedStorage.src.GameConfiguration.General.eggIconsConfig)
 local sellConfig = require(ReplicatedStorage.src.GameConfiguration.Economy.sellConfig)
 
 -- Essentials
@@ -89,6 +93,9 @@ function SellController:setupPanel()
 		end
 	end
 	self.Rows = {}
+	-- The list's canvas fits its rows exactly, however many (AutomaticCanvasSize miscounts the aspect-locked rows
+	-- and cut most of them off: only the first few rows could be scrolled to).
+	fitCanvas(inventory)
 	self:setupTotal()
 
 	-- Linked once the button system is listening.
@@ -105,39 +112,21 @@ function SellController:setupPanel()
 	self.ButtonsController:Link(sell)
 end
 
--- The animal (with its mutation's model) or its egg.
+-- Its picture, like the Animals and Eggs panels: the animal's (or its egg's) icon, with its mutation's badge in the
+-- corner (mutationBadge).
 function SellController:makePreview(card: GuiObject, entry)
-	local viewport = card.PetPreview
-	viewport.WorldModel:ClearAllChildren()
-	local model
-	if entry.Egg then
-		local template = eggsConfig.Template(entry.Id)
-		if template then
-			model = Instance.new("Model")
-			local egg = template:Clone()
-			egg.Anchored = true
-			egg.CFrame = eggsConfig.Facing(template)
-			egg.Parent = model
-		end
-	else
-		local template = animalsConfig.Template(entry.Id, entry.Mutation)
-		model = template and template:Clone()
-	end
-	if not model then
+	local icon = card:FindFirstChild("Icon")
+	if not icon then
 		return
 	end
-	-- Upright by its main part (some pivots are turned, like the Chupacabra's, which would tip it over).
-	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
-	model:PivotTo(if primary and not entry.Egg then primary.CFrame:Inverse() * model:GetPivot() else CFrame.new())
-	model.Parent = viewport.WorldModel
-	local boxCFrame, boxSize = model:GetBoundingBox()
-	local camera = viewport.CurrentCamera or Instance.new("Camera")
-	camera.FieldOfView = 40
-	-- Three quarters from the front, a little above.
-	local direction = (Vector3.new(0.6, 0.35, -1)).Unit
-	camera.CFrame = CFrame.lookAt(boxCFrame.Position + direction * boxSize.Magnitude * 1.35, boxCFrame.Position)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
+	if entry.Egg then
+		local egg = eggsConfig.Eggs[entry.Id]
+		icon.Image = eggIcons[eggsConfig.LooksLike(entry.Id)] or ""
+		mutationBadge.Set(icon, egg and egg.Mutation)
+	else
+		icon.Image = animalIcons[entry.Id] or ""
+		mutationBadge.Set(icon, entry.Mutation)
+	end
 end
 
 -- The Weight label shows its name and weight (in its rarity colour).

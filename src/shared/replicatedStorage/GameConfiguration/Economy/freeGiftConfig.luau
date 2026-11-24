@@ -10,7 +10,6 @@ FreeGiftConfig.Fruits = 500 -- what they get (the panel's big number follows it)
 FreeGiftConfig.GroupId = 237501717 -- Animal Egg Studio: has to be open to join, or they wait to be accepted
 
 FreeGiftConfig.Cooldown = 1.5 -- seconds between one player's checks on the server
-FreeGiftConfig.JoinChecks = { 2, 3, 5 } -- seconds to wait before each check after they join from the prompt (over Cooldown): Roblox can be slow to show it
 
 FreeGiftConfig.RayTime = 14 -- seconds a turn of the rays behind the fruit takes (panel and pad)
 FreeGiftConfig.Pad = {

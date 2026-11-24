@@ -36,7 +36,11 @@ function FreeGiftController:Claim()
 	self:work(function()
 		local response = self:request()
 		if response and response.NeedsJoin then
-			self:joinThenClaim()
+			-- No join prompt here: they leave to join (and like) the game on its page, like the big games do.
+			self.NotificationController:Push(notificationConfig.Make(
+				`{notificationConfig.Highlight("Like")} & {notificationConfig.Highlight("Join Group")} To Claim!`,
+				"Decline"
+			))
 		elseif response then
 			self:finish(response)
 		end
@@ -47,9 +51,17 @@ function FreeGiftController:Join()
 	if self.Busy or self.Claimed or not self.Panel then
 		return
 	end
-	self:work(function()
-		self:joinThenClaim()
-	end)
+	-- Only the join prompt: the reward is never claimed for them, they press Claim! themselves.
+	local ok, status = pcall(GroupService.PromptJoinAsync, GroupService, config.GroupId)
+	if not ok then
+		warn(`[FreeGiftController] Couldn't open the join prompt: {status}`)
+		return
+	end
+	if status == Enum.GroupMembershipStatus.JoinRequestPending then
+		self.NotificationController:Push(notificationConfig.Make(`Join Request {notificationConfig.Highlight("Sent")}!`, "Generic"))
+	elseif status == Enum.GroupMembershipStatus.Joined or status == Enum.GroupMembershipStatus.AlreadyMember then
+		self.NotificationController:Push(notificationConfig.Make(`Joined! Now Press {notificationConfig.Highlight("Claim")}!`, "Generic"))
+	end
 end
 
 function FreeGiftController:Favorite()
@@ -79,36 +91,6 @@ function FreeGiftController:request()
 	end
 	self.NotificationController:Push(notificationConfig.Make(`Try Again {notificationConfig.Highlight("Soon")}!`, "Decline"))
 	return nil
-end
-
-function FreeGiftController:joinThenClaim()
-	local ok, status = pcall(GroupService.PromptJoinAsync, GroupService, config.GroupId)
-	if not ok then
-		warn(`[FreeGiftController] Couldn't open the join prompt: {status}`)
-	end
-	if ok and status == Enum.GroupMembershipStatus.JoinRequestPending then
-		self.NotificationController:Push(notificationConfig.Make(`Join Request {notificationConfig.Highlight("Sent")}!`, "Generic"))
-		return
-	end
-	if not ok or (status ~= Enum.GroupMembershipStatus.Joined and status ~= Enum.GroupMembershipStatus.AlreadyMember) then
-		self.NotificationController:Push(notificationConfig.Make(`{notificationConfig.Highlight("Join The Group")} To Claim!`, "Decline"))
-		return
-	end
-
-	local response
-	for _, seconds in config.JoinChecks do
-		task.wait(seconds)
-		response = self:request()
-		if not response or not (response.NeedsJoin or response.TooSoon) then
-			break
-		end
-	end
-	if response and (response.NeedsJoin or response.TooSoon) then
-		-- Joined, but Roblox hasn't told the server yet.
-		self.NotificationController:Push(notificationConfig.Make(`Joined! Claim Again {notificationConfig.Highlight("Soon")}!`, "Generic"))
-	elseif response then
-		self:finish(response)
-	end
 end
 
 function FreeGiftController:finish(response)

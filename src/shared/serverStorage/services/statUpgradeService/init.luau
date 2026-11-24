@@ -121,6 +121,7 @@ end
 
 -- Their character's max health from their Health level; refill tops them up to it (after buying more).
 function StatUpgradeService:applyHealth(player: Player, refill: boolean)
+	player:SetAttribute("MaxHealth", self:GetMaxHealth(player)) -- (the Health leaderstat shows it)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then

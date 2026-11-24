@@ -189,7 +189,7 @@ WeaponsConfig.SwingSound = {
 -- Hit sounds.
 local sounds = {
 	Wood = { Id = "rbxassetid://115569575216445", Volume = 10 }, -- a wooden bonk
-	Clang = { Id = "rbxassetid://18475591658", Volume = 10 }, -- a metal clang
+	Clang = { Id = "rbxassetid://18475591658", Volume = 0.5 }, -- a metal clang (Frying Pan, Shovel): the file itself is loud
 	Stab = { Id = "rbxassetid://131133470069125", Volume = 0.7 },
 	Blade = { Id = "rbxassetid://140462043853173", Volume = 0.7 },
 	Heavy = { Id = "rbxassetid://114303603199822", Volume = 10 },
