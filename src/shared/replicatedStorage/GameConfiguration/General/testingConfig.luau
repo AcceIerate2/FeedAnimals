@@ -12,12 +12,15 @@ TestingConfig.EggOnJoin = {
 	Weight = nil, -- its size (animalsConfig.Size); nil = rolled like a boss drop
 }
 
--- Animals in their inventory every time they join (EggService, once their plot's loaded): Amount different kinds
--- (animal and mutation), picked at random, each its own rolled size.
+-- Animals in their inventory every time they join (EggService, once their plot's loaded), each its own rolled size.
 TestingConfig.AnimalsOnJoin = {
 	Enabled = true,
 	StudioOnly = true, -- true: only in Studio playtests, never on live servers
-	Amount = 75,
+	-- true: one of EVERY animal (exclusives and shop-only ones included), as Mutation.
+	-- false: Amount random kinds (animal and mutation picked together, so some animals may not come up).
+	EveryAnimal = true,
+	Mutation = "Normal", -- for EveryAnimal: "Normal", "Gold", "Toxic", "Ruby", "Diamond", or "Random" (each rolled)
+	Amount = 76,
 }
 
 return TestingConfig

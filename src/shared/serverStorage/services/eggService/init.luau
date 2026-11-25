@@ -634,6 +634,19 @@ function EggService:giveTestAnimals(player: Player)
 	if not settings or not settings.Enabled or (settings.StudioOnly and not RunService:IsStudio()) then
 		return
 	end
+	if settings.EveryAnimal then
+		local ids = {}
+		for animalId in animalsConfig.Animals do
+			table.insert(ids, animalId)
+		end
+		table.sort(ids)
+		for _, animalId in ids do
+			local mutation = if settings.Mutation == "Random" then animalsConfig.RollMutation() else settings.Mutation
+			self.AnimalService:GiveAnimal(player, animalId, nil, animalsConfig.RollWeight(animalId), mutation)
+		end
+		self.AnimalService:syncTools(player)
+		return
+	end
 	local kinds = {}
 	for _, egg in self.Config.Eggs do
 		if egg.Animal then

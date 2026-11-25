@@ -1,0 +1,12 @@
+BirdIdle        rbxassetid://82158214423590   (Cassowary, Shoebill)
+BirdWalk        rbxassetid://114699185645118  (Cassowary, Shoebill)
+AmphiptereWalk  rbxassetid://137280138372489
+LindwormWalk    rbxassetid://87771066277185
+SmallBird Idle  rbxassetid://90304668445259   (Pigeon, Parrot, Bat, Kangaroo, Owl)
+SmallBird Walk  rbxassetid://130026901519246
+Cobra Idle      rbxassetid://129690524501415  (Cobra, TripleCobra)
+Cobra Walk      rbxassetid://125427866082164
+Cobra Attack    rbxassetid://114896160874039
+AmphiptereIdle  rbxassetid://125366757530693  (Amphiptere, Lindworm)
+Dullahan Idle   rbxassetid://116017449995696
+Dullahan Walk   rbxassetid://101522236842909

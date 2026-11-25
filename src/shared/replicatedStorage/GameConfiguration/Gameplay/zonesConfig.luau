@@ -52,7 +52,7 @@ ZonesConfig.Zones = {
 			AttackInterval = 2,
 			RespawnTime = 15, -- 15s
 		},
-		Egg = { Odds = { Bunny = 28, Hamster = 20, GuineaPig = 14, Frog = 11, Quokka = 9, Snail = 8, MuscovyDuck = 6, Turtle = 4 }, Amount = 5, Lifetime = 10, MaxSize = 4 },
+		Egg = { Odds = { Bunny = 28, Hamster = 20, GuineaPig = 14, Frog = 11, Quokka = 9, Snail = 8, MuscovyDuck = 6, Turtle = 4 }, Amount = 5, Lifetime = 15, MaxSize = 4 }, -- (15s: new players need longer to grab them)
 	},
 	{
 		Zone = "Zone2", -- Farm

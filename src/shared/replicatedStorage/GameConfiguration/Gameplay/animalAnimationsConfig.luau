@@ -78,9 +78,33 @@ local Sets = {
 		Attacks = { Attack = "rbxassetid://73767422574910" },
 	},
 }
--- The Muscovy Duck's skeleton is neither the birds' nor the quadrupeds': the birds' walk tips it onto its beak,
--- the quadrupeds' rocks it gently, so it takes that walk with the birds' idle.
-Sets.Duck = { Idle = Sets.TwoLegs.Idle, Move = Sets.FourLegs.Move, Attacks = {} }
+-- From the packs' own saves (2026-11-25), published to the group: these rigs' bones don't match the sets above.
+Sets.SmallBird = { -- Animal Pack 2.0's two-legged rig (Pigeon, Parrot, Bat, Kangaroo, Owl)
+	Idle = "rbxassetid://90304668445259",
+	Move = "rbxassetid://130026901519246",
+	Attacks = {},
+}
+Sets.Cobra = { -- Animal Pack 2.0's hooded snakes: the pack's own (the snake's, moving only the tail; head stays still)
+	Idle = "rbxassetid://129690524501415",
+	Move = "rbxassetid://125427866082164",
+	Attacks = { Attack = "rbxassetid://114896160874039" },
+}
+Sets.BigBird = { -- Animal Pack 4.0's birds (Cassowary, Shoebill, Muscovy Duck)
+	Idle = "rbxassetid://82158214423590",
+	Move = "rbxassetid://114699185645118",
+	Attacks = {},
+}
+Sets.Amphiptere = { -- Animal Pack 4.0's serpents: one idle, each its own walk
+	Idle = "rbxassetid://125366757530693",
+	Move = "rbxassetid://137280138372489",
+	Attacks = {},
+}
+Sets.Lindworm = { Idle = Sets.Amphiptere.Idle, Move = "rbxassetid://87771066277185", Attacks = {} }
+Sets.Dullahan = { -- Animal Pack 4.0's rigged Dullahan
+	Idle = "rbxassetid://116017449995696",
+	Move = "rbxassetid://101522236842909",
+	Attacks = {},
+}
 AnimalAnimationsConfig.Sets = Sets
 
 -- Every animal model tagged Tag (with an AnimalId attribute) plays these on each player's screen
@@ -131,14 +155,14 @@ AnimalAnimationsConfig.Animals = {
 	Zebra = Sets.FourLegs,
 	Triceratops = Sets.Triceratops,
 	-- Two legs (no attack)
-	Bat = Sets.TwoLegs,
+	Bat = Sets.SmallBird,
 	Chicken = Sets.TwoLegs,
 	Hamster = Sets.TwoLegs,
-	Kangaroo = Sets.TwoLegs,
+	Kangaroo = Sets.SmallBird,
 	Ostrich = Sets.TwoLegs,
-	Owl = Sets.TwoLegs,
-	Parrot = Sets.TwoLegs,
-	Pigeon = Sets.TwoLegs,
+	Owl = Sets.SmallBird,
+	Parrot = Sets.SmallBird,
+	Pigeon = Sets.SmallBird,
 	-- Sea
 	Goldfish = Sets.Fish,
 	Mosasaurus = Sets.Fish,
@@ -150,8 +174,8 @@ AnimalAnimationsConfig.Animals = {
 	Crab = Sets.Crab,
 	-- Snakes
 	Snake = Sets.Snake,
-	Cobra = Sets.Snake,
-	TripleCobra = Sets.Snake,
+	Cobra = Sets.Cobra,
+	TripleCobra = Sets.Cobra,
 	-- Dinosaurs with their own rigs
 	TRex = Sets.TRex,
 	Spinosaurus = Sets.Spinosaurus,
@@ -172,14 +196,15 @@ AnimalAnimationsConfig.Animals = {
 	BichonFrise = Sets.FourLegs,
 	Jackalope = Sets.FourLegs,
 	Raiju = Sets.FourLegs,
-	MuscovyDuck = Sets.Duck,
+	MuscovyDuck = Sets.BigBird, -- the pack gives it the same bird set
 	Bunyip = Sets.Velociraptor, -- the same skeleton, bone for bone
-	Lindworm = Sets.Snake,
-	Cassowary = Sets.TwoLegs,
-	Shoebill = Sets.TwoLegs,
-	Amphiptere = Sets.Snake,
+	Lindworm = Sets.Lindworm,
+	Cassowary = Sets.BigBird,
+	Shoebill = Sets.BigBird,
+	Amphiptere = Sets.Amphiptere,
 	Blobfish = Sets.Fish,
 	Anglerfish = Sets.Fish,
+	Dullahan = Sets.Dullahan, -- needs the rigged model (the old one has no bones)
 }
 
 -- Public Methods
