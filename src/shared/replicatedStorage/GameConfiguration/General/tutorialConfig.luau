@@ -150,8 +150,8 @@ TutorialConfig.Steps = {
 	},
 }
 
--- After the tutorial: whenever they can afford a weapon they don't own yet (the cheapest one, bought with cash), the
--- beam points to the Weapon stand and, in the Weapon panel, its buy button is highlighted. No text: the tutorial's
+-- After the tutorial: whenever they can afford a cash weapon that hits harder than everything they own, the beam
+-- points to the Weapon stand and, in the Weapon panel, the strongest such weapon's buy button is highlighted. No text: the tutorial's
 -- BuyWeapon step above is the only time it's explained.
 TutorialConfig.WeaponGuide = {
 	Enabled = true,

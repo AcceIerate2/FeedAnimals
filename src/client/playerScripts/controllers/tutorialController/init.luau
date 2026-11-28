@@ -113,7 +113,8 @@ function TutorialController:step()
 end
 
 -- After the tutorial (tutorialConfig.WeaponGuide): the weapon to point them at, as a step (Beam, Highlight, Weapon),
--- or nil when there's none they can afford.
+-- or nil when there's none. It's the strongest cash weapon they can afford, and only if it hits harder than every
+-- weapon they already own (Robux ones included), so it never points back at a weaker one they skipped.
 function TutorialController:weaponGuide()
 	local guide = self.Config.WeaponGuide
 	if not guide or not guide.Enabled or self.DataController:GetValue("TutorialDone") ~= true then
@@ -123,11 +124,25 @@ function TutorialController:weaponGuide()
 	cash = if typeof(cash) == "number" then cash else 0
 	local owned = self.DataController:GetValue("OwnedWeapons")
 	owned = if typeof(owned) == "table" then owned else {}
+	local strongestOwned = 0
+	for _, weapon in weaponsConfig.Weapons do
+		if owned[weapon.Id] and typeof(weapon.Damage) == "number" then
+			strongestOwned = math.max(strongestOwned, weapon.Damage)
+		end
+	end
 	local best
 	for _, weapon in weaponsConfig.Weapons do
-		local price = weapon.Price
-		if not weapon.Exclusive and typeof(price) == "number" and price > 0 and price <= cash and not owned[weapon.Id] then
-			if not best or price < best.Price then
+		local price, damage = weapon.Price, weapon.Damage
+		if
+			not weapon.Exclusive
+			and typeof(price) == "number"
+			and price > 0
+			and price <= cash
+			and not owned[weapon.Id]
+			and typeof(damage) == "number"
+			and damage > strongestOwned
+		then
+			if not best or damage > best.Damage then
 				best = weapon
 			end
 		end

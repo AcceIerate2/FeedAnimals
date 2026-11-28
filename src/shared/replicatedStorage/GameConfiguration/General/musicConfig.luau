@@ -11,6 +11,7 @@ local MusicConfig = {}
 -- Add, remove or reorder lines to pick the music.
 MusicConfig.SoundTracks = {
 	[1] = MusicFolder:WaitForChild("Music1"),
+	[2] = MusicFolder:WaitForChild("Music2"),
 }
 
 MusicConfig.DefaultVolume = 0.35
