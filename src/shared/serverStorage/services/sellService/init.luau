@@ -87,7 +87,7 @@ function SellService:Sell(player: Player, selection)
 	for eggId, weights in sellEggs do
 		self.EggService:TakeEggs(player, eggId, weights)
 	end
-	self.CashService:ManipulatePlayerCash(player, total, "Addition")
+	self.CashService:ManipulatePlayerCash(player, total, "Addition", nil, nil, { Type = "Shop", Sku = "Sell" })
 	-- A cash register ka-ching on top of the Accept (SoundService.src.Sfx.Cash.Register).
 	return notificationConfig.Succeeded(`Sold For {notificationConfig.Cash(total)}!`, "Accept", {
 		Layer = SoundService.src.Sfx.Cash:FindFirstChild("Register") :: Sound?,

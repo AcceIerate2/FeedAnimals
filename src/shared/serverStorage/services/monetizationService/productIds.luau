@@ -259,7 +259,7 @@ local function offlineDouble()
 		end
 		pending:Set(0)
 		claimed:Set(0)
-		knit.GetService("CashService"):ManipulatePlayerCash(player, given, "Addition")
+		knit.GetService("CashService"):ManipulatePlayerCash(player, given, "Addition", nil, nil, { Type = "IAP", Sku = "Double Offline Cash" })
 		local message = `{notificationConfig.Highlight("Doubled")}! +{notificationConfig.Cash(given)}`
 		knit.GetService("OfflineService").Client.Notify:Fire(player, notificationConfig.Make(message, "Accept"))
 	end)

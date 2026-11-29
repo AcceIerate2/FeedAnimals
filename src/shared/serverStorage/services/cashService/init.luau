@@ -32,12 +32,17 @@ end
 
 -- Public Methods
 -- passive: income that just ticks in (animals), so the HUD counts it up quietly instead of flying cash in.
+-- reason: what it was for, for the Economy dashboard ({ Type = "Shop", Sku = "Tree Upgrade", Detail = "Level - 4" });
+-- without one it isn't logged.
+export type Reason = { Type: string, Sku: string, Detail: string? }
+
 function CashService:ManipulatePlayerCash(
 	player: Player,
 	change: number,
 	arithmeticType: string,
 	clientDelay: number?,
-	passive: boolean?
+	passive: boolean?,
+	reason: Reason?
 )
 	assert(TypeCheck.Instance(player), "player arg must be a player")
 	assert(TypeCheck.number(change), "change arg must be a number")
@@ -48,6 +53,7 @@ function CashService:ManipulatePlayerCash(
 	end
 
 	local cashValueObject = self:getCashValueObject(player)
+	local before = cashValueObject:Get() or 0
 	if arithmeticType == "Addition" then
 		cashValueObject:Set(cashValueObject:Get() + change)
 	elseif arithmeticType == "Multiplication" then
@@ -58,7 +64,11 @@ function CashService:ManipulatePlayerCash(
 		error(`Invalid arithmeticType: {arithmeticType}`)
 	end
 
-	self.Client.CashChanged:Fire(player, cashValueObject:Get(), clientDelay or 0, passive == true)
+	local after = cashValueObject:Get() or 0
+	self.Client.CashChanged:Fire(player, after, clientDelay or 0, passive == true)
+	if reason then
+		knit.GetService("MetricsService"):Economy(player, "Cash", after - before, after, reason.Type, reason.Sku, reason.Detail)
+	end
 end
 
 function CashService:CanAfford(player: Player, numberToBeComparedTo: number)

@@ -71,7 +71,7 @@ function PlotService:UpgradePlot(player: Player)
 		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
 
-	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
+	self.CashService:ManipulatePlayerCash(player, -cost, "Addition", nil, nil, { Type = "Shop", Sku = "Plot Upgrade", Detail = `Level - {nextLevel}` })
 	self:setLevel(player, plot, nextLevel)
 	knit.GetService("MetricsService"):Upgraded(player, "Plot", nextLevel, "Cash")
 	return { Status = true, NotificationData = self:upgraded(nextLevel) }

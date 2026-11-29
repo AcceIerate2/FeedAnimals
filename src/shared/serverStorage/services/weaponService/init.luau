@@ -108,7 +108,7 @@ function WeaponService:Buy(player: Player, weaponId: string)
 		return notify(`Need {notificationConfig.Cash(price, "Bad")}!`, false)
 	end
 
-	self.CashService:ManipulatePlayerCash(player, -price, "Addition")
+	self.CashService:ManipulatePlayerCash(player, -price, "Addition", nil, nil, { Type = "Shop", Sku = weaponId })
 	self:GiveWeapon(player, weaponId)
 	knit.GetService("MetricsService"):WeaponBought(player, weaponId, "Cash")
 	return notificationConfig.Succeeded(`Purchased {notificationConfig.Rarity(weapon.Name, rarityOf(weapon))}!`, "Accept")

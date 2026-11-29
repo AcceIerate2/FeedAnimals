@@ -58,7 +58,7 @@ function FreeGiftService:Claim(player: Player)
 	end
 
 	profile.FreeGiftClaimed:Set(true) -- before paying, so it can't pay twice
-	self.TreeService:RewardFruits(player, config.Fruits)
+	self.TreeService:RewardFruits(player, config.Fruits, { Type = "Gameplay", Sku = "Free Fruits Gift" })
 	knit.GetService("MetricsService"):GiftClaimed(player)
 	return notificationConfig.Succeeded(`Got {notificationConfig.Good(`{config.Fruits} Fruits`)}!`)
 end

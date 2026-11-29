@@ -52,6 +52,23 @@ AnalyticsConfig.Funnels = {
 	FreeFruits = { Name = "Free Fruits", Steps = { "Saw Gift", "Pressed Claim", "Claimed" } },
 }
 
+--[[
+	Economy dashboard: every Cash and Fruits gain (Source) and spend (Sink), with what it was for (its SKU, e.g.
+	"Tree Upgrade", "Animal Income"). Don't rename currencies or SKUs once live: the dashboard keeps history by name.
+	Batched: SKUs that tick in all the time (every second or every bite) are added up and logged once every
+	BatchSeconds per player (and when they leave), so they stay inside Roblox's rate limit (120 + 20 per player a
+	minute, shared by every analytics event).
+]]
+AnalyticsConfig.Economy = {
+	Enabled = true,
+	BatchSeconds = 60,
+	Batched = {
+		["Animal Income"] = true,
+		Watering = true,
+		Feeding = true,
+	},
+}
+
 -- What a client may report (anything else is ignored).
 AnalyticsConfig.Devices = { Phone = true, Tablet = true, PC = true, Console = true }
 AnalyticsConfig.Panels = {

@@ -593,7 +593,7 @@ function AnimalService:collect(player: Player)
 	end
 	self.LastCollect[player] = now
 	stored:Set(0)
-	self.CashService:ManipulatePlayerCash(player, amount, "Addition")
+	self.CashService:ManipulatePlayerCash(player, amount, "Addition", nil, nil, { Type = "Gameplay", Sku = "Animal Income" })
 	self:updateCashButton(player)
 	local plot = self.PlotService:GetPlayerPlot(player)
 	local gui = plot and self.CashButtons[plot]
@@ -633,7 +633,7 @@ function AnimalService:payOut(player: Player)
 		self:updateCashButton(player)
 	else
 		-- Straight into their cash (passive: the HUD just counts it up).
-		self.CashService:ManipulatePlayerCash(player, income, "Addition", nil, true)
+		self.CashService:ManipulatePlayerCash(player, income, "Addition", nil, true, { Type = "Gameplay", Sku = "Animal Income" })
 	end
 
 	local animals = self.DataService:GetValue(player, "Animals")
@@ -672,7 +672,7 @@ function AnimalService:payStoredCash(player: Player)
 	local amount = stored and stored:Get() or 0
 	if amount > 0 then
 		stored:Set(0)
-		self.CashService:ManipulatePlayerCash(player, amount, "Addition", nil, true)
+		self.CashService:ManipulatePlayerCash(player, amount, "Addition", nil, true, { Type = "Gameplay", Sku = "Animal Income" })
 	end
 end
 

@@ -152,6 +152,7 @@ function FeedingService:bite(player: Player, session)
 	end
 	local newFed = if eaten >= room then maxFruits else math.min(fed + eaten * perFruit, maxFruits)
 	self.DataService:GetValueObject(player, "Fruits"):Set(fruits - eaten)
+	knit.GetService("MetricsService"):Economy(player, "Fruits", -eaten, fruits - eaten, "Gameplay", "Feeding")
 	knit.GetService("MetricsService"):AnimalFed(player) -- the end of their Watering funnel
 	self.DataService:GetValueObject(player, "Animals"):Update(function(animals)
 		animals[session.Uid].Fed = newFed

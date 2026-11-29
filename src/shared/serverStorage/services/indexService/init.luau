@@ -28,8 +28,8 @@ function Service:ClaimReward(player, animalId)
 	local nextClaimed = table.clone(claimed)
 	nextClaimed[animalId] = true
 	profile.ClaimedIndexRewards:Set(nextClaimed)
-	self.CashService:ManipulatePlayerCash(player, reward.Cash, "Addition")
-	self.TreeService:RewardFruits(player, reward.Fruits)
+	self.CashService:ManipulatePlayerCash(player, reward.Cash, "Addition", nil, nil, { Type = "Gameplay", Sku = "Index Reward" })
+	self.TreeService:RewardFruits(player, reward.Fruits, { Type = "Gameplay", Sku = "Index Reward" })
 	return { Status = true, Cash = reward.Cash, Fruits = reward.Fruits }
 end
 
@@ -68,8 +68,8 @@ function Service:ClaimZone(player, zoneId)
 	end
 	-- Marked before paying, so a second request finds nothing left.
 	profile.ClaimedIndexRewards:Set(nextClaimed)
-	self.CashService:ManipulatePlayerCash(player, cash, "Addition")
-	self.TreeService:RewardFruits(player, fruits)
+	self.CashService:ManipulatePlayerCash(player, cash, "Addition", nil, nil, { Type = "Gameplay", Sku = "Index Reward" })
+	self.TreeService:RewardFruits(player, fruits, { Type = "Gameplay", Sku = "Index Reward" })
 	return { Status = true, Cash = cash, Fruits = fruits, Count = count }
 end
 

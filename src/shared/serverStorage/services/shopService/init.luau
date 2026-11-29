@@ -74,12 +74,12 @@ function ShopService:getGranters()
 	return {
 		Cash = function(player: Player, grant)
 			local amount = self:scaled(player, grant)
-			self.CashService:ManipulatePlayerCash(player, amount, "Addition")
+			self.CashService:ManipulatePlayerCash(player, amount, "Addition", nil, nil, { Type = "IAP", Sku = "Cash Pack" })
 			return { Type = "Cash", Amount = amount }
 		end,
 		Fruits = function(player: Player, grant)
 			local amount = self:scaled(player, grant)
-			knit.GetService("TreeService"):RewardFruits(player, amount) -- with the big reward effect
+			knit.GetService("TreeService"):RewardFruits(player, amount, { Type = "IAP", Sku = "Fruits Pack" }) -- with the big reward effect
 			return { Type = "Fruits", Amount = amount }
 		end,
 		Health = function(player: Player, grant)

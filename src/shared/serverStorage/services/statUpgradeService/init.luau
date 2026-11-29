@@ -61,7 +61,7 @@ function StatUpgradeService:Upgrade(player: Player, statName: string)
 		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
 
-	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
+	self.CashService:ManipulatePlayerCash(player, -cost, "Addition", nil, nil, { Type = "Shop", Sku = `{statName} Upgrade`, Detail = `Level - {level + 1}` })
 	self:setLevel(player, statName, level + 1)
 	return notificationConfig.Succeeded(self:upgradedText(player, statName, level + 1), "Generic")
 end

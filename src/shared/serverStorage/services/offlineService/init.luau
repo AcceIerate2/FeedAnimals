@@ -40,7 +40,7 @@ function OfflineService:Claim(player: Player)
 	end
 	pending:Set(0)
 	self.DataService:GetValueObject(player, "LastOfflineClaim"):Set(amount)
-	self.CashService:ManipulatePlayerCash(player, amount, "Addition")
+	self.CashService:ManipulatePlayerCash(player, amount, "Addition", nil, nil, { Type = "TimedReward", Sku = "Offline Earnings" })
 	return { Status = true, Amount = amount }
 end
 

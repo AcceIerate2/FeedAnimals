@@ -59,6 +59,8 @@ local MetricsService = knit.CreateService({
 	Prompts = {}, -- [player]: { Session, Id, Source } (their open Robux prompt)
 	Welcome = {}, -- [player]: this visit's Welcome Back session
 	Watering = {}, -- [player]: { Session, Earned } (their latest sit-down)
+	EconomyBatch = {}, -- [player]: { [currency|flow|sku]: entry } (batched economy, logged every BatchSeconds)
+	Balances = {}, -- [player]: { [currency]: their latest balance }
 })
 
 -- Private Methods
@@ -115,6 +117,90 @@ function MetricsService:onboarding(player: Player, step: number, stepName: strin
 	local ok, err = pcall(AnalyticsService.LogOnboardingFunnelStepEvent, AnalyticsService, player, step, stepName, custom)
 	if not ok then
 		warn(`[MetricsService] Onboarding step {step}: {err}`)
+	end
+end
+
+-- Economy -------------------------------------------------------------------------------------------------------------
+function MetricsService:logEconomy(player: Player, entry, balance: number)
+	if isStudio then
+		if config.PrintInStudio then
+			print(`[Metrics] {player.Name}: {entry.Flow.Name} {entry.Amount} {entry.Currency} ({entry.Type} - {entry.Sku}), now {balance}`)
+		end
+		return
+	end
+	local ok, err = pcall(
+		AnalyticsService.LogEconomyEvent,
+		AnalyticsService,
+		player,
+		entry.Flow,
+		entry.Currency,
+		entry.Amount,
+		math.max(balance, 0),
+		entry.Type,
+		entry.Sku,
+		entry.Fields
+	)
+	if not ok then
+		warn(`[MetricsService] Economy {entry.Currency} {entry.Sku}: {err}`)
+	end
+end
+
+-- A Cash or Fruits change: change is signed (gained +, spent -), balance is what they have after it.
+-- transactionType: an Enum.AnalyticsEconomyTransactionType name ("Gameplay", "Shop", "IAP", "TimedReward").
+-- detail: an optional custom field ("Level - 4").
+function MetricsService:Economy(
+	player: Player,
+	currency: string,
+	change: number,
+	balance: number,
+	transactionType: string,
+	sku: string,
+	detail: string?
+)
+	local settings = config.Economy
+	if not config.Enabled or not settings or not settings.Enabled or player.Parent ~= Players then
+		return
+	end
+	if typeof(change) ~= "number" or change == 0 or change ~= change or math.abs(change) == math.huge then
+		return
+	end
+	local balances = self.Balances[player] or {}
+	self.Balances[player] = balances
+	balances[currency] = balance
+
+	local flow = if change > 0 then Enum.AnalyticsEconomyFlowType.Source else Enum.AnalyticsEconomyFlowType.Sink
+	if settings.Batched[sku] then
+		local batch = self.EconomyBatch[player] or {}
+		self.EconomyBatch[player] = batch
+		local key = `{currency}|{flow.Name}|{sku}`
+		local entry = batch[key]
+		if entry then
+			entry.Amount += math.abs(change)
+		else
+			batch[key] = { Currency = currency, Flow = flow, Amount = math.abs(change), Type = transactionType, Sku = sku }
+		end
+		return
+	end
+	self:logEconomy(player, {
+		Currency = currency,
+		Flow = flow,
+		Amount = math.abs(change),
+		Type = transactionType,
+		Sku = sku,
+		Fields = fields(detail),
+	}, balance)
+end
+
+-- Logs a player's batched income and spending (each as one event, with their latest balance).
+function MetricsService:flushEconomy(player: Player)
+	local batch = self.EconomyBatch[player]
+	if not batch then
+		return
+	end
+	self.EconomyBatch[player] = nil
+	local balances = self.Balances[player] or {}
+	for _, entry in batch do
+		self:logEconomy(player, entry, balances[entry.Currency] or 0)
 	end
 end
 
@@ -423,8 +509,18 @@ function MetricsService:KnitStart()
 		end
 	end)
 
+	task.spawn(function()
+		while true do
+			task.wait(config.Economy.BatchSeconds)
+			for player in self.EconomyBatch do
+				self:flushEconomy(player)
+			end
+		end
+	end)
+
 	Players.PlayerRemoving:Connect(function(player: Player)
-		for _, map in { self.Logged, self.Device, self.Reports, self.EggQueue, self.Fights, self.Afforded, self.Prompts, self.Welcome, self.Watering } do
+		self:flushEconomy(player)
+		for _, map in { self.Logged, self.Device, self.Reports, self.EggQueue, self.Fights, self.Afforded, self.Prompts, self.Welcome, self.Watering, self.EconomyBatch, self.Balances } do
 			map[player] = nil
 		end
 	end)

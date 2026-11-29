@@ -108,7 +108,7 @@ function TreeService:Upgrade(player: Player)
 	if not self.CashService:CanAfford(player, cost) then
 		return failed(`Need {notificationConfig.Cash(cost, "Bad")}!`)
 	end
-	self.CashService:ManipulatePlayerCash(player, -cost, "Addition")
+	self.CashService:ManipulatePlayerCash(player, -cost, "Addition", nil, nil, { Type = "Shop", Sku = "Tree Upgrade", Detail = `Level - {nextLevel}` })
 	self:setLevel(player, nextLevel)
 	knit.GetService("MetricsService"):Upgraded(player, "Tree", nextLevel, "Cash")
 	return self:upgraded(nextLevel)
@@ -149,17 +149,22 @@ function TreeService:GetFruits(player: Player): number
 	return total
 end
 
-function TreeService:AddFruits(player: Player, amount: number)
+-- reason: what they were for, for the Economy dashboard (CashService's Reason); without one it isn't logged.
+function TreeService:AddFruits(player: Player, amount: number, reason: { Type: string, Sku: string }?)
 	if amount > 0 then
-		self.DataService:GetValueObject(player, "Fruits"):Set(self:GetFruits(player) + amount)
+		local total = self:GetFruits(player) + amount
+		self.DataService:GetValueObject(player, "Fruits"):Set(total)
+		if reason then
+			knit.GetService("MetricsService"):Economy(player, "Fruits", amount, total, reason.Type, reason.Sku)
+		end
 	end
 end
 
 -- Fruits they claimed as a reward (index rewards): added, with the big reward effect on their
 -- screen (TreeController), like collecting cash.
-function TreeService:RewardFruits(player: Player, amount: number)
+function TreeService:RewardFruits(player: Player, amount: number, reason: { Type: string, Sku: string }?)
 	if amount > 0 then
-		self:AddFruits(player, amount)
+		self:AddFruits(player, amount, reason)
 		self.Client.FruitsRewarded:Fire(player, amount)
 	end
 end
@@ -539,7 +544,7 @@ function TreeService:payWaterers(deltaTime: number)
 			local amount = math.floor(exact)
 			boost.Carry = exact - amount
 			if amount > 0 then
-				self:AddFruits(player, amount)
+				self:AddFruits(player, amount, { Type = "Gameplay", Sku = "Watering" })
 				knit.GetService("MetricsService"):WateringEarned(player)
 				self.Client.Harvested:Fire(player, amount, multiplier > 1)
 			end
