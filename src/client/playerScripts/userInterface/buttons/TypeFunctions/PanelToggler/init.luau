@@ -130,8 +130,13 @@ local function animate(panel: GuiObject, isClosing: boolean, silent: boolean?)
 	activeTweens[panel] = tween
 
 	tween:Play()
-	tween.Completed:Once(function()
+	tween.Completed:Once(function(playbackState: Enum.PlaybackState)
 		tween:Destroy()
+		-- Cancelled (it was reopened or closed again mid-slide) or replaced: the newer slide owns the panel now.
+		-- (Completed fires on Cancel too, and later, so without this a quick out-and-back-in hid the open panel.)
+		if playbackState ~= Enum.PlaybackState.Completed or activeTweens[panel] ~= tween then
+			return
+		end
 		activeTweens[panel] = nil
 
 		if isClosing then
