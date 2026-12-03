@@ -33,7 +33,7 @@ return {
 		BonusHealth = 0, -- max health added for good by Health packs (Robux), on top of their Health level
 		StarterPackBought = false, -- the one-time Starter Pack
 		FreeGiftClaimed = false, -- the once-only Free Fruits for group members (freeGiftConfig)
-		FirstPlayed = 0, -- unix time they first joined (the Starter Pack shows for their first shopConfig WindowHours)
+		FirstPlayed = 0, -- unix time they first joined
 		ShopEggPity = 0, -- Lava Eggs hatched in a row without a Lucky animal (mysteryEggsConfig Pity) -- the x2 Fruit boost (Robux) runs until this unix time; it keeps counting down while they're away
 		PendingOfflineCash = 0, -- cash their animals earned while they were away, waiting on the Welcome Back panel
 		PendingOfflineFruits = 0, -- (old) offline Fruits from before offline earnings were cash: handed over on join

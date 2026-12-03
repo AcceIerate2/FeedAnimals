@@ -599,7 +599,8 @@ function BossController:setupEgg(egg: Instance)
 	rarityLabel.Text = rarity
 	rarityLabel.TextColor3 = rarityColors[rarity] or rarityColors.Common
 	local nameLabel = makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3))
-	nameLabel.Text = egg:GetAttribute("EggName") or "Egg"
+	nameLabel.RichText = true -- (its mutation's word in its colour)
+	nameLabel.Text = animalsConfig.PaintMutation(egg:GetAttribute("EggName") or "Egg")
 	-- Its weight, which it keeps when it's picked up.
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
 		animalsConfig.WeightText(

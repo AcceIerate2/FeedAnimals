@@ -175,7 +175,7 @@ function FeedingService:bite(player: Player, session)
 	if newFed >= maxFruits then
 		task.spawn(knit.GetService("BadgeService").Award, knit.GetService("BadgeService"), player, "FullyFed")
 		self:Stop(player, notification(
-			`{notificationConfig.Rarity(animalsConfig.DisplayName(saved.Animal, saved.Mutation), rarityOf(saved))} {notificationConfig.Good("Fully Fed")}!`,
+			`{notificationConfig.Rarity(animalsConfig.RichName(saved.Animal, saved.Mutation), rarityOf(saved))} {notificationConfig.Good("Fully Fed")}!`,
 			feedingConfig.FullSound
 		))
 	end

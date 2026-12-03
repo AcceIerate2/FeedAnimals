@@ -207,9 +207,19 @@ function EggController:setupWorldEgg(egg: Instance)
 	local rarityLabel = makeText("Rarity", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.25))
 	rarityLabel.Text = rarity
 	rarityLabel.TextColor3 = rarityColors[rarity] or rarityColors.Common
-	makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3)).Text = egg:GetAttribute(
-			"EggName"
-		) :: string? or "Egg"
+	local nameLabel = makeText("EggName", gui, UDim2.fromScale(0, 0.25), UDim2.fromScale(1, 0.3))
+	nameLabel.RichText = true -- (its mutation's word in its colour)
+	-- An event that turns it (EventMutation) renames it too ("Toxic Parrot").
+	local function showName()
+		local eggData = eggsConfig.Eggs[egg:GetAttribute("EggId") or ""]
+		local turned = egg:GetAttribute("EventMutation") :: string?
+		local name = if turned and eggData and eggData.Animal
+			then animalsConfig.DisplayName(eggData.Animal, turned)
+			else tostring(egg:GetAttribute("EggName") or "Egg")
+		nameLabel.Text = animalsConfig.PaintMutation(name)
+	end
+	showName()
+	egg:GetAttributeChangedSignal("EventMutation"):Connect(showName)
 	-- Its weight (rolled when it was dropped), which its animal will have too.
 	makeText("Weight", gui, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.2)).Text =
 		eggsConfig.WeightText(egg:GetAttribute("EggId") or "", egg:GetAttribute("Weight") :: number?)
@@ -768,7 +778,7 @@ function EggController:revealAnimal(eggId: string)
 		return
 	end
 	self.NotificationController:Push(
-		notificationConfig.Make(`Hatched {notificationConfig.Rarity(`{egg.Rarity} {egg.Name}`, egg.Rarity)}!`, "Accept")
+		notificationConfig.Make(`Hatched {notificationConfig.Rarity(`{egg.Rarity} {animalsConfig.PaintMutation(egg.Name)}`, egg.Rarity)}!`, "Accept")
 	)
 end
 

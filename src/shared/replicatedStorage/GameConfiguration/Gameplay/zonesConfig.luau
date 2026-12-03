@@ -273,8 +273,10 @@ ZonesConfig.DisappearDelay = 0.1
 -- time the purchase goes through, it pays out cash instead (monetizationService productIds).
 ZonesConfig.BossSkip = {
 	Tiers = {
-		{ Zones = { "Zone1" }, ProductId = 3737971778, DisplayPrice = 3 },
-		{ Zones = { "Zone2", "Zone3" }, ProductId = 3737971786, DisplayPrice = 9 },
+		-- Zones 1-3 have no Skip (their bosses are back in a minute or less). These two tiers are kept, with no zones,
+		-- only so a purchase still in flight from before is handled (it pays cash).
+		{ Zones = {}, ProductId = 3737971778, DisplayPrice = 3 },
+		{ Zones = {}, ProductId = 3737971786, DisplayPrice = 9 },
 		{ Zones = { "Zone4", "Zone5" }, ProductId = 3737971790, DisplayPrice = 19 },
 		{ Zones = { "Zone6", "Zone7" }, ProductId = 3737971796, DisplayPrice = 39 },
 		{ Zones = { "Zone8", "Zone9" }, ProductId = 3737971800, DisplayPrice = 79 },

@@ -201,17 +201,13 @@ function ShopController:liveAmounts(offers: ScrollingFrame)
 	end)
 end
 
--- The Starter Pack card shows only while it's on offer to you (your first days, until bought), with a countdown on
--- its ONE TIME badge; gone for good after.
+-- The Starter Pack card shows until you buy it; gone for good after.
 function ShopController:watchStarterPack(offers: ScrollingFrame)
 	local card = offers:FindFirstChild("StarterPack")
 	if not card then
 		return
 	end
-	local offer = card:FindFirstChild("Offer")
-	local badge = offer and offer:FindFirstChild("Limited")
-	local badgeLabel = badge and badge:FindFirstChild("Label")
-	local state: { Available: boolean?, EndsAt: number? } = { Available = false }
+	local state: { Available: boolean? } = { Available = false }
 	local function refresh()
 		local ok, result = self.ShopService:GetStarterPack():await()
 		if ok and typeof(result) == "table" then
@@ -224,19 +220,6 @@ function ShopController:watchStarterPack(offers: ScrollingFrame)
 	self.ShopService.Purchased:Connect(function(offerId: string)
 		if offerId == "StarterPack" then
 			refresh()
-		end
-	end)
-	task.spawn(function()
-		while card.Parent do
-			if state.Available and badgeLabel then
-				local left = math.max((state.EndsAt or 0) - workspace:GetServerTimeNow(), 0)
-				if left <= 0 then
-					card.Visible = false
-				end
-				local days, hours, minutes = left // 86400, (left % 86400) // 3600, (left % 3600) // 60
-				badgeLabel.Text = if days >= 1 then `ENDS {days}d {hours}h` else string.format("ENDS %d:%02d", hours, minutes)
-			end
-			task.wait(1)
 		end
 	end)
 end
@@ -946,7 +929,7 @@ local function starterItemLines(grant): { Title: string, Middle: string, MiddleC
 		end
 		local mutation = grant.Mutation or "Normal"
 		local mutationInfo = animalsConfig.Mutations[mutation]
-		local name = animalsConfig.DisplayName(grant.Animal, mutation)
+		local name = animalsConfig.RichName(grant.Animal, mutation)
 		-- Each word in its own colour (rich text): the mutation in its colour, the rarity in its.
 		local rarityColor = rarityColors[animal.Rarity] or white
 		local rarityText = `<font color="#{rarityColor:ToHex()}">{animal.Rarity}</font>`
@@ -1032,6 +1015,7 @@ function ShopController:animateStarterItems(offers: ScrollingFrame)
 			TweenService:Create(scale, pop, { Scale = settings.Scale }):Play()
 			TweenService:Create(icon, pop, { Position = rest - UDim2.fromScale(0, settings.Lift) }):Play()
 			if tip and lines then
+				tip.AnimalName.RichText = true
 				tip.AnimalName.Text = lines.Title
 				tip.Rarity.RichText = true
 				tip.Rarity.Text = lines.Middle

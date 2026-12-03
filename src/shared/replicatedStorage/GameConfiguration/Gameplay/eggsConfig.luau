@@ -90,9 +90,6 @@ end
 EggsConfig.Spacing = 0.3 -- studs kept clear between placed eggs' sides (just enough that their prompts don't stack)
 EggsConfig.EdgeMargin = 0.5 -- studs eggs keep from the plot's fences
 EggsConfig.PreviewTransparency = 0.5 -- the see-through egg showing where it'll go while you hold one
--- On a touch screen: the first tap shows that see-through egg there; tapping again within this many studs of it
--- places it (anywhere else just moves it).
-EggsConfig.TapAgainDistance = 4
 -- Where it can't go, that see-through egg is tinted this colour (a Highlight: Fill is how see-through the tint is).
 EggsConfig.PreviewBlocked = { Color = Color3.fromRGB(255, 60, 60), Fill = 0.35 }
 -- Like ClimbForAnimals: a placed egg goes down at its own size and grows over its countdown to Multiplier times

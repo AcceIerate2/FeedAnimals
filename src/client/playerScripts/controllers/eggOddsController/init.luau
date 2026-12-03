@@ -56,6 +56,7 @@ function EggOddsController:addRow(name: string, left: string, right: string, col
 	row.Name = "Odds"
 	self.Order += 1
 	row.LayoutOrder = self.Order
+	row.ItemName.RichText = true -- (a mutation's word in its colour)
 	row.ItemName.Text = name
 	row.Left.Text = left
 	row.Right.Text = right
@@ -77,7 +78,7 @@ function EggOddsController:build()
 			if animalsConfig.Mutations[mutation].Chance <= 0 then
 				continue -- (never rolled: Toxic only comes from the Hacker event)
 			end
-			local row = self:addRow(animalsConfig.DisplayName(entry.Animal, mutation), "", "", color)
+			local row = self:addRow(animalsConfig.RichName(entry.Animal, mutation), "", "", color)
 			table.insert(self.Outcomes, { Row = row, Index = index, Mutation = mutation })
 		end
 	end

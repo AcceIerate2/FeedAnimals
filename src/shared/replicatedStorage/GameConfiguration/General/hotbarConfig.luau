@@ -37,11 +37,16 @@ HotbarConfig.Label = {
 -- the Hud, so the opened inventory covers it). Text per how they're playing; no text: not shown.
 HotbarConfig.PlaceHint = {
 	Text = {
-		Touch = "Tap Twice To Place", -- only phones need telling (a click or R2 places straight away)
-		TouchAgain = "Tap Again To Place", -- once the first tap has put the preview out
+		Touch = "Drag To Move, Tap To Place", -- only phones need telling (a click or R2 places straight away)
 	},
 	Gap = 0.02, -- above the hotbar's top (share of the screen's height)
 	FadeTime = 0.2,
+}
+
+-- Putting an egg or animal down on a touch screen: dragging a finger across the world moves its see-through preview
+-- under the finger (once it's gone StartPixels, so a tap never moves it), and a tap places it right where it's tapped.
+HotbarConfig.TouchDrag = {
+	StartPixels = 10,
 }
 
 return HotbarConfig

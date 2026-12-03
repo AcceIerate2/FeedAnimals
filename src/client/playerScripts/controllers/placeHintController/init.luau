@@ -1,7 +1,6 @@
 -- Roblox Services
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -37,7 +36,7 @@ end
 
 -->
 -- While an egg or animal is in your hand, a small hint (StarterGui.Hud.PlaceHint) sits just above the hotbar saying
--- how to put it down: on a touch screen, tap twice (once to see it, again to place). It's in the Hud, under Satchel's
+-- how to put it down: on a touch screen, drag to move it and tap to place. It's in the Hud, under Satchel's
 -- ScreenGui, so the opened inventory covers it.
 local PlaceHintController = knit.CreateController({
 	Name = "PlaceHintController",
@@ -81,19 +80,13 @@ function PlaceHintController:place(label: TextLabel)
 	label.Position = UDim2.fromScale(0.5, (top - screen.AbsolutePosition.Y) / screen.AbsoluteSize.Y - config.Gap)
 end
 
--- Whether a tap has stood the preview somewhere (EggPlacementController / AnimalController keep where).
-function PlaceHintController:previewOut(): boolean
-	return self.EggPlacementController.TouchPointed ~= nil or self.AnimalController.TouchSpot ~= nil
-end
-
 function PlaceHintController:refresh()
 	local label = self:label()
 	if not label then
 		return
 	end
 	local kind = inputKind()
-	-- Once a tap has put the preview out, the next one places it.
-	local text = if kind == "Touch" and self:previewOut() then config.Text.TouchAgain else config.Text[kind]
+	local text = config.Text[kind]
 	local show = self.Held ~= nil and text ~= nil
 	if show then
 		label.Text = text
@@ -152,21 +145,7 @@ function PlaceHintController:watchCharacter(character: Model)
 end
 
 -- LifeCycle
-function PlaceHintController:KnitInit()
-	self.EggPlacementController = knit.GetController("EggPlacementController")
-	self.AnimalController = knit.GetController("AnimalController")
-end
-
 function PlaceHintController:KnitStart()
-	-- The preview comes and goes with taps (theirs to handle): checked each frame while something's in hand.
-	local wasOut = false
-	RunService.Heartbeat:Connect(function()
-		local out = self.Held ~= nil and self:previewOut()
-		if out ~= wasOut then
-			wasOut = out
-			self:refresh()
-		end
-	end)
 	player.CharacterAdded:Connect(function(character)
 		self.Shown = false -- (the Hud is made fresh)
 		self:watchCharacter(character)

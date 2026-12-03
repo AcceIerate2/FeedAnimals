@@ -164,7 +164,8 @@ function HotbarController:dress(slot: GuiObject, tool: Instance?)
 	nameLabel.RichText = true
 	-- An animal's name has how fed it is after it ("Bunny 42%").
 	local function showName()
-		nameLabel.Text = if animalId then `{tool.Name} {feedingConfig.FedText(tool:GetAttribute("Fullness") :: number?)}` else tool.Name
+		local name = animalsConfig.PaintMutation(tool.Name) -- (its mutation's word in its colour)
+		nameLabel.Text = if animalId then `{name} {feedingConfig.FedText(tool:GetAttribute("Fullness") :: number?)}` else name
 	end
 	showName()
 	table.insert(dressed.Connections, tool:GetPropertyChangedSignal("Name"):Connect(showName))

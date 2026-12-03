@@ -8,6 +8,7 @@ local Signal = require(ReplicatedStorage.src.Packages.Signal)
 local knit = require(ReplicatedStorage.src.Packages.knit)
 
 -- Config
+local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local carryConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.carryConfig)
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
@@ -78,7 +79,7 @@ function CarryService:DropOne(player: Player): boolean
 	self:refresh(player)
 	local config = self.EggService.Config.Eggs[entry.EggId]
 	self.Client.Notify:Fire(player, notification(
-		`{notificationConfig.Rarity(`{config.Name} Egg`, config.Rarity)} {notificationConfig.Bad("Dropped")}!`,
+		`{notificationConfig.Rarity(animalsConfig.PaintMutation(`{config.Name} Egg`), config.Rarity)} {notificationConfig.Bad("Dropped")}!`,
 		"Generic"
 	))
 	return true
@@ -116,7 +117,7 @@ function CarryService:PickUp(player: Player, egg: BasePart, eggId: string, weigh
 
 	local config = self.EggService.Config.Eggs[eggId]
 	self.Client.Notify:Fire(player, notification(
-		`{notificationConfig.Rarity(`{config.Name} Egg`, config.Rarity)} Grabbed! {notificationConfig.Highlight(`x{#carried}`)}`,
+		`{notificationConfig.Rarity(animalsConfig.PaintMutation(`{config.Name} Egg`), config.Rarity)} Grabbed! {notificationConfig.Highlight(`x{#carried}`)}`,
 		"Accept"
 	))
 	return true
@@ -229,7 +230,7 @@ function CarryService:deliver(player: Player)
 
 	local lastEgg = self.EggService.Config.Eggs[last.EggId]
 	if #carried == 1 then
-		self.Client.Notify:Fire(player, notification(`{notificationConfig.Rarity(`{lastEgg.Name} Egg`, lastEgg.Rarity)} {notificationConfig.Good("Secured")}!`, "Accept", { Layer = homeSound() }))
+		self.Client.Notify:Fire(player, notification(`{notificationConfig.Rarity(animalsConfig.PaintMutation(`{lastEgg.Name} Egg`), lastEgg.Rarity)} {notificationConfig.Good("Secured")}!`, "Accept", { Layer = homeSound() }))
 	else
 		self.Client.Notify:Fire(player, notification(`{notificationConfig.Highlight(eggs(#carried))} {notificationConfig.Good("Secured")}!`, "Accept", { Layer = homeSound() }))
 	end

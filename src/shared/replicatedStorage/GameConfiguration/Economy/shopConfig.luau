@@ -115,8 +115,7 @@ ShopConfig.Eggs = {
 }
 ShopConfig.EggPity = lava.Pity
 
--- One-time offers. The Starter Pack shows for each player's first WindowHours of play, then is gone for good (and
--- once bought, never shows again): "ONE TIME!" + a countdown on its card.
+-- One-time offers. The Starter Pack shows until it's bought, then never again ("ONE TIME!" on its card).
 ShopConfig.Packs = {
 	{
 		Id = "StarterPack",
@@ -124,7 +123,6 @@ ShopConfig.Packs = {
 		ProductId = 3734146295,
 		DisplayPrice = 49,
 		OneTime = true, -- granted once: bought again (a second device, a stale prompt), it pays CashEquivalent instead
-		WindowHours = 72,
 		-- Balanced to make the first hour feel great without skipping zones: $1M (an early tree or plot upgrade
 		-- straight away); a Gold Turtle earns ~$5.4K/s, about 3x the best Zone 1 animal, strong through Zones 1-2 and
 		-- ordinary by 3-4; the Shovel (weapon 4, normally $400K) kills the first bosses fast; the permanent x2 Fruits (Fruit Boost level 1).

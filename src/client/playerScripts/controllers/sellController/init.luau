@@ -140,7 +140,7 @@ function SellController:makeCard(entry): GuiObject
 	card:SetAttribute("Value", entry.Value)
 	card:SetAttribute("EggId", if egg then entry.Id else nil)
 	card:SetAttribute("Weight", entry.Weight or 1)
-	local displayName = animalsConfig.DisplayName(animalId, mutation)
+	local displayName = animalsConfig.RichName(animalId, mutation)
 	-- An animal's name has how fed it is after it ("Bunny 42% (1.00 kg)").
 	local name = if egg then `{displayName} Egg` else `{displayName} {feedingConfig.FedText(entry.Fullness)}`
 	card.Weight.RichText = true

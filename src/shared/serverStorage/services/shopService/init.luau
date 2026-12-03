@@ -26,7 +26,7 @@ local ShopService = knit.CreateService({
 })
 
 -- Public Methods
--- Whether the Starter Pack is still on offer to them, and when its window closes (unix time).
+-- Whether the Starter Pack is still on offer to them (until they buy it).
 function ShopService.Client:GetStarterPack(player: Player)
 	return self.Server:GetStarterPack(player)
 end
@@ -36,10 +36,9 @@ function ShopService:GetStarterPack(player: Player)
 	if not pack or not self.DataService:GetProfile(player) then
 		return { Available = false }
 	end
-	local firstPlayed = self:firstPlayed(player)
-	local endsAt = firstPlayed + (pack.WindowHours or 72) * 3600
+	self:firstPlayed(player) -- (still recorded)
 	local bought = self.DataService:GetValue(player, "StarterPackBought") == true
-	return { Available = not bought and os.time() < endsAt, EndsAt = endsAt }
+	return { Available = not bought }
 end
 
 -- Private Methods

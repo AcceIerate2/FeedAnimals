@@ -19,6 +19,7 @@ local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.ga
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
 local soundHandler = require(ReplicatedStorage.src.utility.soundHandler)
 local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
+local touchDrag = require(ReplicatedStorage.src.utility.touchDrag)
 
 -- Config
 local animalEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.animalEffectsConfig)
@@ -41,20 +42,9 @@ local collectEffect = animalEffectsConfig.CollectEffect
 local infoLabel = animalEffectsConfig.InfoLabel
 
 -- Helper Functions
-local function colorHex(color: Color3): string
-	return string.format("#%02X%02X%02X", color.R * 255, color.G * 255, color.B * 255)
-end
-
 -- "Bear", or "<gold>Gold</gold> Bear" with its mutation in the mutation's colour (rich text).
 local function richName(animalId: string, mutation: string?): string
-	local animal = animalsConfig.Animals[animalId]
-	local key = animalsConfig.MutationOf(mutation)
-	local prefix = animalsConfig.Mutations[key]
-	local name = if animal then animal.Name else animalId
-	if prefix.Name == "" then
-		return name
-	end
-	return `<font color="{colorHex(prefix.Color)}">{prefix.Name}</font> {name}`
+	return animalsConfig.RichName(animalId, mutation)
 end
 
 -- Its name and how fed it is ("Gold Bunny 42%"), from a plot animal's attributes.
@@ -108,7 +98,7 @@ function AnimalController:SetActive(uid: string, active: boolean, spot: Vector3?
 	self.AnimalService:SetActive(uid, active, spot):andThen(function(response)
 		if respond(self.NotificationController, response) and active and animal then
 			self.NotificationController:Push(notificationConfig.Make(
-				`{notificationConfig.Rarity(animalsConfig.DisplayName(saved.Animal, saved.Mutation), animal.Rarity)} Placed!`,
+				`{notificationConfig.Rarity(animalsConfig.RichName(saved.Animal, saved.Mutation), animal.Rarity)} Placed!`,
 				"Generic"
 			))
 		end
@@ -729,7 +719,7 @@ function AnimalController:playCollect(touchPart: BasePart)
 	end)
 end
 
--- On a touch screen there's no pointer: the animal goes where they tap.
+-- On a touch screen there's no pointer: the preview follows a dragging finger, and the animal goes where they tap.
 local function usingTouch(): boolean
 	return UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 end
@@ -890,18 +880,15 @@ function AnimalController:KnitStart()
 		if processed or not tool or tool.Parent ~= player.Character then
 			return
 		end
-		-- First tap: the preview stands there. Tapping it again (within TapAgainDistance) puts it out; anywhere else
-		-- on the plot just moves it.
-		local spot = self:pointerSpot(position)
-		local shown = self.TouchSpot
-		if spot and shown and ((spot - shown) * Vector3.new(1, 0, 1)).Magnitude <= animalsConfig.PlacementPreview.TapAgainDistance then
-			self.TouchSpot = nil
-			self:placeHeld(tool, shown)
-		elseif spot then
-			self.TouchSpot = spot
-		else
-			self.TouchSpot = nil
-			self:placeHeld(tool, nil) -- off their plot: says so
+		-- A tap puts it out right where it lands (off their plot: says so).
+		self.TouchSpot = nil
+		self:placeHeld(tool, self:pointerSpot(position))
+	end)
+	-- Dragging a finger across the world moves the preview under it (it stays where it's left).
+	touchDrag(function(position: Vector2)
+		local tool = self.Preview and self.Preview.Tool
+		if tool and tool.Parent == player.Character then
+			self.TouchSpot = self:pointerSpot(position)
 		end
 	end)
 	if player.Character then

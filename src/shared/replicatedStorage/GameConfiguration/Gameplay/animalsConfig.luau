@@ -173,9 +173,9 @@ AnimalsConfig.CashButton = {
 AnimalsConfig.ToolScale = 1 -- how big an animal is when it's held, as a share of how big it is on the plot (like ClimbForAnimals: the same)
 AnimalsConfig.HoldGap = 0.25 -- studs between your hand and the bottom of a held animal or egg (it sits on your hand)
 -- Holding an animal shows a see-through copy of it where it'll go on your plot (where you point, at its size).
--- The see-through animal showing where it'll go while you hold one. On a touch screen the first tap shows it there;
--- tapping again within TapAgainDistance studs of it puts it out (anywhere else just moves it).
-AnimalsConfig.PlacementPreview = { Transparency = 0.5, TapAgainDistance = 4 }
+-- The see-through animal showing where it'll go while you hold one. On a touch screen dragging moves it and a tap puts
+-- it out where it's tapped (hotbarConfig.TouchDrag).
+AnimalsConfig.PlacementPreview = { Transparency = 0.5 }
 
 --[[
 	Size (saved as each egg's and animal's Weight): every egg rolls its own when the boss drops it, like
@@ -309,6 +309,24 @@ function AnimalsConfig.DisplayName(animalId: string, mutation: string?): string
 	local prefix = AnimalsConfig.Mutations[AnimalsConfig.MutationOf(mutation)].Name
 	local name = if animal then animal.Name else animalId
 	return if prefix ~= "" then `{prefix} {name}` else name
+end
+
+-- Any name that starts with a mutation's word ("Gold Bear", "Toxic Parrot Egg"): that word in its mutation's colour
+-- (rich text: the label needs RichText on; the rest keeps the label's or the surrounding font's colour).
+function AnimalsConfig.PaintMutation(text: string): string
+	for _, key in AnimalsConfig.MutationOrder do
+		local mutation = AnimalsConfig.Mutations[key]
+		local word = mutation.Name
+		if word ~= "" and text:sub(1, #word + 1) == `{word} ` then
+			return `<font color="#{mutation.Color:ToHex()}">{word}</font>{text:sub(#word + 1)}`
+		end
+	end
+	return text
+end
+
+-- "Bear", "Gold Bear" with "Gold" in its colour (rich text).
+function AnimalsConfig.RichName(animalId: string, mutation: string?): string
+	return AnimalsConfig.PaintMutation(AnimalsConfig.DisplayName(animalId, mutation))
 end
 
 -- Its model (ReplicatedStorage.Assets.Animals.<mutation>, or the Normal one if that mutation has none).

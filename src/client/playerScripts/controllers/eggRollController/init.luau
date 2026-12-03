@@ -169,12 +169,11 @@ function EggRollController:show(pack, packId: string, result, ground: Vector3, o
 			if gui then
 				local animal = animalsConfig.Animals[sequence[step]]
 				local color = rarityColors[animal.Rarity] or rarityColors.Common
-				gui.AnimalName.Text = if landed then animalsConfig.DisplayName(result.Animal, result.Mutation) else animal.Name
+				gui.AnimalName.RichText = true -- (its mutation's word in its colour)
+				gui.AnimalName.Text = if landed then animalsConfig.RichName(result.Animal, result.Mutation) else animal.Name
 				gui.Rarity.Text = animal.Rarity
 				gui.Rarity.TextColor3 = color
-				gui.AnimalName.TextColor3 = if landed and result.Mutation ~= "Normal"
-					then animalsConfig.Mutations[result.Mutation].Color
-					else Color3.new(1, 1, 1)
+				gui.AnimalName.TextColor3 = Color3.new(1, 1, 1)
 			end
 			local pitch = look.TickPitch.Min + (look.TickPitch.Max - look.TickPitch.Min) * step / #sequence
 			play(if landed then look.LandSound else look.TickSound, ground, if landed then 1 else pitch)

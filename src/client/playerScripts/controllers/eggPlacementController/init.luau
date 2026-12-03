@@ -13,6 +13,7 @@ local PlotArea = require(ReplicatedStorage.src.utility.plotArea)
 local GamepadAim = require(ReplicatedStorage.src.utility.gamepadAim)
 local gamepadConfig = require(ReplicatedStorage.src.GameConfiguration.General.gamepadConfig)
 local TypeCheck = require(ReplicatedStorage.src.utility.TypeCheck)
+local touchDrag = require(ReplicatedStorage.src.utility.touchDrag)
 
 -- Config
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
@@ -23,7 +24,7 @@ local player = Players.LocalPlayer
 local maxRayDistance = 400
 
 -- Helper Functions
--- On a touch screen there's no pointer to follow: the preview stands where they tap, and tapping it again places it.
+-- On a touch screen there's no pointer to follow: the preview follows a dragging finger, and a tap places it.
 local function usingTouch(): boolean
 	return UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 end
@@ -32,14 +33,14 @@ end
 -- Holding an egg shows a see-through copy of it where you point on your plot's floor; clicking plants it there for
 -- EggService to grow. Pointing off your plot shows nothing and plants nothing. It goes right where you point (no
 -- snapping): where there's no room (too close to another egg or the fence) the preview is tinted red and clicking says
--- so. On a touch screen the first tap shows it there, and tapping it again places it (eggsConfig.TapAgainDistance).
+-- so. On a touch screen dragging a finger moves it, and a tap places it where it's tapped (hotbarConfig.TouchDrag).
 local EggPlacementController = knit.CreateController({
 	Name = "EggPlacementController",
 	Tool = nil, -- the egg tool in hand
 	Ghost = nil,
 	Spot = nil, -- where the egg would go, if it can
 	OnPlot = false, -- whether the pointer's on their plot's floor at all
-	TouchPointed = nil, -- on a touch screen: where they last tapped (the preview stands there)
+	TouchPointed = nil, -- on a touch screen: where they last dragged it (the preview stands there)
 })
 
 -- Private Methods
@@ -196,22 +197,18 @@ function EggPlacementController:startPlacing(tool: Tool)
 		if processed or not area then
 			return
 		end
-		-- First tap: the preview stands there. Tapping it again (within TapAgainDistance) places it; anywhere else on
-		-- the plot just moves it.
-		local pointed = self:pointerSpot(area, position)
-		local spot = self:check(plot, area, pointed)
-		if not spot then
-			self.TouchPointed = nil
-			self:place(nil, false) -- off their plot: says so
-			return
+		-- A tap places it right where it lands (off their plot, or no room there: says so).
+		local spot, ok = self:check(plot, area, self:pointerSpot(area, position))
+		self.TouchPointed = nil
+		self:place(if ok then spot else nil, spot ~= nil)
+	end)
+	-- Dragging a finger across the world moves the preview under it (it stays where it's left).
+	self.StopDrag = touchDrag(function(position: Vector2)
+		local plot = self.PlotController:GetPlot()
+		local area = plot and PlotArea.Get(plot)
+		if area then
+			self.TouchPointed = self:pointerSpot(area, position)
 		end
-		local shown, shownOk = self:check(plot, area, self.TouchPointed)
-		if shown and ((spot - shown) * Vector3.new(1, 0, 1)).Magnitude <= eggsConfig.TapAgainDistance then
-			self.TouchPointed = nil
-			self:place(if shownOk then shown else nil, true)
-			return
-		end
-		self.TouchPointed = pointed
 	end)
 	self.UpdateConnection = RunService.RenderStepped:Connect(function()
 		self:update()
@@ -224,6 +221,10 @@ function EggPlacementController:stopPlacing()
 			self[key]:Disconnect()
 			self[key] = nil
 		end
+	end
+	if self.StopDrag then
+		self.StopDrag()
+		self.StopDrag = nil
 	end
 	if self.Ghost then
 		self.Ghost:Destroy()
