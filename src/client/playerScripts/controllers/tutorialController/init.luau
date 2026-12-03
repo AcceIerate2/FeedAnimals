@@ -359,8 +359,38 @@ function TutorialController:beamTarget(step): BasePart?
 	if kind == "Home" then
 		return spawnPart
 	elseif kind == "PlacedEgg" then
+		-- The egg that'll be ready first (not one hatching). None once they've hatched it: not while it shakes, nor
+		-- once it's gone and its animal's on the way (it's the hatch step: no egg left means it's hatched).
+		-- Once they've hatched one this step, none (not another egg): its animal's on the way, which ends the step.
 		local placed = plot:FindFirstChild("PlacedEggs")
-		return partOf(placed and placed:FindFirstChildWhichIsA("BasePart")) or spawnPart
+		if self.HatchedStep ~= step then
+			for _, egg in if placed then placed:GetChildren() else {} do
+				if egg:IsA("BasePart") and egg:GetAttribute("Hatching") then
+					self.HatchedStep = step
+				end
+			end
+		end
+		if self.HatchedStep == step then
+			return nil
+		end
+		-- One that's ready now wins (the nearest, if there are a few); else the one that finishes soonest.
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local now = workspace:GetServerTimeNow()
+		local best, bestKey = nil, nil
+		for _, egg in if placed then placed:GetChildren() else {} do
+			if egg:IsA("BasePart") and not egg:GetAttribute("Hatching") then
+				local readyAt = egg:GetAttribute("ReadyAt")
+				readyAt = if typeof(readyAt) == "number" then readyAt else math.huge
+				local key = if readyAt <= now
+					then (if root and root:IsA("BasePart") then (egg.Position - root.Position).Magnitude else 0) - 1e12
+					else readyAt
+				if not bestKey or key < bestKey then
+					best, bestKey = egg, key
+				end
+			end
+		end
+		return best
 	elseif kind == "TreeChair" then
 		local chair = plot:FindFirstChild("TreeChair")
 		return partOf(chair and (chair:FindFirstChildWhichIsA("Seat", true) or chair)) or spawnPart
@@ -532,7 +562,8 @@ function TutorialController:update()
 	local hud = player.PlayerGui:FindFirstChild("Hud")
 	local bossBar = hud and hud:FindFirstChild("BossBar")
 	local atBoss = bossBar ~= nil and bossBar.Visible
-	self.Text.Visible = self.Phase ~= nil and not self:panelOpen() and not atBoss
+	-- (and once they've hatched their egg, till the next step: its animal's on the way)
+	self.Text.Visible = self.Phase ~= nil and not self:panelOpen() and not atBoss and self.HatchedStep ~= step
 	if self.Phase == "Objective" then
 		self.Text.Text = self:objectiveText(step)
 	end

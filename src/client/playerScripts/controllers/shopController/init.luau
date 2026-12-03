@@ -613,6 +613,7 @@ function ShopController:KnitStart()
 		self:floatEgg(offers, "StarterPack", "ChestArt", "ChestShadow")
 		self:animateStarterItems(offers)
 		self:animateCurrencyTiles(offers)
+		self:clickAgainToBuy(offers)
 		self:scrollToTopOnOpen(offers)
 	end)
 end
@@ -724,6 +725,213 @@ function ShopController:animateCurrencyTiles(offers: ScrollingFrame)
 	end)
 end
 
+-- Click again to buy (shopConfig.ClickAgain): the first tap on a Cash, Fruits or Health tile (not its price button)
+-- highlights it and pops the "CLICK AGAIN TO BUY!" badge just above where you tapped; a second tap on that tile buys
+-- it (the badge is a Frame, so taps on it go through to the tile). The badge pops in when it shows and out when it
+-- hides, and it lives on the shop panel (not in the scrolling list), so it's never cut off at the edges.
+function ShopController:clickAgainToBuy(offers: ScrollingFrame)
+	local settings = shopConfig.ClickAgain
+	local panel = offers.Parent :: GuiObject
+	local badge = panel:FindFirstChild("ClickAgain") :: GuiObject?
+	if not badge then
+		warn("[ShopController] Panels.Shop.ClickAgain is missing")
+		return
+	end
+	badge.Visible = false
+	badge.AnchorPoint = Vector2.new(0.5, 1) -- its bottom (the pointer) sits on the tap
+	local badgeScale = badge:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	badgeScale.Parent = badge
+	local popIn = TweenInfo.new(settings.PopTime, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local popOut = TweenInfo.new(settings.PopTime * 0.8, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+	local armed: { Tile: GuiObject, OfferId: string, Stroke: UIStroke?, Color: Color3?, Thickness: number? }? = nil
+	local token = 0 -- each show and hide, so a late pop-out never hides a newer badge
+
+	local function hideBadge()
+		token += 1
+		local myToken = token
+		local out = TweenService:Create(badgeScale, popOut, { Scale = 0 })
+		out.Completed:Once(function()
+			if token == myToken then
+				badge.Visible = false
+			end
+		end)
+		out:Play()
+	end
+
+	local function disarm(quiet: boolean?)
+		local current = armed
+		if not current then
+			return
+		end
+		armed = nil
+		if current.Stroke then
+			current.Stroke.Color = current.Color :: Color3
+			current.Stroke.Thickness = current.Thickness :: number
+		end
+		if quiet then
+			token += 1
+			badge.Visible = false
+		else
+			hideBadge()
+		end
+	end
+
+	local function buy(offerId: string)
+		disarm()
+		self:Buy(offerId)
+	end
+
+	-- Where a tap is, in the same pixels as the panel's frames: the tap's own position (playtested: it lines up with
+	-- the frames, mouse and touch alike; the mouse's screen location is a top bar off from them in this ScreenGui).
+	-- Just in case a device reports it a top bar off, it must land on the tile it tapped.
+	local function tapPoint(input: InputObject, tile: GuiObject): Vector2
+		local raw = Vector2.new(input.Position.X, input.Position.Y)
+		local inset = GuiService:GetGuiInset()
+		local topLeft, bottomRight = tile.AbsolutePosition, tile.AbsolutePosition + tile.AbsoluteSize
+		for _, point in { raw, raw - inset, raw + inset } do
+			if point.X >= topLeft.X and point.X <= bottomRight.X and point.Y >= topLeft.Y and point.Y <= bottomRight.Y then
+				return point
+			end
+		end
+		return raw
+	end
+
+	-- The badge just above the tap (GUI pixels), as big as BadgeSize of a small tile (ref), kept on the panel.
+	local function showBadge(at: Vector2, ref: GuiObject)
+		local panelPos, panelSize = panel.AbsolutePosition, panel.AbsoluteSize
+		if panelSize.X <= 0 or panelSize.Y <= 0 then
+			return
+		end
+		local width = ref.AbsoluteSize.X * settings.BadgeSize.X
+		local height = ref.AbsoluteSize.Y * settings.BadgeSize.Y
+		-- How far the pointer hangs below the badge (its PointerClip, sized off the badge's height), so its tip, not
+		-- the badge's edge, ends BadgeGap above the cursor.
+		local clip = badge:FindFirstChild("PointerClip") :: GuiObject?
+		local hang = if clip then clip.Size.Y.Scale * height else 0
+		local x = math.clamp(at.X - panelPos.X, width / 2, panelSize.X - width / 2)
+		local y = math.max(at.Y - panelPos.Y - settings.BadgeGap * height - hang, height)
+		badge.Size = UDim2.fromScale(width / panelSize.X, height / panelSize.Y)
+		badge.Position = UDim2.fromScale(x / panelSize.X, y / panelSize.Y)
+		token += 1
+		badge.Visible = true
+		badgeScale.Scale = 0
+		TweenService:Create(badgeScale, popIn, { Scale = 1 }):Play()
+	end
+
+	local function arm(tile: GuiObject, offerId: string, at: Vector2, ref: GuiObject)
+		disarm(true)
+		-- Its outline: on the card itself, or on the frame inside it that draws the card (the Starter Pack's Offer).
+		local stroke = tile:FindFirstChildOfClass("UIStroke")
+		if not stroke then
+			for _, child in tile:GetChildren() do
+				local inner = child:IsA("GuiObject") and child:FindFirstChildOfClass("UIStroke")
+				if inner then
+					stroke = inner
+					break
+				end
+			end
+		end
+		local current = {
+			Tile = tile,
+			OfferId = offerId,
+			Stroke = stroke,
+			Color = stroke and stroke.Color,
+			Thickness = stroke and stroke.Thickness,
+		}
+		armed = current
+		if stroke then
+			stroke.Color = settings.HighlightColor
+			stroke.Thickness *= settings.HighlightThickness
+		end
+		showBadge(at, ref)
+		task.delay(settings.Timeout, function()
+			if armed == current then
+				disarm()
+			end
+		end)
+	end
+
+	-- Every card with exactly one price button (an OfferId'd button): a whole card in the list (Fast Pick, the
+	-- Starter Pack), or each tile in a row of them (Cash, Fruits, Health, the pass row). A card with several (the Lava
+	-- Egg's) is skipped.
+	local function priceButtons(root: Instance): { GuiButton }
+		local found = {}
+		for _, item in root:GetDescendants() do
+			if item:IsA("GuiButton") and typeof(item:GetAttribute("OfferId")) == "string" then
+				table.insert(found, item)
+			end
+		end
+		return found
+	end
+	local cards: { { Tile: GuiObject, Button: GuiButton } } = {}
+	for _, child in offers:GetChildren() do
+		if not child:IsA("GuiObject") or table.find(settings.Skip, child.Name) then
+			continue
+		end
+		local buttons = priceButtons(child)
+		if #buttons == 1 then
+			table.insert(cards, { Tile = child, Button = buttons[1] })
+		elseif #buttons > 1 then
+			for _, tile in child:GetChildren() do
+				local inner = tile:IsA("GuiObject") and priceButtons(tile) or {}
+				if #inner == 1 then
+					table.insert(cards, { Tile = tile, Button = inner[1] })
+				end
+			end
+		end
+	end
+	-- The badge is the same size everywhere: BadgeSize of a small tile.
+	local ref = offers:FindFirstChild(settings.SizeTile, true) :: GuiObject?
+
+	for _, card in cards do
+		local tile, buyButton = card.Tile, card.Button
+		local offerId = buyButton:GetAttribute("OfferId") :: string
+		local tileRef = ref or tile
+		do
+			-- A tap: pressed and let go quickly without dragging (a scroll isn't a tap).
+			local downAt, downPos = nil, nil
+			tile.InputBegan:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					downAt, downPos = os.clock(), input.Position
+				end
+			end)
+			tile.InputEnded:Connect(function(input: InputObject)
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				local wasDown, wasAt = downAt, downPos
+				downAt, downPos = nil, nil
+				if not wasDown or os.clock() - wasDown > settings.TapTime then
+					return
+				end
+				if wasAt and (input.Position - wasAt).Magnitude > settings.TapMove then
+					return
+				end
+				if armed and armed.Tile == tile then
+					buy(offerId)
+				else
+					arm(tile, offerId, tapPoint(input, tile), tileRef)
+				end
+			end)
+			-- The price button buys straight away (its own Action); the badge goes with it.
+			buyButton.Activated:Connect(function()
+				disarm()
+			end)
+		end
+	end
+
+	-- Scrolling moves the tiles out from under it, and closing the shop ends it.
+	offers:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		disarm()
+	end)
+	self.PanelController.PanelStateChanged:Connect(function(state)
+		if state.PanelName == self.PanelName and not state.Visible then
+			disarm(true)
+		end
+	end)
+end
+
 -- What a Starter Pack item's tooltip says, by what it is (a shopConfig Grant item): a title, a coloured middle line
 -- and a bottom line. Cash: its amount; an animal: its mutation and rarity, and what it earns; a weapon: its rarity and
 -- damage; the x2 Fruit boost: how long, and what it does.
@@ -762,6 +970,15 @@ local function starterItemLines(grant): { Title: string, Middle: string, MiddleC
 			MiddleColor = rarityColors[weapon.Rarity] or white,
 			Bottom = `{NumberShortner(weapon.Damage)} Damage`,
 			BottomColor = Color3.fromRGB(255, 110, 90),
+		}
+	elseif grant.Type == "FruitBoostLevel" then
+		local multiplier = treesConfig.FruitBoostMultiplier(grant.Level)
+		return {
+			Title = `x{multiplier} Fruits`,
+			Middle = "Forever",
+			MiddleColor = gold,
+			Bottom = `{multiplier}x fruit from watering`,
+			BottomColor = green,
 		}
 	elseif grant.Type == "FruitBoost" then
 		return {

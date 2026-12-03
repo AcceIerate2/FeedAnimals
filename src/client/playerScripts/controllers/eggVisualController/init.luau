@@ -83,8 +83,36 @@ function EggVisualController:pose(egg: BasePart, record)
 		self:fade(record, fade)
 	end
 
+	-- The placement preview, tinted where it can't go (its Blocked attribute, eggsConfig.PreviewBlocked).
+	if record.Ghost then
+		local blocked = egg:GetAttribute("Blocked") == true
+		if blocked ~= record.Blocked then
+			record.Blocked = blocked
+			local tint = record.Tint
+			if not tint then
+				tint = Instance.new("Highlight")
+				tint.FillColor = eggsConfig.PreviewBlocked.Color
+				tint.FillTransparency = eggsConfig.PreviewBlocked.Fill
+				tint.OutlineTransparency = 1
+				tint.DepthMode = Enum.HighlightDepthMode.Occluded
+				tint.Adornee = record.Mesh
+				tint.Parent = record.Mesh
+				record.Tint = tint
+			end
+			tint.Enabled = blocked
+		end
+	end
+
 	local bottom = egg.CFrame * CFrame.new(0, -egg.Size.Y / 2, 0)
 	record.Mesh.CFrame = bottom * CFrame.new(0, record.Mesh.Size.Y / 2, 0) * record.Facing
+end
+
+-- Poses this egg now (the placement preview, the frame it moves), so it never trails a frame behind.
+function EggVisualController:PoseNow(egg: BasePart)
+	local record = self.Eggs[egg]
+	if record and not record.Held then
+		self:pose(egg, record)
+	end
 end
 
 -- A boss egg flying out (its Flight attributes, set by BossService): moved along its arc here every frame, so

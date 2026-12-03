@@ -122,14 +122,14 @@ AnimalsConfig.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary" 
 	animal with the same one. Each has its own models: ReplicatedStorage.Assets.Animals.<key> and Assets.Eggs.<key>
 	(an animal or egg missing from a mutation's folder uses its Normal one).
 	Name: put in front of the animal's name ("Gold Bear"); Normal has none.
-	Chance: how likely it is (relative to the others).
+	Chance: how likely it is (relative to the others); 0: never rolled (Toxic only comes from the Hacker event).
 	Multiplier: times its income and sell value (stacks with its size's).
 	Color: its name's colour where it's shown.
 ]]
 AnimalsConfig.Mutations = {
 	Normal = { Name = "", Chance = 1000, Multiplier = 1, Color = Color3.fromRGB(255, 255, 255) },
 	Gold = { Name = "Gold", Chance = 60, Multiplier = 2, Color = Color3.fromRGB(255, 200, 40) },
-	Toxic = { Name = "Toxic", Chance = 25, Multiplier = 3, Color = Color3.fromRGB(120, 255, 60) },
+	Toxic = { Name = "Toxic", Chance = 0, Multiplier = 3, Color = Color3.fromRGB(120, 255, 60) }, -- (only from the Hacker event)
 	Ruby = { Name = "Ruby", Chance = 10, Multiplier = 5, Color = Color3.fromRGB(255, 40, 80) },
 	Diamond = { Name = "Diamond", Chance = 4, Multiplier = 8, Color = Color3.fromRGB(110, 230, 255) },
 }
@@ -146,7 +146,7 @@ AnimalsConfig.Plot = {
 	WalkAnimationSpeed = 1, -- times its walk animation's normal speed
 	TurnSpeed = 4, -- how quickly they turn to face you while you stand with them (higher = snappier)
 	PauseTime = { Min = 2, Max = 5 }, -- seconds they stand (playing their idle) between walks
-	EdgeMargin = 5, -- studs they keep from the plot's fences
+	EdgeMargin = 1, -- studs the whole animal keeps from the plot's fences (on top of its own size: PlotArea.ModelReach)
 	MaxMoveDistance = 300, -- animals further than this from your camera don't move (on your screen)
 	-- Each walk heads for a spot with room (picked once as it sets off; on the way it can pass through others).
 	Avoid = {
@@ -173,7 +173,9 @@ AnimalsConfig.CashButton = {
 AnimalsConfig.ToolScale = 1 -- how big an animal is when it's held, as a share of how big it is on the plot (like ClimbForAnimals: the same)
 AnimalsConfig.HoldGap = 0.25 -- studs between your hand and the bottom of a held animal or egg (it sits on your hand)
 -- Holding an animal shows a see-through copy of it where it'll go on your plot (where you point, at its size).
-AnimalsConfig.PlacementPreview = { Transparency = 0.5 }
+-- The see-through animal showing where it'll go while you hold one. On a touch screen the first tap shows it there;
+-- tapping again within TapAgainDistance studs of it puts it out (anywhere else just moves it).
+AnimalsConfig.PlacementPreview = { Transparency = 0.5, TapAgainDistance = 4 }
 
 --[[
 	Size (saved as each egg's and animal's Weight): every egg rolls its own when the boss drops it, like

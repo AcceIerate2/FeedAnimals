@@ -44,4 +44,25 @@ UiFeelConfig.HealthBar = {
 UiFeelConfig.Toggles = {
 	Time = 0.18,
 }
+
+-- The red badges in the top right of HUD buttons (a frame named Badge, e.g. Index's count): while one shows, every
+-- Interval seconds it pops up and gives a little shake, to catch the eye.
+UiFeelConfig.HudBadge = {
+	Interval = 4, -- seconds between nudges
+	PopScale = 1.25, -- it swells to this...
+	ShakeAngle = 14, -- ...and rocks this many degrees each way...
+	Shakes = 3, -- ...this many times...
+	Time = 0.5, -- ...over this many seconds, then settles
+}
+
+-- Getting hurt: a red glow round the screen's edges (StarterGui.DamageFlash.Vignette) flashes in and fades out.
+-- Stronger the bigger the hit (Share of their max health for the full flash), never weaker than Min, so even a
+-- small hit on lots of health shows.
+UiFeelConfig.DamageFlash = {
+	Min = 0.35, -- how strong the smallest hit's flash is (0-1)
+	Max = 0.85, -- how strong the biggest is
+	Share = 0.15, -- a hit taking this share of their max health (or more) flashes at Max
+	FlashTime = 0.06, -- seconds it takes to come in...
+	FadeTime = 0.6, -- ...and to fade back out
+}
 return UiFeelConfig

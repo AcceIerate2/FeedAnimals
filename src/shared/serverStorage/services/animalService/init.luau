@@ -238,7 +238,9 @@ function AnimalService:IncomeMultiplier(player: Player): number
 	local boost = if typeof(boostUntil) == "number" and boostUntil > os.time() then shopConfig.CashBoostMultiplier else 1
 	-- Friend Boost: friends in the server (FriendBoostService sets it; friendBoostConfig).
 	local friends = player:GetAttribute("FriendBoost")
-	return shopConfig.CashMultiplier(player) * boost * (if typeof(friends) == "number" and friends >= 1 then friends else 1)
+	-- A Cash event (EventService) doubles it for everyone while it's on.
+	local event = knit.GetService("EventService"):Multiplier("Cash")
+	return shopConfig.CashMultiplier(player) * boost * (if typeof(friends) == "number" and friends >= 1 then friends else 1) * event
 end
 
 -- lasting: only what always applies (x2 Money), not a timed boost (for offline earnings).
@@ -324,9 +326,12 @@ function AnimalService:spawnAnimal(player: Player, uid: string, spot: Vector3?)
 	animal.Name = saved.Animal
 	local height = self.Config.GroundHeight(saved.Animal, animal)
 	local fromSpot = spot ~= nil and PlotArea.Contains(area, spot)
+	-- The whole animal inside the fences: a spot near the edge slides in until it fits (eggs and other animals don't
+	-- matter).
+	local margin = plotConfig.EdgeMargin + PlotArea.ModelReach(animal:GetExtentsSize())
 	local start = if fromSpot
-		then Vector3.new(spot.X, area.Center.Y, spot.Z)
-		else PlotArea.RandomPoint(area, plotConfig.EdgeMargin, random)
+		then PlotArea.Clamp(area, Vector3.new(spot.X, area.Center.Y, spot.Z), margin)
+		else PlotArea.RandomPoint(area, margin, random)
 	start = Vector3.new(start.X, area.Center.Y + height, start.Z)
 	-- Facing the plot's gate (then it wanders off from there); a just-hatched one faces its owner, as its reveal
 	-- did, so it takes the reveal's place without turning.

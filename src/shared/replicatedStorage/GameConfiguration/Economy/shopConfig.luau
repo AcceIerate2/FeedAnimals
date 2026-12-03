@@ -75,6 +75,27 @@ ShopConfig.EggSlotHover = {
 	CursorGap = 14, -- pixels the tooltip sits below and left of the mouse cursor (taps put it beside the slot)
 }
 
+-- Click again to buy: tapping any shop card with a single price button (Cash, Fruits and Health tiles, the passes, the
+-- Starter Pack) anywhere but that button lights the card up (its
+-- outline turns HighlightColor, HighlightThickness times thicker) and pops the "CLICK AGAIN TO BUY!" badge
+-- (Panels.Shop.ClickAgain, made in Studio) just above where you tapped (its pointer's tip BadgeGap above it), BadgeSize of a small
+-- tile big (width, height), popping in over PopTime and out again. Tapping that tile again (the badge is a Frame, so
+-- taps go through it) within Timeout seconds buys it; the price button always buys straight away. Scrolling or closing
+-- the shop cancels it.
+-- A tap is a press and release under TapTime seconds that moved under TapMove pixels (so scrolling doesn't count).
+ShopConfig.ClickAgain = {
+	Skip = { "Eggs" }, -- cards left out (any card with more than one price button is left out anyway)
+	SizeTile = "Cash1", -- the small tile BadgeSize is a share of
+	Timeout = 3,
+	HighlightColor = Color3.fromRGB(255, 216, 74),
+	HighlightThickness = 2.5,
+	BadgeSize = Vector2.new(1.6, 0.2),
+	BadgeGap = 0.08, -- between the pointer's tip and the cursor, as a share of the badge's height (scales with the screen)
+	PopTime = 0.2,
+	TapTime = 0.5,
+	TapMove = 12,
+}
+
 --[[
 	MONETIZATION
 	The shop is built to sell to kids (~9) on mobile: cheap impulse entry points (19), a clear POPULAR middle tier
@@ -106,14 +127,14 @@ ShopConfig.Packs = {
 		WindowHours = 72,
 		-- Balanced to make the first hour feel great without skipping zones: $1M (an early tree or plot upgrade
 		-- straight away); a Gold Turtle earns ~$5.4K/s, about 3x the best Zone 1 animal, strong through Zones 1-2 and
-		-- ordinary by 3-4; the Shovel (weapon 4, normally $400K) kills the first bosses fast; 15 minutes of x2 Fruits.
+		-- ordinary by 3-4; the Shovel (weapon 4, normally $400K) kills the first bosses fast; the permanent x2 Fruits (Fruit Boost level 1).
 		Grant = {
 			Type = "Bundle",
 			Items = {
 				{ Type = "Cash", Amount = 1_000_000 },
 				{ Type = "Animal", Animal = "Turtle", Mutation = "Gold" },
 				{ Type = "Weapon", Weapon = "Shovel" },
-				{ Type = "FruitBoost", Seconds = 15 * 60 },
+				{ Type = "FruitBoostLevel", Level = 1 }, -- the permanent x2 Fruits (treesConfig.FruitBoost)
 			},
 		},
 	},

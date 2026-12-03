@@ -120,6 +120,7 @@ TutorialConfig.Steps = {
 	{
 		Goal = "Feed",
 		FillWith = 30, -- the Fruits from the Water step fill the animal right up (just on this step)
+		FeedSeconds = 5, -- ...taking about this long, whatever the animal
 		Beam = "Animal",
 		Objective = `Walk up to your animal and press {go("Feed")} until it's {good("full")}`,
 		Highlight = { Panel = "AnimalSelect", Path = { "AnimalSelect", "Holder", "Panel", "Feed" } },

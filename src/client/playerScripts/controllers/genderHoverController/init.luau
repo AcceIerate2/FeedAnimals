@@ -205,8 +205,8 @@ function GenderHoverController:KnitStart()
 			if processed then
 				return
 			end
-			-- Taps are in screen coordinates (under the top bar's inset), unlike GetMouseLocation.
-			local tapped = self:pick(workspace.CurrentCamera:ScreenPointToRay(position.X, position.Y))
+			-- A TouchTapInWorld position counts the top bar (viewport space), like GetMouseLocation.
+			local tapped = self:pick(workspace.CurrentCamera:ViewportPointToRay(position.X, position.Y))
 			-- Tapping it again, or anywhere else, puts it away.
 			self.Tapped = if tapped == self.Tapped then nil else tapped
 			local keep = config.Hover.TouchTime

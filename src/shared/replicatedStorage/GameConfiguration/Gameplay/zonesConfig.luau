@@ -266,6 +266,32 @@ ZonesConfig.Sounds = {
 -- Seconds after its killing hit a boss disappears (its eggs burst out straight away).
 ZonesConfig.DisappearDelay = 0.1
 
+-- Skip a boss's respawn (Robux): a button under a zone's respawn countdown (BossController; its look is
+-- StarterGui.BossSkipTemplate, made in Studio) brings that zone's boss back now, for the whole server ("King Bunny
+-- Respawned!" to everyone). Tiers price it by zone (later bosses take far longer to come back); a zone in no tier
+-- has no button. ProductId 0 = not set up yet (the button says "coming soon"). If the boss is already back by the
+-- time the purchase goes through, it pays out cash instead (monetizationService productIds).
+ZonesConfig.BossSkip = {
+	Tiers = {
+		{ Zones = { "Zone1" }, ProductId = 3737971778, DisplayPrice = 3 },
+		{ Zones = { "Zone2", "Zone3" }, ProductId = 3737971786, DisplayPrice = 9 },
+		{ Zones = { "Zone4", "Zone5" }, ProductId = 3737971790, DisplayPrice = 19 },
+		{ Zones = { "Zone6", "Zone7" }, ProductId = 3737971796, DisplayPrice = 39 },
+		{ Zones = { "Zone8", "Zone9" }, ProductId = 3737971800, DisplayPrice = 79 },
+	},
+	Height = 3.4, -- studs the Skip button adds under the countdown
+}
+
+-- The skip tier (its index and data) for this zone, or nil if it can't be skipped.
+function ZonesConfig.BossSkipFor(zoneName: string)
+	for index, tier in ZonesConfig.BossSkip.Tiers do
+		if table.find(tier.Zones, zoneName) then
+			return index, tier
+		end
+	end
+	return nil, nil
+end
+
 -- Enabled: bosses wander around their zone (walk to a random spot, stand a moment, pick another), stopping to
 -- fight while anyone's in their attack range; standing, they turn to face you when you're close (FaceRadius).
 -- false: they stand still on their spawn, playing their idle, turning to you and attacking anyone in range.

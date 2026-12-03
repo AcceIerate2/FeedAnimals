@@ -16,15 +16,51 @@ local createTween = TweenService.Create
 local MusicController = knit.CreateController({
 	Name = "MusicController",
 	Config = musicConfig,
+	Volume = 1, -- the Music toggle (1 on, 0 off)
+	EventTrack = nil, -- the event's music playing instead of the background tracks (SetEventMusic)
+	Paused = {}, -- background tracks paused for it, to pick up where they were
 })
 
 -- Public Methods
 function MusicController:AdjustVolume(number)
+	self.Volume = number
+	if self.EventTrack then
+		createTween(TweenService, self.EventTrack, TweenInfo.new(0.5), { Volume = self.Config.DefaultVolume * number }):Play()
+	end
 	for _, sound: Sound in pairs(self.Config.SoundTracks) do
 		local newVolume = self.Config.DefaultVolume * number -- 0.5x, 1x, 0x
 		createTween(TweenService, sound, TweenInfo.new(0.5), {
 			Volume = newVolume,
 		}):Play()
+	end
+end
+
+-- An event's music (EventController): it loops instead of the background tracks, which pick back up where they
+-- stopped once it's nil again.
+function MusicController:SetEventMusic(track: Sound?)
+	if track == self.EventTrack or not self.Config.Enabled then
+		return
+	end
+	if self.EventTrack then
+		self.EventTrack:Stop()
+	end
+	self.EventTrack = track
+	if track then
+		for _, sound: Sound in self.Config.SoundTracks do
+			if sound.IsPlaying then
+				sound:Pause()
+				table.insert(self.Paused, sound)
+			end
+		end
+		track.Looped = true
+		track.Volume = self.Config.DefaultVolume * self.Volume
+		track.TimePosition = 0
+		track:Play()
+	else
+		for _, sound in self.Paused do
+			sound:Resume()
+		end
+		table.clear(self.Paused)
 	end
 end
 
@@ -63,6 +99,9 @@ function MusicController:KnitInit()
 	task.spawn(function()
 		while task.wait() do
 			for _, sound: Sound in ipairs(self.Config.SoundTracks) do
+				while self.EventTrack do -- (the next track waits for the event to end)
+					task.wait(0.5)
+				end
 				sound:Play()
 				sound.Ended:Wait()
 				task.wait()

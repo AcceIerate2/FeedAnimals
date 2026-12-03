@@ -12,6 +12,7 @@ local plotUpgradeConfig = require(Configs.Gameplay.plotUpgradeConfig)
 local shopConfig = require(Configs.Economy.shopConfig)
 local statUpgradeConfig = require(Configs.Gameplay.statUpgradeConfig)
 local treesConfig = require(Configs.Gameplay.treesConfig)
+local zonesConfig = require(Configs.Gameplay.zonesConfig)
 local weaponsConfig = require(Configs.Gameplay.weaponsConfig)
 local notificationConfig = require(Configs.General.notificationConfig)
 
@@ -232,11 +233,39 @@ local function growAll()
 	end, true)
 end
 
--- x2 Fruits for a while, added to any time left.
-local function fruitBoost()
+-- Skips a boss respawn (zonesConfig.BossSkip tier): the zone they asked to skip, for the whole server. If it came
+-- back on its own first, cash instead.
+local function bossSkip(tierIndex: number)
+	local tier = zonesConfig.BossSkip.Tiers[tierIndex]
+	if not tier then
+		return missing(`boss skip tier ${tierIndex}`)
+	end
+	add(`Skip Boss (${table.concat(tier.Zones, ", ")})`, tier.ProductId, function(player: Player)
+		if not knit.GetService("BossService"):SkipRespawn(player, tierIndex) then
+			payInstead(player, tier.DisplayPrice, "Boss Already Back")
+		end
+	end)
+end
+
+-- A permanent Fruit Boost level (treesConfig.FruitBoost.Levels). Already owning it or better pays cash instead.
+local function fruitBoostLevel(level: number)
+	local data = treesConfig.FruitBoost.Levels[level]
+	if not data then
+		return missing(`Fruit Boost level {level}`)
+	end
+	add(`Fruit Boost x{data.Multiplier}`, data.ProductId, function(player: Player)
+		needsProfile(player)
+		if not knit.GetService("TreeService"):SetFruitBoostLevel(player, level) then
+			payInstead(player, data.DisplayPrice, "Already Owned")
+		end
+	end)
+end
+
+-- (old, no longer sold) timed x2 Fruits: a late receipt still adds its time.
+local function oldFruitBoost()
 	local boost = treesConfig.FruitBoost
-	add("x2 Fruits", boost.ProductId, function(player: Player)
-		knit.GetService("TreeService"):AddFruitBoost(player, boost.Duration)
+	add("x2 Fruits (old)", boost.OldProductId, function(player: Player)
+		knit.GetService("TreeService"):AddFruitBoost(player, boost.OldDuration)
 	end)
 end
 
@@ -298,7 +327,13 @@ shopOffer("Health4", GIFTABLE)
 shopOffer("Health5", GIFTABLE)
 
 -- Boosts (ids: treesConfig, offlineConfig, shopConfig)
-fruitBoost()
+for level in treesConfig.FruitBoost.Levels do
+	fruitBoostLevel(level)
+end
+oldFruitBoost()
+for tierIndex in zonesConfig.BossSkip.Tiers do
+	bossSkip(tierIndex)
+end
 offlineDouble()
 shopOffer("CashBoost", GIFTABLE) -- x2 Cash: skipped until it has a product
 

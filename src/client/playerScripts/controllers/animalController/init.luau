@@ -167,6 +167,7 @@ function AnimalController:addAnimal(animal: Instance)
 		Plot = plot,
 		Uid = tostring(animal:GetAttribute("AnimalUid") or animal.Name),
 		Radius = math.max(box.X, box.Z) / 2 * avoidConfig.RadiusShare,
+		Reach = PlotArea.ModelReach(box), -- so the whole animal stays inside the fences
 		Area = { Center = center, Half = half },
 		Position = pivot.Position,
 		Height = pivot.Position.Y,
@@ -230,6 +231,7 @@ function AnimalController:applyWeight(animal: Model)
 	local grown = animal:GetExtentsSize()
 	state.Speed = walkConfig.Speed * math.clamp(math.max(grown.X, grown.Y, grown.Z) / 4, 1, walkConfig.MaxSpeedScale)
 	state.Radius = math.max(grown.X, grown.Z) / 2 * avoidConfig.RadiusShare
+	state.Reach = PlotArea.ModelReach(grown)
 	local root = animal.PrimaryPart or animal:FindFirstChildWhichIsA("BasePart", true)
 	local old = root and root:FindFirstChild("InfoLabel")
 	if old then
@@ -295,7 +297,7 @@ end
 function AnimalController:pickTarget(state)
 	local best, bestRoom = nil, -math.huge
 	for _ = 1, avoidConfig.TargetTries do
-		local point = PlotArea.RandomPoint(state.Area, walkConfig.EdgeMargin, random)
+		local point = PlotArea.RandomPoint(state.Area, walkConfig.EdgeMargin + (state.Reach or 0), random)
 		local room = math.huge
 		for _, other in self.Mine do
 			if other ~= state then
@@ -348,7 +350,7 @@ function AnimalController:follow(animal: Model, state, root: BasePart, deltaTime
 	local box = animal:GetExtentsSize()
 	local keep = feedingConfig.Follow.Distance + math.max(box.X, box.Z) / 2
 	if look.Magnitude > keep + 0.5 then
-		local goal = PlotArea.Clamp(state.Area, root.Position - look.Unit * keep, walkConfig.EdgeMargin)
+		local goal = PlotArea.Clamp(state.Area, root.Position - look.Unit * keep, walkConfig.EdgeMargin + (state.Reach or 0))
 		local toGoal = (goal - state.Position) * Vector3.new(1, 0, 1)
 		local speed = state.Speed * feedingConfig.Follow.SpeedMultiplier
 		if toGoal.Magnitude > 0.2 then
@@ -743,17 +745,25 @@ function AnimalController:pointerSpot(tap: Vector2?): Vector3?
 	if not tap and GamepadAim.Using() then
 		local ahead = GamepadAim.Spot(gamepadConfig.PlaceDistance)
 		local spot = ahead and Vector3.new(ahead.X, area.Center.Y, ahead.Z)
-		return if spot and PlotArea.Contains(area, spot, walkConfig.EdgeMargin) then spot else nil
+		return if spot and PlotArea.Contains(area, spot) then self:inside(area, spot) else nil
 	end
 	local camera = workspace.CurrentCamera
 	local mouse = UserInputService:GetMouseLocation()
-	local ray = if tap then camera:ScreenPointToRay(tap.X, tap.Y) else camera:ViewportPointToRay(mouse.X, mouse.Y)
+	local ray = if tap then camera:ViewportPointToRay(tap.X, tap.Y) else camera:ViewportPointToRay(mouse.X, mouse.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { player.Character }
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 400, params)
 	local spot = hit and Vector3.new(hit.Position.X, area.Center.Y, hit.Position.Z)
-	return if spot and PlotArea.Contains(area, spot, walkConfig.EdgeMargin) then spot else nil
+	return if spot and PlotArea.Contains(area, spot) then self:inside(area, spot) else nil
+end
+
+-- Anywhere on the plot works (eggs and other animals don't block it): near the fence the spot slides in, smoothly,
+-- until the whole held animal (its preview's size) fits inside.
+function AnimalController:inside(area, spot: Vector3): Vector3
+	local preview = self.Preview
+	local reach = if preview and preview.Reach then preview.Reach else 0
+	return PlotArea.Clamp(area, spot, walkConfig.EdgeMargin + reach)
 end
 
 -- While you hold an animal: a see-through copy of it (its size) stands where it'll go, following your pointer
@@ -776,11 +786,11 @@ function AnimalController:showPreview(tool: Tool)
 			part.LocalTransparencyModifier = animalsConfig.PlacementPreview.Transparency
 		end
 	end
-	self.Preview = { Tool = tool, Model = ghost }
+	self.Preview = { Tool = tool, Model = ghost, Reach = PlotArea.ModelReach(ghost:GetExtentsSize()) }
 	-- Standing on the floor (or swimming over it) like AnimalService puts it out.
 	local lift = animalsConfig.GroundHeight(animalId, ghost)
 	self.PreviewConnection = RunService.RenderStepped:Connect(function()
-		local spot = if usingTouch() then nil else self:pointerSpot()
+		local spot = if usingTouch() then self.TouchSpot else self:pointerSpot()
 		if not spot then
 			ghost.Parent = nil
 			return
@@ -793,6 +803,7 @@ function AnimalController:showPreview(tool: Tool)
 end
 
 function AnimalController:hidePreview()
+	self.TouchSpot = nil
 	if self.PreviewConnection then
 		self.PreviewConnection:Disconnect()
 		self.PreviewConnection = nil
@@ -876,8 +887,21 @@ function AnimalController:KnitStart()
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
 		local tool = self.Preview and self.Preview.Tool
-		if not processed and tool and tool.Parent == player.Character then
-			self:placeHeld(tool, self:pointerSpot(position))
+		if processed or not tool or tool.Parent ~= player.Character then
+			return
+		end
+		-- First tap: the preview stands there. Tapping it again (within TapAgainDistance) puts it out; anywhere else
+		-- on the plot just moves it.
+		local spot = self:pointerSpot(position)
+		local shown = self.TouchSpot
+		if spot and shown and ((spot - shown) * Vector3.new(1, 0, 1)).Magnitude <= animalsConfig.PlacementPreview.TapAgainDistance then
+			self.TouchSpot = nil
+			self:placeHeld(tool, shown)
+		elseif spot then
+			self.TouchSpot = spot
+		else
+			self.TouchSpot = nil
+			self:placeHeld(tool, nil) -- off their plot: says so
 		end
 	end)
 	if player.Character then

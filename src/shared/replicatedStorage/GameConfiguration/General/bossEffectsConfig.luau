@@ -84,5 +84,6 @@ BossEffectsConfig.Overhead = {
 
 BossEffectsConfig.EggTimerColor = Color3.fromRGB(255, 214, 63) -- seconds left on dropped eggs
 BossEffectsConfig.RespawnTimerHeight = 14 -- studs above the zone's BossSpawn (on the ground), about over the boss
+BossEffectsConfig.RespawnTimerSize = Vector2.new(18, 6.5) -- the countdown's size in studs (width, height; was 10 x 3.5: too small to notice)
 
 return BossEffectsConfig

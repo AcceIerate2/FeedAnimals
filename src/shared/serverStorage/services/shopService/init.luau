@@ -100,6 +100,13 @@ function ShopService:getGranters()
 			knit.GetService("TreeService"):AddFruitBoost(player, grant.Seconds)
 			return { Type = "FruitBoost", Amount = grant.Seconds }
 		end,
+		-- A permanent Fruit Boost level (nothing if they own it or better already).
+		FruitBoostLevel = function(player: Player, grant)
+			if knit.GetService("TreeService"):SetFruitBoostLevel(player, grant.Level) then
+				return { Type = "FruitBoostLevel", Level = grant.Level }
+			end
+			return nil
+		end,
 		CashBoost = function(player: Player, grant)
 			local value = self.DataService:GetValueObject(player, "CashBoostUntil")
 			local current = value:Get()

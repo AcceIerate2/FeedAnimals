@@ -23,22 +23,23 @@ local player = Players.LocalPlayer
 local maxRayDistance = 400
 
 -- Helper Functions
--- On a touch screen there's no pointer to follow: the egg goes where they tap.
+-- On a touch screen there's no pointer to follow: the preview stands where they tap, and tapping it again places it.
 local function usingTouch(): boolean
 	return UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 end
 
 -->
 -- Holding an egg shows a see-through copy of it where you point on your plot's floor; clicking plants it there for
--- EggService to grow. Pointing off your plot shows nothing and plants nothing. Pointing somewhere on it with no room
--- (too close to another egg or the fence) uses the nearest free spot instead (eggsConfig.SnapRadius), so a busy plot
--- still takes eggs wherever there's room. On a touch screen the egg goes where you tap (or the nearest free spot).
+-- EggService to grow. Pointing off your plot shows nothing and plants nothing. It goes right where you point (no
+-- snapping): where there's no room (too close to another egg or the fence) the preview is tinted red and clicking says
+-- so. On a touch screen the first tap shows it there, and tapping it again places it (eggsConfig.TapAgainDistance).
 local EggPlacementController = knit.CreateController({
 	Name = "EggPlacementController",
 	Tool = nil, -- the egg tool in hand
 	Ghost = nil,
 	Spot = nil, -- where the egg would go, if it can
 	OnPlot = false, -- whether the pointer's on their plot's floor at all
+	TouchPointed = nil, -- on a touch screen: where they last tapped (the preview stands there)
 })
 
 -- Private Methods
@@ -78,7 +79,7 @@ function EggPlacementController:pointerSpot(area, tap: Vector2?): Vector3?
 	local camera = workspace.CurrentCamera
 	local ray
 	if tap then
-		ray = camera:ScreenPointToRay(tap.X, tap.Y) -- taps are in screen space
+		ray = camera:ViewportPointToRay(tap.X, tap.Y) -- a TouchTapInWorld position counts the top bar (viewport space), like GetMouseLocation
 	else
 		local mouse = UserInputService:GetMouseLocation()
 		ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
@@ -96,14 +97,9 @@ function EggPlacementController:pointerSpot(area, tap: Vector2?): Vector3?
 	return Vector3.new(floor.X, area.Center.Y + eggsConfig.Size.Y / 2, floor.Z)
 end
 
--- Same rules EggService checks: all of it inside the fences and clear of your other eggs, each as big as it
--- grows (grown: its size once grown), and room for another.
--- slack: extra studs kept clear (a snapped spot keeps a hair more, so the server never finds it a touch too close).
-function EggPlacementController:canPlace(plot: Model, area, spot: Vector3, grown: Vector3, slack: number?): boolean
-	local extra = slack or 0
-	if not PlotArea.Contains(area, spot, eggsConfig.EdgeMargin + grown.X / 2 + extra) then
-		return false
-	end
+-- Same rules EggService checks: clear of your other eggs (by their widths, eggsConfig.Footprint: their thinnest
+-- side as you see them; animals don't count), and room for another. width: this egg's.
+function EggPlacementController:canPlace(plot: Model, spot: Vector3, width: number): boolean
 	local folder = plot:FindFirstChild("PlacedEggs")
 	local placed = if folder then folder:GetChildren() else {}
 	if #placed >= eggsConfig.MaxPlacedFor(player) then
@@ -113,67 +109,39 @@ function EggPlacementController:canPlace(plot: Model, area, spot: Vector3, grown
 		if not egg:IsA("BasePart") then
 			continue
 		end
-		local otherGrown = eggsConfig.ShownSize(egg:GetAttribute("EggId"), egg:GetAttribute("Weight") :: number?)
-			* eggsConfig.Grow.Multiplier
+		local otherId = egg:GetAttribute("EggId")
+		local other = if typeof(otherId) == "string"
+			then eggsConfig.Footprint(otherId, egg:GetAttribute("Weight") :: number?)
+			else egg.Size.X
 		local apart = ((egg.Position - spot) * Vector3.new(1, 0, 1)).Magnitude
-		if apart < (otherGrown.X + grown.X) / 2 + eggsConfig.Spacing + extra then
+		if apart < (other + width) / 2 + eggsConfig.Spacing then
 			return false
 		end
 	end
 	return true
 end
 
--- The free spot nearest to pointed (rings outwards, SnapStep apart, up to SnapRadius), or nil if there's none.
-function EggPlacementController:nearestFree(plot: Model, area, pointed: Vector3, grown: Vector3): Vector3?
-	local step = eggsConfig.SnapStep
-	for radius = step, eggsConfig.SnapRadius, step do
-		local tries = math.max(8, math.floor(2 * math.pi * radius / step))
-		for k = 0, tries - 1 do
-			local angle = k / tries * 2 * math.pi
-			local spot = pointed + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-			if self:canPlace(plot, area, spot, grown, 0.1) then
-				return spot
-			end
-		end
-	end
-	return nil
-end
-
--- Where the egg would go for that pointed spot (the nearest free one if it's taken), and whether it can: nil when
--- they're pointing off their plot.
+-- Where the egg would go (right where they point, no snapping; near the fence it stops at the edge, so its body (its
+-- width) never reaches past it) and whether it can. nil when they're pointing off their plot.
 function EggPlacementController:check(plot: Model, area, pointed: Vector3?): (Vector3?, boolean)
 	if not pointed or not PlotArea.Contains(area, pointed) then
 		return nil, false
 	end
-	local grown = self:nextSize() * eggsConfig.Grow.Multiplier
-	if self:canPlace(plot, area, pointed, grown) then
-		return pointed, true
-	end
-	-- The search is cached while the pointer barely moves (this runs every frame while aiming).
-	local folder = plot:FindFirstChild("PlacedEggs")
-	local count = if folder then #folder:GetChildren() else 0
-	local cache = self.SnapCache
-	local free
-	if cache and cache.Count == count and cache.Grown == grown and (cache.Pointed - pointed).Magnitude < 0.4 then
-		free = cache.Free
-	else
-		free = self:nearestFree(plot, area, pointed, grown)
-		self.SnapCache = { Pointed = pointed, Count = count, Grown = grown, Free = free }
-	end
-	if free then
-		return free, true
-	end
-	return pointed, false
+	local tool = self.Tool
+	local width = eggsConfig.Footprint(tool and tool:GetAttribute("EggId"), tool and tool:GetAttribute("Weight") :: number?)
+	local spot = PlotArea.Clamp(area, pointed, eggsConfig.EdgeMargin + width / 2)
+	return spot, self:canPlace(plot, spot, width)
 end
 
--- Follows the pointer over your plot, hidden off it (and on touch screens, where there's no pointer).
+-- Follows the pointer over your plot, hidden off it; on a touch screen it stands where they last tapped.
 function EggPlacementController:update()
 	local plot = self.PlotController:GetPlot()
 	local area = plot and PlotArea.Get(plot)
 	local ghost = self.Ghost
 	local spot, ok
-	if area and not usingTouch() then
-		spot, ok = self:check(plot, area, self:pointerSpot(area))
+	if area then
+		local pointed = if usingTouch() then self.TouchPointed else self:pointerSpot(area)
+		spot, ok = self:check(plot, area, pointed)
 	end
 	self.OnPlot = spot ~= nil
 	self.Spot = if ok then spot else nil
@@ -183,9 +151,11 @@ function EggPlacementController:update()
 	end
 	local size = self:nextSize()
 	ghost:SetAttribute("Fade", 0) -- drawn see-through (eggsConfig.PreviewTransparency)
+	ghost:SetAttribute("Blocked", not ok) -- tinted red where it can't go (EggVisualController)
 	ghost.Size = size
 	-- Sitting on the floor, facing the plot's gate (as it will once it's placed).
 	ghost.CFrame = CFrame.new(spot + Vector3.new(0, (size.Y - eggsConfig.Size.Y) / 2, 0)) * PlotArea.GateFacing(plot)
+	self.EggVisualController:PoseNow(ghost) -- its model moves this same frame (no trailing a frame behind: no jitter)
 end
 
 -- spot: where it goes (nil: it can't). onPlot: whether they were pointing at their plot at all.
@@ -226,8 +196,22 @@ function EggPlacementController:startPlacing(tool: Tool)
 		if processed or not area then
 			return
 		end
-		local spot, ok = self:check(plot, area, self:pointerSpot(area, position))
-		self:place(if ok then spot else nil, spot ~= nil)
+		-- First tap: the preview stands there. Tapping it again (within TapAgainDistance) places it; anywhere else on
+		-- the plot just moves it.
+		local pointed = self:pointerSpot(area, position)
+		local spot = self:check(plot, area, pointed)
+		if not spot then
+			self.TouchPointed = nil
+			self:place(nil, false) -- off their plot: says so
+			return
+		end
+		local shown, shownOk = self:check(plot, area, self.TouchPointed)
+		if shown and ((spot - shown) * Vector3.new(1, 0, 1)).Magnitude <= eggsConfig.TapAgainDistance then
+			self.TouchPointed = nil
+			self:place(if shownOk then shown else nil, true)
+			return
+		end
+		self.TouchPointed = pointed
 	end)
 	self.UpdateConnection = RunService.RenderStepped:Connect(function()
 		self:update()
@@ -247,6 +231,7 @@ function EggPlacementController:stopPlacing()
 	end
 	self.Tool = nil
 	self.Spot = nil
+	self.TouchPointed = nil
 	self.OnPlot = false
 end
 
@@ -271,6 +256,7 @@ end
 function EggPlacementController:KnitInit()
 	self.EggService = knit.GetService("EggService")
 	self.PlotController = knit.GetController("PlotController")
+	self.EggVisualController = knit.GetController("EggVisualController")
 	self.DataController = knit.GetController("DataController")
 	self.NotificationController = knit.GetController("NotificationController")
 

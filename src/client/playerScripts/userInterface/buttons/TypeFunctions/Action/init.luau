@@ -188,6 +188,14 @@ local functions = {
 		knit.GetController("IndexController"):ClaimReward()
 	end,
 
+	-- The Skip button under a boss's respawn countdown (BossController): its zone is on the button.
+	SkipBossRespawn = function(button)
+		local zoneName = TypeCheck.Instance(button) and button:GetAttribute("Zone")
+		if typeof(zoneName) == "string" then
+			knit.GetController("BossController"):skipRespawn(zoneName)
+		end
+	end,
+
 	IndexClaimAll = function()
 		knit.GetController("IndexController"):ClaimAll()
 	end,

@@ -4,6 +4,7 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 -- Packages
@@ -17,6 +18,7 @@ local mutationBadge = require(ReplicatedStorage.src.utility.mutationBadge)
 -- Config
 local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
+local eventsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eventsConfig)
 local animalAnimationsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalAnimationsConfig)
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
@@ -68,6 +70,7 @@ local EggController = knit.CreateController({
 	Growing = {}, -- [egg part]: { Placed (its size), Bottom, Gui, NextStep } while it grows over its countdown
 	Rows = {}, -- [uid]: its row in the Eggs frame
 	SkipPrompts = {}, -- [your egg part]: its Skip prompt
+	Auras = {}, -- [egg part]: { Name, Items } the aura it's wearing (setAura)
 })
 
 -- Public Methods
@@ -167,9 +170,7 @@ function EggController:growAllText(): string
 	if self:skipCredits("All") > 0 then
 		return "Grow All FREE"
 	end
-	local price =
-		self.MonetizationController:PriceText("Product", eggsConfig.GrowAllProductId, eggsConfig.GrowAllDisplayPrice)
-	return `Grow All {robuxGlyph}{price}`
+	return "Grow All" -- (no price on the button; the purchase prompt shows it)
 end
 
 -- Private Methods
@@ -356,6 +357,8 @@ function EggController:hatch(egg: BasePart)
 			end
 			self.EggRollController:Play(kind.Mystery, result, position, Players:GetPlayerByUserId(ownerUserId or 0))
 			eggId, weight = result, resultWeight
+		elseif typeof(result) == "string" then
+			eggId = result -- (what it hatched as: an egg an event turned Toxic shows its Toxic animal)
 		end
 		self:reveal(eggId, ownerUserId, position, weight)
 	end)
@@ -614,6 +617,101 @@ function EggController:growEgg(egg: BasePart)
 	})
 end
 
+-- An aura on an egg (ReplicatedStorage.Assets.Events.Auras[name]: its effects go into the egg, sized to it), or none.
+-- The old one's effects stop and fade on their own.
+function EggController:setAura(egg: BasePart, name: string?)
+	local current = self.Auras[egg]
+	if (current and current.Name) == name then
+		return
+	end
+	if current then
+		local longest = 0
+		for _, item in current.Items do
+			if item:IsA("ParticleEmitter") then
+				item.Enabled = false
+				longest = math.max(longest, item.Lifetime.Max)
+			elseif item:IsA("Beam") then
+				item.Enabled = false
+			end
+		end
+		task.delay(longest, function()
+			for _, item in current.Items do
+				item:Destroy()
+			end
+		end)
+		self.Auras[egg] = nil
+	end
+	local folder = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Events"):FindFirstChild("Auras")
+	local template = name and folder and folder:FindFirstChild(name)
+	if not template or not template:IsA("BasePart") then
+		return
+	end
+	-- Made round a 2-stud torso: scaled to the egg.
+	local scale = egg.Size.Y / template.Size.Y
+	local copy = template:Clone()
+	local items = {}
+	for _, item in copy:GetChildren() do
+		if item:IsA("ParticleEmitter") then
+			local points = {}
+			for _, point in item.Size.Keypoints do
+				table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale))
+			end
+			item.Size = NumberSequence.new(points)
+		elseif item:IsA("Attachment") then
+			item.Position *= scale
+		end
+		item.Parent = egg -- (beams keep their attachments: they move over together)
+		table.insert(items, item)
+	end
+	copy:Destroy()
+	self.Auras[egg] = { Name = name, Items = items }
+end
+
+-- An event turned that egg as it was placed (EggService.EggTurned): a burst of its aura's effects (eventsConfig
+-- TurnBurst) and a whoosh; then it wears the aura (updateWorldEggs).
+function EggController:turnBurst(egg: BasePart?, mutation: string)
+	if not egg then
+		return -- (not streamed in for this player: they'll see its aura when it is)
+	end
+	local folder = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Events"):FindFirstChild("Auras")
+	local name = eventsConfig.MutationAuras[mutation]
+	local template = name and folder and folder:FindFirstChild(name)
+	if not template or not template:IsA("BasePart") or not egg.Parent then
+		return
+	end
+	local burst = eventsConfig.TurnBurst
+	local scale = egg.Size.Y / template.Size.Y * burst.Size
+	local holder = Instance.new("Attachment")
+	holder.Name = "TurnBurst"
+	holder.Parent = egg
+	local longest = 0
+	for _, item in template:GetDescendants() do
+		if item:IsA("ParticleEmitter") then
+			local copy = item:Clone()
+			local points = {}
+			for _, point in copy.Size.Keypoints do
+				table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale))
+			end
+			copy.Size = NumberSequence.new(points)
+			copy.Enabled = false
+			copy.Parent = holder
+			copy:Emit(burst.Count)
+			longest = math.max(longest, copy.Lifetime.Max)
+		end
+	end
+	Debris:AddItem(holder, longest)
+	local sound = SoundService.src.Sfx
+	for _, part in string.split(burst.Sound, "/") do
+		sound = sound and sound:FindFirstChild(part)
+	end
+	if sound and sound:IsA("Sound") then
+		local copy = sound:Clone()
+		copy.Parent = egg
+		copy:Play()
+		Debris:AddItem(copy, 5)
+	end
+end
+
 function EggController:updateWorldEggs()
 	for egg, prompt in self.SkipPrompts do
 		if not egg.Parent then
@@ -632,10 +730,23 @@ function EggController:updateWorldEggs()
 	for egg, label in self.WorldEggs do
 		if not egg.Parent then
 			self.WorldEggs[egg] = nil
+			self.Auras[egg] = nil
 			continue
 		end
 		local left = secondsLeft(egg:GetAttribute("ReadyAt") or 0)
-		label.Text = if egg:GetAttribute("Hatching") then "Hatching!" elseif left > 0 then formatTime(left) else "Ready!"
+		-- Its aura: the mutation an event turned it into (kept till it hatches), else the event's while it's growing.
+		local turned = egg:GetAttribute("EventMutation")
+		local aura = if egg:GetAttribute("Hatching") then nil
+			elseif turned and eventsConfig.MutationAuras[turned] then eventsConfig.MutationAuras[turned]
+			elseif left > 0 then self.EventController:EggAura()
+			else nil
+		self:setAura(egg, aura)
+		-- While an EggGrowth event is on it grows faster: "6m 45s (x2)" (eventsConfig.GrowthTag).
+		local tag = if left > 0 and self.EventController:BoostActive("EggGrowth")
+			then ` <font color="{eventsConfig.GrowthTag.Color}">{eventsConfig.GrowthTag.Text}</font>`
+			else ""
+		label.RichText = true
+		label.Text = if egg:GetAttribute("Hatching") then "Hatching!" elseif left > 0 then formatTime(left) .. tag else "Ready!"
 		label.TextColor3 = if left > 0 then Color3.new(1, 1, 1) else readyColor
 		local clock = label.Parent and label.Parent:FindFirstChild("Clock")
 		if clock then
@@ -780,6 +891,7 @@ end
 -- LifeCycle
 function EggController:KnitInit()
 	self.EggService = knit.GetService("EggService")
+	self.EventController = knit.GetController("EventController")
 	self.DataController = knit.GetController("DataController")
 	self.ButtonsController = knit.GetController("ButtonsController")
 	self.NotificationController = knit.GetController("NotificationController")
@@ -796,6 +908,9 @@ function EggController:KnitStart()
 	end)
 	self.EggService.Notify:Connect(function(notificationData)
 		self.NotificationController:Push(notificationData)
+	end)
+	self.EggService.EggTurned:Connect(function(egg: BasePart, mutation: string)
+		self:turnBurst(egg, mutation)
 	end)
 	self.EggService.Hatched:Connect(function(eggId: string)
 		self:revealAnimal(eggId)

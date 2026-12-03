@@ -30,7 +30,7 @@ NotificationConfig.Colors = {
 	Highlight = Color3.fromRGB(255, 220, 0),
 }
 
-export type Options = { Layer: Sound?, Color: Color3? }
+export type Options = { Layer: Sound?, Color: Color3?, Icon: string? } -- Icon: an image before the text (an event's)
 
 -- Public Methods
 -- text in a colour: a Color3, or the name of one of Colors.
@@ -73,6 +73,7 @@ function NotificationConfig.Make(message: string, sound: "Accept" | "Decline" | 
 		Color = opts.Color or NotificationConfig.Colors.Text,
 		Sound = SoundService.src.Sfx.NotificationSounds[sound],
 		Layer = opts.Layer,
+		Icon = opts.Icon,
 	}
 end
 

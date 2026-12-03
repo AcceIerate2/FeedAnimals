@@ -1,0 +1,14 @@
+{
+  "className": "Sound",
+  "properties": {
+    "RollOffMode": "Inverse",
+    "Looped": false,
+    "PlaybackSpeed": 1,
+    "RollOffMaxDistance": 10000,
+    "Volume": 0.5,
+    "SoundId": "rbxassetid://7655466603",
+    "PlayOnRemove": false,
+    "Archivable": true,
+    "RollOffMinDistance": 10
+  }
+}

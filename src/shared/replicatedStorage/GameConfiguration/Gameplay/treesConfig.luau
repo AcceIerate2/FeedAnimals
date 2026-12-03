@@ -205,21 +205,49 @@ TreesConfig.Boost = {
 
 TreesConfig.CollectSound = { Id = "rbxassetid://72264591133889", Volume = 0.5 } -- plays for them as each lot lands
 
--- The x2 Fruit button on the HUD (StarterGui.Hud.FruitBoost, made in Studio): Robux for a boost to the Fruits from
--- watering. It STACKS: every purchase is its own stack lasting Duration seconds, and each live stack adds
--- Multiplier - 1 (1 bought = x2, 2 = x3, 3 = x4...), up to MaxMultiplier; it drops back as each stack runs out. While
--- it runs, its multiplier and the time until the next stack ends show bottom right (boostDisplayConfig). It also multiplies with the free x2
--- button that pops up while watering. ProductId 0 = not set up yet (the button says "coming soon").
+-- The Fruit Boost (Robux): a PERMANENT multiplier on the Fruits from watering, bought a level at a time, in order.
+-- Levels[n] is level n (saved as FruitBoostLevel, 0 = none). The HUD apple button (StarterGui.Hud.FruitBoost, made
+-- in Studio) offers the next level; at the last level it's hidden. The level owned
+-- shows bottom right with no timer (boostDisplayConfig). It multiplies with the free x2 button that pops up while
+-- watering. The Starter Pack gives level 1. ProductId 0 = not set up yet (the button says "coming soon").
 TreesConfig.FruitBoost = {
-	ProductId = 3734583527,
-	DisplayPrice = 3, -- a cheap impulse buy players repeat
-	Duration = 5 * 60,
-	Multiplier = 2, -- one stack's multiplier (each extra stack adds Multiplier - 1)
-	MaxMultiplier = 10,
+	Levels = {
+		{ Multiplier = 2, ProductId = 3737960724, DisplayPrice = 9 },
+		{ Multiplier = 3, ProductId = 3737960773, DisplayPrice = 19 },
+		{ Multiplier = 5, ProductId = 3737960779, DisplayPrice = 49 },
+		{ Multiplier = 8, ProductId = 3737960787, DisplayPrice = 99 },
+		{ Multiplier = 12, ProductId = 3737960796, DisplayPrice = 199 },
+		{ Multiplier = 16, ProductId = 3737960801, DisplayPrice = 349 },
+		{ Multiplier = 24, ProductId = 3737960804, DisplayPrice = 599 },
+		{ Multiplier = 32, ProductId = 3737960808, DisplayPrice = 999 },
+	},
+	-- The old timed x2 Fruits (no longer sold): time already bought runs out as before, multiplying on top of their
+	-- level (each live stack adds OldMultiplier - 1, up to OldMaxMultiplier), with its timer showing while it lasts.
+	-- A late receipt for its product still gives OldDuration seconds.
+	OldProductId = 3734583527,
+	OldDuration = 5 * 60,
+	OldMultiplier = 2,
+	OldMaxMultiplier = 10,
 	-- The apple on the button (Hud.FruitBoost.Button) gives a little shake every Every seconds to draw the eye:
 	-- tipping Angle degrees each way, over Time seconds.
 	Shake = { Every = 4, Angle = 14, Time = 0.5 },
 }
+
+-- The Fruit Boost's multiplier at this level (1 with none).
+function TreesConfig.FruitBoostMultiplier(level: number?): number
+	local data = TreesConfig.FruitBoost.Levels[level or 0]
+	return if data then data.Multiplier else 1
+end
+
+-- The level after this one, and its data (nil at the last).
+function TreesConfig.NextFruitBoost(level: number?)
+	local nextLevel = (level or 0) + 1
+	local data = TreesConfig.FruitBoost.Levels[nextLevel]
+	if data then
+		return nextLevel, data
+	end
+	return nil, nil
+end
 
 -- What makes watering satisfying (WateringController / TreeController show it all).
 TreesConfig.Juice = {
@@ -245,6 +273,15 @@ TreesConfig.Juice = {
 
 -- Each lot they get from watering (on their screen): the apple and "+6" pop up over their head, then fly into the
 -- Fruits bar on the HUD (StarterGui.Hud.Stats.Fruits, a copy of the health bar made in Studio), which bumps as it lands.
+-- Upgrading (as ClimbForAnimals' treadmill does): the new tree and chair pop in, from StartScale of their size
+-- springing up to it (Damping / Frequency: a little overshoot), under a white Highlight fading out over FadeTime.
+TreesConfig.UpgradePop = {
+	StartScale = 0.85,
+	Damping = 0.5,
+	Frequency = 6,
+	Highlight = { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.75, FadeTime = 0.8 },
+}
+
 TreesConfig.Popup = {
 	-- Each lot is shown as several smaller popups spread out until the next one (just on screen: what they earn is
 	-- the same), about this many a second however big the lot (a +1M lot is still a few popups of +333K, not a flood),

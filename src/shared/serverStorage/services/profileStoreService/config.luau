@@ -27,7 +27,8 @@ return {
 		Fruits = 0, -- the Fruits currency: from watering their tree, spent feeding animals (treesConfig; no limit)
 		FruitBarGoal = 0, -- the most Fruits they've ever held: the top of the HUD Fruits bar (only ever goes up)
 		FruitBoostUntil = 0, -- (old single x2 Fruits boost: counted as one stack until it ends)
-		FruitBoostStacks = {}, -- the x2 Fruits boost (Robux): each purchase's unix end time (treesConfig.FruitBoost)
+		FruitBoostLevel = 0, -- the permanent Fruit Boost level they own (treesConfig.FruitBoost.Levels; 0 = none)
+		FruitBoostStacks = {}, -- (old timed x2 Fruits) each purchase's unix end time, running out
 		CashBoostUntil = 0, -- the x2 Cash boost (Robux) runs until this unix time
 		BonusHealth = 0, -- max health added for good by Health packs (Robux), on top of their Health level
 		StarterPackBought = false, -- the one-time Starter Pack

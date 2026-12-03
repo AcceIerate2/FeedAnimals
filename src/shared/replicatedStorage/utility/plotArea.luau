@@ -30,6 +30,12 @@ function PlotArea.Get(plot: Model): Area?
 end
 
 -- Whether a point is on the floor, at least margin studs in from the fences.
+-- How far a model reaches from its middle across the ground (half its widest side), so a spot this far plus a
+-- margin inside the fences keeps all of it inside.
+function PlotArea.ModelReach(size: Vector3): number
+	return math.max(size.X, size.Z) / 2
+end
+
 function PlotArea.Contains(area: Area, position: Vector3, margin: number?): boolean
 	local offset = position - area.Center
 	local inset = margin or 0

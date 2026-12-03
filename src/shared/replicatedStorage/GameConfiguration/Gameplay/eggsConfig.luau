@@ -83,13 +83,18 @@ EggsConfig.MaxPlaced = nil -- eggs growing on your plot at once (nil: no limit, 
 function EggsConfig.MaxPlacedFor(_player: Player?): number
 	return EggsConfig.MaxPlaced or math.huge
 end
-EggsConfig.Spacing = 1.8 -- studs kept clear between placed eggs' sides (bigger eggs need more room)
-EggsConfig.EdgeMargin = 2 -- studs eggs keep from the plot's fences
--- Pointing at a spot that's too close to another egg (or the fence) puts it at the nearest free spot within this many
--- studs instead (the see-through egg shows where); only when there's none is it "No Room".
-EggsConfig.SnapRadius = 14
-EggsConfig.SnapStep = 0.75 -- studs between the spots it tries, outwards from where they point
+-- Placing: an egg goes right where they point (no snapping). Each egg takes room as wide as its THINNEST side as you
+-- see it (Footprint: wings and tails don't count; no room kept for growing); all of that inside the fences (EdgeMargin
+-- in: near the fence it stops at the edge), and Spacing clear of every other egg's (the preview is
+-- tinted red there). Animals don't block eggs.
+EggsConfig.Spacing = 0.3 -- studs kept clear between placed eggs' sides (just enough that their prompts don't stack)
+EggsConfig.EdgeMargin = 0.5 -- studs eggs keep from the plot's fences
 EggsConfig.PreviewTransparency = 0.5 -- the see-through egg showing where it'll go while you hold one
+-- On a touch screen: the first tap shows that see-through egg there; tapping again within this many studs of it
+-- places it (anywhere else just moves it).
+EggsConfig.TapAgainDistance = 4
+-- Where it can't go, that see-through egg is tinted this colour (a Highlight: Fill is how see-through the tint is).
+EggsConfig.PreviewBlocked = { Color = Color3.fromRGB(255, 60, 60), Fill = 0.35 }
 -- Like ClimbForAnimals: a placed egg goes down at its own size and grows over its countdown to Multiplier times
 -- that, a springy step each StepTime seconds (on each player's screen).
 EggsConfig.Grow = {
@@ -285,6 +290,22 @@ end
 -- one (animalsConfig.ShownScale).
 function EggsConfig.ShownSize(eggId: string, weight: number?): Vector3
 	return EggsConfig.BaseSize(eggId) * animalsConfig.ShownScale(weight)
+end
+
+-- How wide an egg is for placing (as placed): its model's THINNEST side across the ground (X or Z; wings and tails
+-- stick out along the other, so they don't count), at its size. Fence and egg-to-egg checks both use this.
+local thinnest = {}
+function EggsConfig.Footprint(eggId: string, weight: number?): number
+	local side = thinnest[eggId]
+	if not side then
+		local template = EggsConfig.Template(eggId)
+		if not template then
+			return EggsConfig.ShownSize(eggId, weight).X -- not loaded yet: try again next time
+		end
+		side = math.min(template.Size.X, template.Size.Z)
+		thinnest[eggId] = side
+	end
+	return side * animalsConfig.ShownScale(weight)
 end
 
 -- The sizes (animalsConfig.Size, saved as Weight) of the eggs of this kind they hold, lightest first, from their

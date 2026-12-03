@@ -56,10 +56,14 @@ function TutorialService:IsFree(player: Player, what: string): boolean
 	return step ~= nil and step.Free == what
 end
 
--- While they're on a Feed step with FillWith: that many Fruits fill an animal right up (FeedingService), else nil.
-function TutorialService:FeedFill(player: Player): number?
+-- While they're on a Feed step with FillWith: that many Fruits fill an animal right up (FeedingService), over about
+-- FeedSeconds if it says; else nil.
+function TutorialService:FeedFill(player: Player): (number?, number?)
 	local step = self:GetStep(player)
-	return if step and step.Goal == "Feed" then step.FillWith else nil
+	if step and step.Goal == "Feed" then
+		return step.FillWith, step.FeedSeconds
+	end
+	return nil, nil
 end
 
 -- Private Methods
@@ -140,8 +144,23 @@ function TutorialService:onCashCollected(player: Player)
 	end
 end
 
+-- It counts for everyone who hit it, and for anyone on this step standing in its zone when it died: in a busy server
+-- stronger players kill the first boss in a hit or two, and a new player who never got their swing in would be stuck
+-- on "defeat the boss" (they can still grab its eggs, the next step).
 function TutorialService:onBossKilled(zone, hitters: { Player })
+	local credited = {}
 	for _, player in hitters do
+		credited[player] = true
+	end
+	local carryService = knit.GetService("CarryService")
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local inZone = root and carryService:zoneAt(root.Position)
+		if inZone and inZone.Zone == zone.Zone then
+			credited[player] = true
+		end
+	end
+	for player in credited do
 		local step = self:GetStep(player)
 		if step and step.Goal == "KillBoss" and (step.Zone == nil or step.Zone == zone.Zone) then
 			self:advance(player)

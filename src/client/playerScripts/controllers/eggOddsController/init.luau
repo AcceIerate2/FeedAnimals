@@ -30,9 +30,11 @@ end
 
 -->
 -- The Lava Eggs are paid random items (shopConfig.RandomItems), so: their card only shows to players Roblox says
--- may buy them; its animal chances are this player's true odds for their next egg (the pity changes them); and its
--- ODDS INFO button lists every egg it can give and every size, with their odds (StarterGui.Panels.Shop.OddsInfo,
--- made in Studio). All from the same functions the server rolls with, so what's shown can't drift from what's real.
+-- may buy them; its animal chances are this player's true odds for their next egg (the pity changes them); and the
+-- full list of every egg it can give and every size, with their odds (StarterGui.Panels.Shop.OddsInfo, made in
+-- Studio; its ODDS INFO button was taken off the card, so the chances on the card are what players see). All from the
+-- same functions the server rolls with, so what's shown can't drift from what's real. Without OddsInfo the card stays
+-- hidden.
 local EggOddsController = knit.CreateController({ Name = "EggOddsController" })
 
 -- Public Methods
@@ -72,6 +74,9 @@ function EggOddsController:build()
 	for index, entry in shopConfig.DullahanEgg.Odds do
 		local color = rarityColors[animalsConfig.Animals[entry.Animal].Rarity]
 		for _, mutation in animalsConfig.MutationOrder do
+			if animalsConfig.Mutations[mutation].Chance <= 0 then
+				continue -- (never rolled: Toxic only comes from the Hacker event)
+			end
 			local row = self:addRow(animalsConfig.DisplayName(entry.Animal, mutation), "", "", color)
 			table.insert(self.Outcomes, { Row = row, Index = index, Mutation = mutation })
 		end

@@ -18,6 +18,11 @@ local mysteryEggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gamepl
 local testingConfig = require(ReplicatedStorage.src.GameConfiguration.General.testingConfig)
 
 -- Helper Functions
+-- Where a mutation sits in animalsConfig.MutationOrder (higher is better).
+local function mutationRank(mutation: string?): number
+	return table.find(animalsConfig.MutationOrder, animalsConfig.MutationOf(mutation)) or 1
+end
+
 local function notify(message: string, success: boolean)
 	return if success then notificationConfig.Succeeded(message) else notificationConfig.Failed(message)
 end
@@ -35,6 +40,7 @@ local EggService = knit.CreateService({
 	Client = {
 		Hatched = knit.CreateSignal(), -- (eggId, animalId) to the player who hatched it, for the reveal
 		Notify = knit.CreateSignal(), -- (notificationData) to the player
+		EggTurned = knit.CreateSignal(), -- (egg part, mutation) to everyone: an event turned it as it was placed (its burst)
 	},
 	Config = eggsConfig,
 	PlacedParts = {}, -- [player]: { [uid]: the egg on their plot }
@@ -154,8 +160,8 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 	if not weight then
 		return notify(`Egg {notificationConfig.Bad("Not Found")}!`, false)
 	end
-	-- The room it needs: as big as it grows.
-	local size = self.Config.ShownSize(eggId, weight) * self.Config.Grow.Multiplier
+	-- The room it needs: its thinnest side as you see it (eggsConfig.Footprint: wings and tails don't count).
+	local width = self.Config.Footprint(eggId, weight)
 
 	local placed = self.DataService:GetValue(player, "PlacedEggs")
 	local count = 0
@@ -166,16 +172,20 @@ function EggService:PlaceEgg(player: Player, eggId: string, position: Vector3, w
 		return notify(`Max {notificationConfig.Highlight(`{self.Config.MaxPlacedFor(player)} Eggs`)} Growing!`, false)
 	end
 
-	-- On the floor, all of it inside the fences, and clear of the other eggs (by their sizes).
+	-- On their plot (near the fence it stops at the edge, so its width stays inside), and clear of the other eggs (by
+	-- their widths; animals don't count).
 	local spot = Vector3.new(position.X, area.Center.Y + self.Config.Size.Y / 2, position.Z)
-	if not PlotArea.Contains(area, spot, self.Config.EdgeMargin + size.X / 2) then
-		return notify(if size.X / 2 >= math.min(area.Half.X, area.Half.Y) - self.Config.EdgeMargin
-			then `Egg {notificationConfig.Bad("Too Big")}!`
-			else `Place It On {notificationConfig.Highlight("Your Plot")}!`, false)
+	if not PlotArea.Contains(area, spot) then
+		return notify(`Place It On {notificationConfig.Highlight("Your Plot")}!`, false)
 	end
+	spot = PlotArea.Clamp(area, spot, self.Config.EdgeMargin + width / 2)
 	for _, part in self.PlacedParts[player] or {} do
 		local apart = ((part.Position - spot) * Vector3.new(1, 0, 1)).Magnitude
-		if apart < (part.Size.X * self.Config.Grow.Multiplier + size.X) / 2 + self.Config.Spacing then
+		local otherId = part:GetAttribute("EggId")
+		local other = if typeof(otherId) == "string"
+			then self.Config.Footprint(otherId, part:GetAttribute("Weight") :: number?)
+			else part.Size.X
+		if apart < (other + width) / 2 + self.Config.Spacing then
 			return notify(`{notificationConfig.Bad("Too Close")} To Another Egg!`, false)
 		end
 	end
@@ -222,15 +232,20 @@ function EggService:Hatch(player: Player, uid: string)
 	local hatched = if egg.Mystery
 		then self:rollMystery(player, egg.Mystery)
 		else { Animal = egg.Animal, Mutation = egg.Mutation, Weight = data.Weight }
+	-- An event turned it (EventService): it hatches as that mutation, unless what it rolled is better.
+	if data.EventMutation and mutationRank(data.EventMutation) > mutationRank(hatched.Mutation) then
+		hatched.Mutation = data.EventMutation
+	end
 	local resultId = self.Config.EggId(hatched.Animal, hatched.Mutation)
 	if egg.Mystery then
 		-- Saved now, but out of sight (their animals, the Index, the message) until the roll has landed.
 		self.DataService:GetValueObject(player, "PendingHatches"):Update(function(pending)
 			pending[uid] = hatched
 		end)
-		part:SetAttribute("Result", resultId)
-		part:SetAttribute("ResultWeight", hatched.Weight)
 	end
+	-- What comes out, for the reveal on every screen (a mystery egg's roll, or the mutation an event turned it).
+	part:SetAttribute("Result", resultId)
+	part:SetAttribute("ResultWeight", hatched.Weight)
 
 	-- The animal is theirs straight away (saved even if they leave mid-hatch); the clients rock the egg, burst
 	-- it, and show the animal rising out and flying to them; its tool shows up as it arrives.
@@ -434,6 +449,7 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 	part:SetAttribute("EggName", if egg.Mystery then `{egg.Name} Egg` else egg.Name)
 	part:SetAttribute("OwnerUserId", player.UserId)
 	part:SetAttribute("ReadyAt", data.PlacedAt + self.Config.GrowTimeFor(data.Egg, weight, player))
+	part:SetAttribute("EventMutation", data.EventMutation) -- (an event turned it: it hatches as this; EventService)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Hatch"
@@ -477,6 +493,7 @@ function EggService:spawnPlacedEgg(player: Player, plot: Model, uid: string, dat
 	part.Parent = self:getFolder(plot, "PlacedEggs")
 	self.PlacedParts[player] = self.PlacedParts[player] or {}
 	self.PlacedParts[player][uid] = part
+	return part
 end
 
 function EggService:getFolder(plot: Model, name: string): Folder
@@ -597,6 +614,16 @@ function EggService:unloadPlot(player: Player)
 end
 
 -- LifeCycle
+-- A testing size (testingConfig Weight): a number, a { Min, Max } range picked from each time, or nil (rolled).
+local function testWeight(setting, animalId: string?): number?
+	if typeof(setting) == "table" then
+		return Random.new():NextNumber(setting.Min or 1, setting.Max or setting.Min or 1)
+	elseif typeof(setting) == "number" then
+		return setting
+	end
+	return if animalId then animalsConfig.RollWeight(animalId) else nil
+end
+
 -- Testing (testingConfig.EggOnJoin): an egg every time they join.
 function EggService:giveTestEgg(player: Player)
 	local settings = testingConfig.EggOnJoin
@@ -615,7 +642,7 @@ function EggService:giveTestEgg(player: Player)
 			kinds[i], kinds[j] = kinds[j], kinds[i]
 		end
 		for i = 1, settings.Amount or 1 do
-			self:GiveEgg(player, kinds[(i - 1) % #kinds + 1], 1, settings.Weight)
+			self:GiveEgg(player, kinds[(i - 1) % #kinds + 1], 1, testWeight(settings.Weight))
 		end
 		self:syncTools(player)
 		return
@@ -624,7 +651,9 @@ function EggService:giveTestEgg(player: Player)
 		warn(`[EggService] testingConfig.EggOnJoin: no egg "{settings.Egg}"`)
 		return
 	end
-	self:GiveEgg(player, settings.Egg, settings.Amount or 1, settings.Weight)
+	for _ = 1, settings.Amount or 1 do
+		self:GiveEgg(player, settings.Egg, 1, testWeight(settings.Weight))
+	end
 	self:syncTools(player)
 end
 
@@ -642,7 +671,7 @@ function EggService:giveTestAnimals(player: Player)
 		table.sort(ids)
 		for _, animalId in ids do
 			local mutation = if settings.Mutation == "Random" then animalsConfig.RollMutation() else settings.Mutation
-			self.AnimalService:GiveAnimal(player, animalId, nil, animalsConfig.RollWeight(animalId), mutation)
+			self.AnimalService:GiveAnimal(player, animalId, nil, testWeight(settings.Weight, animalId), mutation)
 		end
 		self.AnimalService:syncTools(player)
 		return
@@ -660,7 +689,7 @@ function EggService:giveTestAnimals(player: Player)
 	end
 	for i = 1, settings.Amount or 1 do
 		local kind = kinds[(i - 1) % #kinds + 1]
-		self.AnimalService:GiveAnimal(player, kind.Animal, nil, animalsConfig.RollWeight(kind.Animal), kind.Mutation)
+		self.AnimalService:GiveAnimal(player, kind.Animal, nil, testWeight(settings.Weight, kind.Animal), kind.Mutation)
 	end
 	self.AnimalService:syncTools(player)
 end
@@ -686,6 +715,76 @@ function EggService:KnitInit()
 	self.PlayerService.CharacterAdded:Connect(function(player: Player)
 		self:syncTools(player)
 	end)
+end
+
+-- An EggGrowth event (EventService): every growing egg on every plot grows multiplier times as fast for these seconds (its
+-- PlacedAt moves back by the extra; never past ready), so its timer runs that much faster.
+function EggService:GrowFaster(seconds: number, multiplier: number)
+	local extra = seconds * (multiplier - 1)
+	if extra <= 0 then
+		return
+	end
+	local now = os.time()
+	for player, parts in self.PlacedParts do
+		if not self.DataService:GetProfile(player) then
+			continue
+		end
+		local value = self.DataService:GetValueObject(player, "PlacedEggs")
+		value:Update(function(eggs)
+			for _, egg in eggs do
+				local left = egg.PlacedAt + self.Config.GrowTimeFor(egg.Egg, egg.Weight, player) - now
+				if left > 0 then
+					egg.PlacedAt -= math.min(extra, left)
+				end
+			end
+		end)
+		for uid, egg in self.DataService:GetValue(player, "PlacedEggs") or {} do
+			local part = parts[uid]
+			if part and not part:GetAttribute("Hatching") then
+				part:SetAttribute("ReadyAt", egg.PlacedAt + self.Config.GrowTimeFor(egg.Egg, egg.Weight, player))
+			end
+		end
+	end
+end
+
+-- Their eggs on their plot, growing or ready (uids), not the ones hatching.
+function EggService:PlotEggs(player: Player): { string }
+	local eggs = {}
+	local parts = self.PlacedParts[player]
+	if not parts or not self.DataService:GetProfile(player) then
+		return eggs
+	end
+	for uid in self.DataService:GetValue(player, "PlacedEggs") or {} do
+		local part = parts[uid]
+		if part and not part:GetAttribute("Hatching") then
+			table.insert(eggs, uid)
+		end
+	end
+	return eggs
+end
+
+-- An event turned that egg (EventService): it hatches as that mutation (kept, and shown on it with its aura), with
+-- a burst for everyone. Not if it's already that or better. Whether it turned.
+function EggService:MutateEgg(player: Player, uid: string, mutation: string): boolean
+	local data = (self.DataService:GetValue(player, "PlacedEggs") or {})[uid]
+	local egg = data and self.Config.Eggs[data.Egg]
+	if not egg then
+		return false
+	end
+	if mutationRank(mutation) <= math.max(mutationRank(egg.Mutation), mutationRank(data.EventMutation)) then
+		return false
+	end
+	self.DataService:GetValueObject(player, "PlacedEggs"):Update(function(eggs)
+		if eggs[uid] then
+			eggs[uid].EventMutation = mutation
+		end
+	end)
+	local part = self.PlacedParts[player] and self.PlacedParts[player][uid]
+	if part then
+		part:SetAttribute("EventMutation", mutation)
+		self.Client.EggTurned:FireAll(part, mutation) -- (its burst, for everyone)
+	end
+	return true
 end
 
 -- Their placed eggs' timers (ReadyAt) again: after buying x2 Growth, the eggs already growing finish sooner.

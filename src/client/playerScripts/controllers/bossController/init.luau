@@ -19,9 +19,11 @@ local bossEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.Genera
 local eggsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.eggsConfig)
 local rarityColors = require(ReplicatedStorage.src.GameConfiguration.General.rarityColors)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -- Essentials
 local player = Players.LocalPlayer
+local robuxGlyph = utf8.char(0xE002)
 local font = bossEffectsConfig.Font
 local hitFlash = bossEffectsConfig.HitFlash
 local hitReaction = bossEffectsConfig.HitReaction
@@ -134,7 +136,7 @@ local function enterBox(origin: Vector3, direction: Vector3, boxCFrame: CFrame, 
 end
 
 -- Where your hit landed: the spot on the boss's outside facing you, at about your height (kept on its body).
-local function hitSpot(boxCFrame: CFrame, boxSize: Vector3): Vector3
+local function hitSpot(boss: Model, boxCFrame: CFrame, boxSize: Vector3): Vector3
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local center = boxCFrame.Position
@@ -149,9 +151,28 @@ local function hitSpot(boxCFrame: CFrame, boxSize: Vector3): Vector3
 	if toward.Magnitude < 0.05 then
 		return aim
 	end
+	-- On its body itself: the first of its visible parts in the way (not an invisible hitbox around it).
+	local visible = {}
+	for _, part in boss:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			table.insert(visible, part)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = visible
+	local hit = workspace:Raycast(from, toward, params)
+	if hit then
+		return hit.Position
+	end
 	local distance = enterBox(from, toward.Unit, boxCFrame, boxSize)
 	-- (a little short of the box's side, which sits out past the body itself)
 	return if distance then from + toward.Unit * math.min(distance + boxSize.X * 0.1, toward.Magnitude) else aim
+end
+
+-- A BillboardGui's StudsOffsetWorldSpace turns with its adornee: this is the offset that puts it at that world spot.
+local function offsetTo(adornee: BasePart, spot: Vector3): Vector3
+	return adornee.CFrame:VectorToObjectSpace(spot - adornee.Position)
 end
 
 -- Your hit: an impact burst where it landed (from Kill To Save Brainrot) and the damage you dealt in the middle
@@ -165,7 +186,7 @@ function BossController:showDamage(boss: Model, amount: number)
 
 	-- The burst: grows quickly from small, fading out smoothly as it does (no sudden vanish).
 	local burst = makeBillboard("HitBurst", root, UDim2.fromScale(0, 0), 0)
-	burst.StudsOffsetWorldSpace = hitSpot(boxCFrame, boxSize) - root.Position
+	burst.StudsOffsetWorldSpace = offsetTo(root, hitSpot(boss, boxCFrame, boxSize))
 	local picture = Instance.new("ImageLabel")
 	picture.BackgroundTransparency = 1
 	picture.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -198,7 +219,8 @@ function BossController:showDamage(boss: Model, amount: number)
 	local outward = if toCamera.Magnitude > 0
 		then toCamera.Unit * math.min(boxSize.X, boxSize.Z) * 0.6
 		else Vector3.zero
-	local offset = center + outward - root.Position
+	local spot = center + outward
+	local offset = offsetTo(root, spot)
 
 	local gui = makeBillboard("DamageNumber", root, damageNumber.Size, 0)
 	gui.StudsOffsetWorldSpace = offset
@@ -225,7 +247,7 @@ function BossController:showDamage(boss: Model, amount: number)
 	-- Shoots up and stops dead, then holds.
 	local life = damageNumber.Life
 	TweenService:Create(gui, TweenInfo.new(damageNumber.RiseTime or life, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
-		StudsOffsetWorldSpace = offset + Vector3.new(0, damageNumber.Rise, 0),
+		StudsOffsetWorldSpace = offsetTo(root, spot + Vector3.new(0, damageNumber.Rise, 0)),
 	}):Play()
 	-- Solid for a while, then a quick fade.
 	local hold = life * (damageNumber.HoldShare or 0)
@@ -523,7 +545,7 @@ function BossController:turnBosses(deltaTime: number)
 	end
 end
 
--- Hud.BossBar shows the nearest living boss whose FaceRadius you're in; the fill snaps to its health.
+-- Hud.BossBar only shows a living boss while inside its zone.
 function BossController:updateBossBar()
 	local bossBar = self.BossBar
 	local character = player.Character
@@ -531,6 +553,15 @@ function BossController:updateBossBar()
 	local nearest, nearestDistance = nil, math.huge
 	if root then
 		for boss, facing in self.Facing do
+			local zone = boss.Parent
+			local ground = zone and zone:FindFirstChild("Ground")
+			if not ground or not ground:IsA("BasePart") or (boss:GetAttribute("Health") or 0) <= 0 then
+				continue
+			end
+			local offset = ground.CFrame:PointToObjectSpace(root.Position)
+			if math.abs(offset.X) > ground.Size.X / 2 or math.abs(offset.Z) > ground.Size.Z / 2 then
+				continue
+			end
 			local distance = ((root.Position - boss:GetPivot().Position) * Vector3.new(1, 0, 1)).Magnitude
 			if distance <= facing.Radius and distance < nearestDistance then
 				nearest, nearestDistance = boss, distance
@@ -580,7 +611,27 @@ function BossController:setupEgg(egg: Instance)
 	self.Eggs[egg] = timer
 end
 
--- Shown on a zone's BossSpawn once the dead boss has disappeared, until the next one spawns.
+-- The Skip button under a respawn countdown (zonesConfig.BossSkip): asks the server to note the zone, then prompts
+-- that zone's price tier.
+function BossController:skipRespawn(zoneName: string)
+	local _, tier = zonesConfig.BossSkipFor(zoneName)
+	if not tier then
+		return
+	end
+	if tier.ProductId == 0 then
+		self.NotificationController:Push(notificationConfig.Make(`Boss Skip {notificationConfig.Highlight("Coming Soon")}!`, "Generic"))
+		return
+	end
+	self.BossService:RequestSkip(zoneName):andThen(function(ok: boolean)
+		if ok then
+			self.MonetizationController:promptPurchase("Product", tier.ProductId, "BossSkip")
+		end
+	end)
+end
+
+-- Shown on a zone's BossSpawn once the dead boss has disappeared, until the next one spawns: the countdown, and
+-- under it a Skip button (Robux) on zones that can be skipped. It lives in PlayerGui (aimed at the spawn) so the
+-- button can be clicked.
 function BossController:updateRespawn(zoneModel: Instance)
 	local respawnAt = zoneModel:GetAttribute("RespawnAt")
 	local spawnPart = zoneModel:FindFirstChild("BossSpawn")
@@ -594,13 +645,43 @@ function BossController:updateRespawn(zoneModel: Instance)
 		return
 	end
 
+	local _, tier = zonesConfig.BossSkipFor(zoneModel.Name)
 	if not gui or not gui.Parent then
-		gui = makeBillboard("RespawnTimer", spawnPart, UDim2.fromScale(10, 3.5), respawnTimerHeight)
-		makeText("TimeLeft", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1))
+		local timerSize = bossEffectsConfig.RespawnTimerSize
+		local skipHeight = if tier then zonesConfig.BossSkip.Height else 0
+		local total = timerSize.Y + skipHeight
+		gui = makeBillboard("RespawnTimer", spawnPart, UDim2.fromScale(timerSize.X, total), respawnTimerHeight)
+		gui.ResetOnSpawn = false
+		gui.Active = true -- (a BillboardGui ignores clicks without this: the Skip button)
+		gui.Parent = player:WaitForChild("PlayerGui")
+		makeText("TimeLeft", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, timerSize.Y / total))
+		local template = player.PlayerGui:FindFirstChild("BossSkipTemplate")
+		local skip = tier and template and template:FindFirstChild("Skip")
+		if skip then
+			skip = skip:Clone()
+			-- Under the countdown, as wide as the template is against the countdown's width.
+			skip.AnchorPoint = Vector2.new(0.5, 1)
+			skip.Position = UDim2.fromScale(0.5, 1)
+			skip.Size = UDim2.fromScale(
+				template.Size.X.Scale / timerSize.X * 1.25,
+				skipHeight / total * 0.9
+			)
+			-- Its rest size is this one, not the template's (the hover grows it from DefaultSize, which the copy
+			-- brought along: it filled the whole billboard over the countdown).
+			skip:SetAttribute("DefaultSize", nil)
+			skip.Parent = gui
+			-- Its Action (SkipBossRespawn) reads which zone from this; linked like every button (hover, press).
+			skip:SetAttribute("Zone", zoneModel.Name)
+			knit.GetController("ButtonsController"):Link(skip)
+		end
 		self.RespawnLabels[zoneModel] = gui
 	end
 	gui.Enabled = true
 	gui.TimeLeft.Text = timeText(secondsLeft(respawnAt))
+	local skip = gui:FindFirstChild("Skip")
+	if skip and tier then
+		skip.Label.Text = `Skip {robuxGlyph}{self.MonetizationController:PriceText("Product", tier.ProductId, tier.DisplayPrice)}`
+	end
 end
 
 function BossController:updateCountdowns()
@@ -620,12 +701,20 @@ end
 -- LifeCycle
 function BossController:KnitInit()
 	self.BossService = knit.GetService("BossService")
+	self.MonetizationController = knit.GetController("MonetizationController")
+	self.NotificationController = knit.GetController("NotificationController")
 	self.EffectController = knit.GetController("EffectController")
 	self.BossAnimationController = knit.GetController("BossAnimationController")
 end
 
 function BossController:KnitStart()
 	self.Zones = workspace:WaitForChild("Zones")
+	-- "King Bunny Respawned!" when someone skips a boss's respawn.
+	self.BossService.Notify:Connect(function(data)
+		if typeof(data) == "table" then
+			self.NotificationController:Push(data)
+		end
+	end)
 	self.BossService.DamageDealt:Connect(function(boss: Model, amount: number)
 		if typeof(boss) == "Instance" and boss.Parent then
 			self:showDamage(boss, amount)

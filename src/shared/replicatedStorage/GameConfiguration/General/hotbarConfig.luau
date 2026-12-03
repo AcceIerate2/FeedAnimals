@@ -33,4 +33,15 @@ HotbarConfig.Label = {
 	WeightColor = Color3.fromRGB(235, 235, 235), -- an animal's "1.24 kg"
 }
 
+-- The little hint just above the hotbar while an egg or animal is in your hand (StarterGui.Hud.PlaceHint; it's in
+-- the Hud, so the opened inventory covers it). Text per how they're playing; no text: not shown.
+HotbarConfig.PlaceHint = {
+	Text = {
+		Touch = "Tap Twice To Place", -- only phones need telling (a click or R2 places straight away)
+		TouchAgain = "Tap Again To Place", -- once the first tap has put the preview out
+	},
+	Gap = 0.02, -- above the hotbar's top (share of the screen's height)
+	FadeTime = 0.2,
+}
+
 return HotbarConfig

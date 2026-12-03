@@ -59,7 +59,7 @@ end
 local TreeService = knit.CreateService({
 	Name = "TreeService",
 	Client = {
-		Harvested = knit.CreateSignal(), -- (amount, boosted) to the waterer, each lot they get
+		Harvested = knit.CreateSignal(), -- (amount, boosted, event) to the waterer, each lot they get
 		ShowBoost = knit.CreateSignal(), -- (token) to the waterer: pop up an x2 button
 		BoostStarted = knit.CreateSignal(), -- (duration) to the waterer: their click counted
 		Notify = knit.CreateSignal(), -- (notificationData): their tree grew from a Robux purchase
@@ -538,7 +538,10 @@ function TreeService:payWaterers(deltaTime: number)
 		if boost.Timer >= tree.Interval then
 			-- A slow server tick never pays out a backlog in one go.
 			boost.Timer = math.min(boost.Timer - tree.Interval, tree.Interval)
-			local multiplier = (if now < boost.Until then settings.Multiplier else 1) * self:FruitBoostMultiplier(player)
+			local boosted = (if now < boost.Until then settings.Multiplier else 1) * self:FruitBoostMultiplier(player)
+			local events = knit.GetService("EventService")
+			local eventMultiplier = events:Multiplier("Fruit") -- (a Fruit event)
+			local multiplier = boosted * eventMultiplier
 			local lot = tree.Amount * tree.Interval * multiplier
 			local exact = lot + boost.Carry
 			local amount = math.floor(exact)
@@ -546,7 +549,8 @@ function TreeService:payWaterers(deltaTime: number)
 			if amount > 0 then
 				self:AddFruits(player, amount, { Type = "Gameplay", Sku = "Watering" })
 				knit.GetService("MetricsService"):WateringEarned(player)
-				self.Client.Harvested:Fire(player, amount, multiplier > 1)
+				-- (their own boost shows gold; an event's, its own look)
+				self.Client.Harvested:Fire(player, amount, boosted > 1, if eventMultiplier > 1 then events:Current() else nil)
 			end
 		end
 	end
@@ -575,18 +579,26 @@ function TreeService:fruitBoostStacks(player: Player): { number }
 	return live
 end
 
--- Its multiplier now: each live stack adds Multiplier - 1 (x2, x3, x4...), up to MaxMultiplier.
-function TreeService:FruitBoostMultiplier(player: Player): number
-	local stacks = #self:fruitBoostStacks(player)
-	if stacks == 0 then
-		return 1
-	end
-	local boost = self.Config.FruitBoost
-	return math.min(1 + stacks * (boost.Multiplier - 1), boost.MaxMultiplier)
+-- The permanent Fruit Boost level they own (0 = none).
+function TreeService:GetFruitBoostLevel(player: Player): number
+	local level = self.DataService:GetValue(player, "FruitBoostLevel")
+	return if typeof(level) == "number" then level else 0
 end
 
--- Every screen can show it: FruitBoostMultiplier and FruitBoostUntil (when the next stack ends: unix time, like
--- GetServerTimeNow), both nil while it's off.
+-- Its multiplier now: their level's, times what's left of the old timed boost (each live stack adds
+-- OldMultiplier - 1, up to OldMaxMultiplier).
+function TreeService:FruitBoostMultiplier(player: Player): number
+	local boost = self.Config.FruitBoost
+	local multiplier = self.Config.FruitBoostMultiplier(self:GetFruitBoostLevel(player))
+	local stacks = #self:fruitBoostStacks(player)
+	if stacks > 0 then
+		multiplier *= math.min(1 + stacks * (boost.OldMultiplier - 1), boost.OldMaxMultiplier)
+	end
+	return multiplier
+end
+
+-- Every screen can show it: FruitBoostMultiplier (nil while it's off), FruitBoostLevel, and FruitBoostUntil (when the
+-- next old timed stack ends: unix time, like GetServerTimeNow; nil without one, so no timer shows).
 function TreeService:showFruitBoost(player: Player)
 	if not self.DataService:GetProfile(player) then
 		return
@@ -595,9 +607,28 @@ function TreeService:showFruitBoost(player: Player)
 	local multiplier = self:FruitBoostMultiplier(player)
 	player:SetAttribute("FruitBoostUntil", stacks[1])
 	player:SetAttribute("FruitBoostMultiplier", if multiplier > 1 then multiplier else nil)
+	player:SetAttribute("FruitBoostLevel", self:GetFruitBoostLevel(player))
 end
 
--- One more stack of x2 Fruits lasting seconds (the HUD product, the Starter Pack's).
+-- A Fruit Boost level bought (its product, or the Starter Pack's level 1). Returns false if they already own it or
+-- better (nothing given; a purchase pays out instead). A higher level than the next (a stale prompt) is still given:
+-- they paid for it.
+function TreeService:SetFruitBoostLevel(player: Player, level: number): boolean
+	local value = self.DataService:GetValueObject(player, "FruitBoostLevel")
+	if not value then
+		error("Profile not loaded") -- leaves the receipt unprocessed
+	end
+	if not self.Config.FruitBoost.Levels[level] or level <= self:GetFruitBoostLevel(player) then
+		return false
+	end
+	value:Set(level)
+	self:showFruitBoost(player)
+	local multiplier = self.Config.FruitBoostMultiplier(level)
+	self.Client.Notify:Fire(player, notificationConfig.Make(`{notificationConfig.Good(`x{multiplier} Fruits`)} Unlocked!`, "Accept"))
+	return true
+end
+
+-- (old) One more stack of timed x2 Fruits lasting seconds: only a late receipt for the old product still gives one.
 function TreeService:AddFruitBoost(player: Player, seconds: number)
 	local value = self.DataService:GetValueObject(player, "FruitBoostStacks")
 	if not value then

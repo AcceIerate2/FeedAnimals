@@ -25,6 +25,18 @@ OfflineConfig.Banner = {
 	AboveFloor = 20, -- studs above the plot floor that still count as on it
 }
 
+-- When they open the Roblox menu (maybe to leave): a header at the top (StarterGui.MenuOfflineHeader.Header) reminding
+-- them what they earn offline, popping in with a cha-ching; gone when the menu closes. Text: the Title's ({Cash} as in
+-- Banner); the Subtitle's text is set in Studio. Sound: a path under SoundService.src.Sfx.
+OfflineConfig.MenuHeader = {
+	Text = "You earn {Cash}/Day offline! 😈",
+	NoCashText = "Your animals earn cash while you're away! 😈", -- (before they earn any)
+	Sound = "Cash/Register",
+	PopFrom = 0.6, -- it pops in from this size...
+	PopTime = 0.35, -- ...over this many seconds (springing past a little)
+	HideTime = 0.15, -- seconds it takes to shrink away
+}
+
 -- Cash for being away this many seconds while earning cashPerSecond online.
 function OfflineConfig.OfflineCash(cashPerSecond: number, seconds: number): number
 	if seconds < OfflineConfig.MinSeconds or cashPerSecond <= 0 then

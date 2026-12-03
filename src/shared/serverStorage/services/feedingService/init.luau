@@ -142,10 +142,18 @@ function FeedingService:bite(player: Player, session)
 	local fed = saved.Fed or 0
 	local fruits = self.TreeService:GetFruits(player)
 	-- On the tutorial's feed step, its FillWith Fruits fill any animal right up: each one counts for more.
-	local fillWith = self.TutorialService:FeedFill(player)
+	local fillWith, feedSeconds = self.TutorialService:FeedFill(player)
 	local perFruit = if fillWith then maxFruits / fillWith else 1
 	local room = math.ceil((maxFruits - fed) / perFruit - 1e-6) -- Fruits it still has room for
-	local eaten = math.min(feedingConfig.EatPerBite(saved.Animal, saved.Mutation), fruits, room)
+	local perBite = feedingConfig.EatPerBite(saved.Animal, saved.Mutation)
+	if fillWith and feedSeconds then
+		-- (whatever the animal, it takes feedSeconds to fill: a share of a Fruit left over carries to the next bite,
+		-- so 2.5 a bite eats 2, 3, 2, 3...)
+		session.FeedCarry = (session.FeedCarry or 0) + fillWith * feedingConfig.Interval / feedSeconds
+		perBite = math.max(1, math.floor(session.FeedCarry + 1e-6))
+		session.FeedCarry -= perBite
+	end
+	local eaten = math.min(perBite, fruits, room)
 	if eaten <= 0 then
 		self:Stop(player)
 		return

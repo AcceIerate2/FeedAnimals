@@ -11,6 +11,7 @@ local carryConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.car
 local animalsConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.animalsConfig)
 local bossEffectsConfig = require(ReplicatedStorage.src.GameConfiguration.General.bossEffectsConfig)
 local zonesConfig = require(ReplicatedStorage.src.GameConfiguration.Gameplay.zonesConfig)
+local notificationConfig = require(ReplicatedStorage.src.GameConfiguration.General.notificationConfig)
 
 -- Essentials
 local bossCollisionGroup = "Bosses" -- collides with nothing (server/world/physics)
@@ -56,7 +57,9 @@ local BossService = knit.CreateService({
 	Name = "BossService",
 	Client = {
 		DamageDealt = knit.CreateSignal(), -- (boss, amount) to the player who hit it, for the damage number
+		Notify = knit.CreateSignal(), -- (notification data) "King Bunny Respawned!" when a skip brings a boss back, to everyone
 	},
+	SkipRequests = {}, -- [player]: the zone they last asked to skip the respawn of (zonesConfig.BossSkip)
 	Config = zonesConfig,
 	Bosses = {}, -- [zoneName]: the zone's current boss model
 	LastHit = {}, -- [boss]: os.clock() it was last hit (its regen waits for a lull)
@@ -64,7 +67,50 @@ local BossService = knit.CreateService({
 	BossKilled = Signal.new(), -- (zone, { players who hit it })
 })
 
+-- Client Exposed Methods
+-- The Skip button under a respawn countdown: remembers which zone they're about to pay to skip (the purchase only
+-- says which price tier). Returns whether that zone can be skipped right now.
+function BossService.Client:RequestSkip(player: Player, zoneName: any): boolean
+	local server = self.Server
+	if typeof(zoneName) ~= "string" or not server.Config.BossSkipFor(zoneName) or not server:IsRespawning(zoneName) then
+		return false
+	end
+	server.SkipRequests[player] = zoneName
+	return true
+end
+
 -- Public Methods
+-- Whether this zone's boss is dead and counting down to its respawn.
+function BossService:IsRespawning(zoneName: string): boolean
+	local zoneModel = self.Zones and self.Zones:FindFirstChild(zoneName)
+	return zoneModel ~= nil and zoneModel:GetAttribute("RespawnAt") ~= nil
+end
+
+-- A Skip bought (zonesConfig.BossSkip tier tierIndex): brings back the boss of the zone they asked to skip, for the
+-- whole server, and tells everyone it respawned. Returns false if there's nothing of that tier to skip (the purchase pays cash
+-- instead).
+function BossService:SkipRespawn(player: Player, tierIndex: number): boolean
+	local zoneName = self.SkipRequests[player]
+	local index = zoneName and self.Config.BossSkipFor(zoneName)
+	if not zoneName or index ~= tierIndex or not self:IsRespawning(zoneName) then
+		return false
+	end
+	local zone
+	for _, data in self.Config.Zones do
+		if data.Zone == zoneName then
+			zone = data
+		end
+	end
+	if not zone then
+		return false
+	end
+	self.SkipRequests[player] = nil
+	self:spawnBoss(zone) -- (the countdown's own respawn then finds a newer boss and does nothing)
+	local bossName = zone.Boss.Name or "Boss"
+	self.Client.Notify:FireAll(notificationConfig.Make(`{notificationConfig.Bad(bossName)} {notificationConfig.Good("Respawned")}!`, "Accept"))
+	return true
+end
+
 function BossService:GetBoss(zoneName: string): Model?
 	return self.Bosses[zoneName]
 end
@@ -75,7 +121,9 @@ function BossService:DamageBoss(player: Player, boss: Model, damage: number)
 		return
 	end
 
-	local amount = damage * self.StatUpgradeService:GetMultiplier(player, "Damage")
+	local amount = damage
+		* self.StatUpgradeService:GetMultiplier(player, "Damage")
+		* knit.GetService("EventService"):Multiplier("BossDamage") -- (a BossDamage event)
 	self.Client.DamageDealt:Fire(player, boss, amount)
 	boss:SetAttribute("Health", math.max(boss:GetAttribute("Health") - amount, 0))
 	self.LastHit[boss] = os.clock() -- holds off its regen
@@ -593,6 +641,9 @@ function BossService:KnitStart()
 	for _, zone in self.Config.Zones do
 		self:spawnBoss(zone)
 	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		self.SkipRequests[player] = nil
+	end)
 	task.spawn(function()
 		local interval = self.Config.BossRegen.Interval
 		while true do
